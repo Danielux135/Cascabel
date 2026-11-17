@@ -28,9 +28,11 @@ construir ningún sistema, solo encender el que ya estaba medido**.
 
 Batería **647/647** en Windows, con todo el repo delante (las 24 últimas son
 las de la web, 19-oct). **Y desde la tanda 0m
-el juego tiene MÚSICA**: ocho piezas recortadas de las tomas de Suno, cada una
-con su momento, y dos buses con la música por debajo de los efectos. Lo único
-que falta de esa tanda es oírla — ver U1-U10.
+el juego tiene MÚSICA**: ocho piezas con su momento y dos buses con la música
+por debajo de los efectos. **Pero el 23-ago cambió el planteamiento entero** —
+se acabaron los bucles recortados, ahora son listas de canciones que un
+reproductor de la cáscara encadena. Los dieciocho prompts están escritos y sin
+generar. Ver la sección de música y U1-U10.
 
 **Y desde la tanda 0h2 caerse suena**: `bola_cayo` y `rampa_fallada` llevaban
 desde la 0h sin que nadie las escuchara.
@@ -93,122 +95,77 @@ En la máquina de oscar el repo está en `C:\Users\oscar\Desktop\Daniel\Cascabel
 y Godot es la **4.7.2**, en `C:\Users\oscar\Desktop\Daniel\Godot`, con las
 plantillas web instaladas.
 
-## POR QUÉ NINGÚN BUCLE ACABA DE CONVENCER (21-ago)
+## LA MÚSICA DEJA DE SER BUCLES: SON LISTAS DE CANCIONES (23-ago)
 
-**Lo abrió Daniel oyendo la primera:** *"solo escuchando la primera de caza, ya
-está mal cortada"*. Y `caza` tenía sus cuatro criterios en verde — costura
-0,844, nivel 0,976, plana a 1,7 dB, y la armonía del empalme a 0,991.
+**Lo decidió Daniel, y tumba tres tandas de método:** *"en vez de hacer loops o
+puentes, vamos cambiando de canciones"*. Ya no se recorta un bucle de una toma
+larga: cada momento del juego tiene una **lista**, un reproductor dentro de la
+cáscara las encadena, y una canción entra, pasa y acaba.
 
-**La causa: ninguna de las catorce tomas contiene un bucle.** Medida la
-autocorrelación a distancia de bucle —20, 40, 60, 80 s— sale entre −0,23 y
-+0,05 en todas menos `escritorio_a`. A escala de COMPÁS, en cambio, la
-repetición es altísima (0,80 cada 2,88 s en `caza`). O sea que el bloque L
-—`minimal variation, repetitive ostinato`— se cumple con **un groove constante
-encima de música que avanza y no vuelve nunca**.
+**Lo que lo tumbó no es que el bucle no funcionara: es lo que costaba.** El
+bloque R pedía dieciséis repeticiones idénticas de la sección, y para que
+cupieran había que poner el deslizador de duración al máximo — que es justo
+donde las tomas se desmadran: *"se vuelven locas a partir de X minutos: cambia
+el estilo, se pone a cantar"*. O sea que el arreglo del bucle pedía la
+condición que rompe el invariante de que ninguna pieza lleva voz.
 
-Por eso las métricas decían que sí: las cuatro miran ventanas de cuatro
-segundos, y a cuatro segundos el groove ES el mismo. Lo que no casa es la
-música, que a los treinta segundos ya está en otro sitio. **Una medida de
-empalme no puede certificar un corte si el material no se repite** — sirve para
-descartar los malos y nada más. Está en `CLAUDE.md`.
+**Lo que se gana, y es lo que hace que valga la pena:** canciones que pueden ser
+buenas de verdad en vez de treinta segundos planos, y **nuevos desbloqueables
+que se oyen** — de las 18 canciones, solo 8 salen de fábrica.
 
-**LO QUE HAY ESCRITO Y LISTO PARA PROBAR: `assets/prompts_musica.md` §11-13.**
+**Ya está escrito y listo para generar: `assets/prompts_musica.md` §12**, 18
+prompts enteros más `arranque` y `tilt`, todos por debajo de los 1000
+caracteres del campo de estilo. Los monta `prompts_musica_gen.py`. Cambios de
+método que van dentro:
 
-- **§11, el bloque R**, que es lo que le faltaba al bloque L: pide la repetición
-  de la SECCIÓN, en compases y con número. Se pega junto al L en todo prompt de
-  música que se genere a partir de ahora.
-- **§12, siete prompts de regeneración ENTEROS**, listos para pegar en Suno sin
-  componer nada. Por orden: `combate` (suena el 80 % de la partida y no da más
-  de 40 s), `caza` (la que canta) y `mapa` (22,9 s, la más corta).
-- **§13, los puentes.** Con la decisión de diseño delante: **un puente que casa
-  tonalmente no se le puede encargar a Suno, y uno que TAPA el cambio sí** —y
-  hace el mismo trabajo, porque lo que necesita el oído no es continuidad, es
-  permiso. La ficción lo regala: esto es un sistema operativo, y cambiar de
-  música es cambiar de programa. Cuatro puentes, no nueve, porque un puente no
-  cuenta de dónde vienes sino qué acaba de pasar.
+- **Muere el bloque R y muere el bloque L.** Entra el **bloque F** (entra en
+  frío, acaba en dos compases, sin cadencia) y el reparto **P / V**: plana si
+  suena con la bola encima, con forma si suena con la mesa parada o en un
+  momento acotado. `caza` lleva V a propósito.
+- **Duración a 2 minutos, nunca más de 3**, al revés que en la tanda anterior.
+  El número es una cota conservadora y está escrito como tal: se cambia por el
+  medido en cuanto haya diez tomas.
+- **El BPM pasa de `exactly` a `around`**, y el tempo de verdad se pide con
+  palabras. `caza` pidió 120 dos veces y dio 83 y 81.
+- **Los puentes se archivan** (§13), con su diseño entero por si se reabren.
 
-**Y §13.5, que es por donde hay que empezar y no cuesta ninguna generación:**
-un puente dura dos segundos y hay 46 MB de tomas guardadas. La cola de
-cualquiera —el trozo que se tira— ya es material de puente con el timbre
-garantizado. Contesta la pregunta que importa (¿tapar el cambio arregla lo que
-se oye?) antes de gastar una tanda en generar puentes buenos.
+**Y LA TOMA QUE ABRIÓ ESTO ERA DE COMBATE, no de caza.** Daniel: *"como si
+fuese un boss, muy chill de tempo, pero bastante badass"*, con las anteriores de
+combate más movidas. No se tira —es `jefe_peso`, con prompt escrito a posteriori
+en §12.3— y de paso destapa que **el prompt de combate llevaba dentro una
+contradicción de tempo**: pedía `driving` y `relentless` a la vez que `patient
+menace`, `sustained low drone` e `hypnotic`, y ganó la mitad lenta, que es la
+que describe un jefe. `patient menace` se ha mudado a `jefe_peso` y **las cuatro
+de combate llevan ahora palabras de tempo**, no solo el número. Hasta hoy eso
+solo se hacía en `caza`, que era la única que se sabía que fallaba — y fallaba
+igual en la que suena el 80 % de la partida.
 
-**Lo que NO se ha hecho todavía:** el tercer reproductor de `NodoMusica` para
-los puentes. Va cuando haya un puente que probar, no antes.
+**Lo siguiente, en este orden y está en §5 del documento:** una de combate hasta
+que el timbre valga → Persona → las otras tres → **el reproductor de la
+cáscara**, que va el tercero y no el último: hasta que encadene de verdad, todo
+lo demás son suposiciones sobre cómo suena.
 
-## EL JUEGO YA TIENE MÚSICA (tanda 0m · 20-ago)
+**Lo que NO se ha tocado:** ni una línea de `NodoMusica`, ni `musica.py`, ni
+ningún OGG. Las ocho piezas de hoy siguen sonando como bucles y seguirán hasta
+que haya canciones nuevas con las que sustituirlas. Lo que hará falta está en
+§14.4, y dos herramientas nuevas en §2.3: **detector de deriva** (¿la toma se
+va de estilo?) y **detector de voz**, que deja de ser un lujo en cuanto la
+manera de romper el invariante es una toma larga que se arranca a cantar.
 
-Las diez piezas de `prompts_musica.md` estaban generadas y bajadas desde el
-19-ago, sin recortar y sin que las cargara nadie: 46 MB de material bruto
-esperando en `assets/musica/`. **Ahora suenan ocho, y cada una tiene su
-momento.** Es el paso 6 del "Qué hacer, en orden" de ese documento, que era el
-único que quedaba.
+## LA INFRAESTRUCTURA DE MÚSICA QUE YA ESTÁ (tanda 0m · 20-ago)
 
-**Lo que hay montado:**
+Sigue en pie y no la toca el cambio de arriba: **`NodoMusica`** con dos
+reproductores que se cruzan en 0,8 s, catálogo con candado y ducking en
+multibola; **dos buses** con la música 8 dB por debajo de los efectos; y
+**`VistaMesa._musica_que_toca()`**, que se pregunta cada fotograma en vez de
+encenderse al cambiar de pantalla (invariante en `CLAUDE.md`).
 
-- **`musica.py`**, que elige el corte MIDIENDO. Barre inicios en frontera de
-  compás, puntúa cada candidato y saca la tabla de las catorce tomas.
-- **`NodoMusica`**, con dos reproductores que se cruzan en 0,8 s, catálogo con
-  candado y ducking cuando hay más de una bola en juego.
-- **Dos buses de audio**, con la música 8 dB por debajo de los efectos. Es la
-  regla de mezcla de §3, que hasta hoy no tenía dónde aplicarse porque todo iba
-  al `Master`.
-- **`VistaMesa._musica_que_toca()`**, que se PREGUNTA cada fotograma en vez de
-  encenderse al cambiar de pantalla. Ver el invariante nuevo en `CLAUDE.md`.
+**Las tomas de Suno viven fuera del repo**, en `Desktop/Musica`, igual que las
+hojas de IA en `Desktop/Sprites`. **`tienda` sigue sin entrar** porque no hay
+tienda: es el invariante del banco de sonidos.
 
-**Las tomas están elegidas por MEDIDA, y eso es lo primero que hay que cerrar de
-oído.** La columna que decide, `costura`, dice cuál de las dos CIERRA mejor el
-bucle — no cuál suena mejor. La tabla entera está en
-`assets/INVENTARIO_HOJAS.md`, tanda 0m.
-
-**Y LOS BUCLES SE ALARGARON, después de oírlos** (21-ago, Daniel: *"me parecen
-muy cortos"*). El techo de §2 pasa de 40 a 90 s, y **no sube igual en todas**:
-`recuperado` va de 28 a 68 s **y cambia de toma** —con sitio para una frase
-entera, la toma a sube de 0,182 a 0,740 de costura y adelanta a la b, que había
-entrado a la fuerza—, `jefe` de 35 a 62 ganando costura, `escritorio` de 32 a
-48. `mapa` se queda en 23 s porque alargarla la rompe (0,905 contra 0,647), y
-`caza` porque su toma solo dura 62 s. El criterio nuevo se lee solo: **el corte
-más largo de entre los que cierran casi tan bien como el mejor**.
-
-**Y ESTABAN ROTOS LOS `_x3` DE REVISIÓN, no las piezas.** Se concatenaban con
-`-c copy`, que en Ogg no fusiona nada: deja tres bitstreams encadenados con los
-tiempos reiniciando, así que sonaba un ciclo y se quedaba pillado — y el fallo
-se disfrazaba de "el bucle no cierra", que es justo lo que el mosaico existe
-para juzgar. Lo cazó Daniel oyéndolos. Las ocho piezas del juego estaban bien
-(cabecera y contenido decodificado coinciden), y ahora hay una prueba que fija
-la duración de cada una contra la tabla.
-
-**Lo que se aprendió, y va entero en `CLAUDE.md`:**
-
-- **El BPM del prompt es una hipótesis.** Cinco de siete piezas salieron a un
-  tempo que no es el que se pidió; `caza` pedía 120 y sus dos tomas dieron 83,4
-  y 80,7. Como la rejilla de compases sale del BPM, cortar con el pedido es
-  cortar fuera de compás, o sea el clic que §2 existe para evitar.
-- **Un bucle se juzga en el EMPALME, no oyéndolo entero.** La primera métrica
-  comparaba el espectro medio y daba de 0,94 a 0,99 en las catorce tomas: no
-  separaba nada, porque estas piezas son PLANAS a propósito. Medida sobre los
-  onsets, la misma tabla se abre de −0,15 a 0,91.
-- **Y descartado por medida:** repartir el peso según la fuerza del pulso, para
-  las piezas ambientales donde la costura por golpes no mediría. Sale de 0,645 a
-  0,897 en las catorce, así que no separa ambientales de rítmicas: era un mando
-  que no tocaba nada.
-
-**Dos decisiones de dónde vive cada cosa:**
-
-- **Las tomas de Suno salen del repo**, a `Desktop/Musica`, igual que las hojas
-  de IA viven en `Desktop/Sprites`. De 46 MB a 4 MB, y el candado de catálogo
-  deja de tener catorce OGG que nadie pide.
-- **`tienda` no entra todavía.** No hay tienda ni descanso con pantalla, así que
-  no existe el momento en que sonaría, y eso es el invariante del banco de
-  sonidos palabra por palabra. Está cortada y guardada con las tomas; el día que
-  haya tienda se cambia una línea en `musica.py` y se le añade su fila a
-  `NodoMusica.PIEZAS`, en el mismo commit.
-
-**LO QUE NO SE HA PODIDO COMPROBAR AQUÍ, Y POR ESO ESTÁ ENTERO EN LAS PREGUNTAS:
-NADA DE ESTO SE HA OÍDO.** La batería corre con el driver Dummy, y una voz fuera
-de un árbol activo nunca llega a sonar: lo que está probado es el catálogo, los
-buses y la lógica, no que suene bien. Los bucles repetidos tres veces están en
-`Desktop/Musica/_revision` para poder juzgarlos sin abrir el juego.
+**Y nada de esto se ha oído dentro del juego todavía** — la batería corre con
+driver Dummy, así que lo probado es el catálogo, los buses y la lógica.
 
 ## ANIMACIÓN DE IA: DÓNDE ESTÁ EL TECHO (tanda 0k-arte · 20-ago)
 
@@ -1980,44 +1937,26 @@ ejecutado en una caja Linux (528/528), lo anterior no:**
     & "C:\Users\Daniel\Desktop\Godot\Godot_v4.7.1-stable_win64_console.exe" --headless --path C:\dev\tilt-os --import
     & "C:\Users\Daniel\Desktop\Godot\Godot_v4.7.1-stable_win64_console.exe" --headless --path C:\dev\tilt-os --script tests/prueba_sim.gd
 
-**LO DE ESTA SESIÓN (tanda 0m, la música). NADA DE ESTO SE HA OÍDO, así que la
-lista entera es de oreja y no hay ninguna medida detrás que la respalde.**
+**LO DE LA MÚSICA. NADA DE ESTO SE HA OÍDO DENTRO DEL JUEGO**, así que la lista
+entera es de oreja y no hay ninguna medida detrás que la respalde. **Y desde el
+23-ago la mitad de estas preguntas ya no se contestan cortando: se contestan
+generando** — el planteamiento es listas de canciones, no bucles (ver arriba).
 
-**Lo más rápido, y no hace falta abrir el juego:** en
-`Desktop\Musica\_revision` hay catorce ficheros `<pieza>_<toma>_x3.ogg`, que son
-cada bucle repetido tres veces seguidas. El empalme solo existe cuando el
-archivo vuelve a empezar, así que es donde se oye si el corte está bien. Se
-vuelven a sacar con `python musica.py mosaico --a <carpeta>`.
+**U1.** **La que abre la tanda, y hay que contestarla con las cuatro de combate
+delante: ¿el encadenado funciona?** Una canción acaba, empieza otra, y la
+pregunta es si eso se siente como una emisora que cambia de tema o como un
+corte. **Si no funciona, se reabren los puentes** (§13 del documento, con el
+diseño entero escrito y una vía que no cuesta ninguna generación).
 
-**U1.** **La pregunta de la tanda: ¿la toma elegida es la buena?** Están
-elegidas midiendo cuál CIERRA mejor el bucle, que no es lo mismo que cuál suena
-mejor, y la diferencia entre las dos tomas de una pieza puede ser enorme. Se
-cambia una letra en `PIEZAS`, dentro de `musica.py`, y se vuelve a cortar.
+**U2.** **¿Cuánto aguanta una toma antes de desmadrarse?** Está escrito "2
+minutos, nunca más de 3" como cota conservadora, no como medida. Con diez tomas
+generadas se puede cerrar el número de verdad. *"Se vuelven locas a partir de X
+minutos"* — cuál es X.
 
-⚠ **Y ojo: puede que ninguna sea la buena.** Está medido que ninguna de las
-catorce tomas contiene un bucle de verdad (ver arriba), así que la respuesta
-honesta a varias de estas preguntas puede ser "hay que regenerar", no "hay que
-cortar en otro sitio". Los prompts para eso están escritos: §11-13.
-
-**U2.** **`recuperado`, que era la que peor medía y ha dado la vuelta.** Es la
-pieza importante del documento —la melodía que se corta a la mitad, lo único
-bonito del juego, y suena justo después de perder un run—. Con bucles de 20-40 s
-ninguna de sus dos tomas pasaba de 0,341 de costura y entró la b a la fuerza,
-por repetirse más. **Al subir el techo a 90 s, la toma a sube a 0,740 y
-adelanta:** lo que le faltaba no era otra toma, era sitio para una frase entera.
-Ahora dura 68 s. ¿Suena como tiene que sonar?
-
-**U3.** ¿Se oye el corte? A la tercera vuelta de un `_x3`, si algo molesta, es
-el corte y no la música. Los dos mandos están en `musica.py`: `inicio` mueve
-dónde empieza y `compases` cuánto dura.
-
-**U3b.** **¿Siguen pareciendo cortas?** Los bucles pasaron de 23-40 s a 23-69 s
-(`recuperado` 68,6 · `jefe` 62,2 · `escritorio` 48 · `combate` 40 · `caza` 34,5
-· `mapa` 22,9). Las dos que no subieron tienen motivo medido: `mapa` se rompe
-al alargarla y `caza` no tiene material —su toma dura 62 s—. **Y `combate` es
-la que peor sabe**: es la que suena el 80 % de la partida, su toma dura 141 s, y
-aun así no hay ni un corte por encima de 40 s que cierre bien. Si esa se sigue
-haciendo repetitiva, no se arregla cortando: hay que regenerarla.
+**U3.** **`caza`, otra vez, y ahora con tres prompts que piden velocidad de
+verdad.** Las dos tomas anteriores pidieron 120 BPM y dieron 83. Si vuelve a
+salir lenta, el problema no es el prompt: es que a Suno no se le puede pedir
+tempo, y entonces la caza necesita otra clase de material.
 
 **U4.** **La mezcla.** La música va 8 dB por debajo de los efectos, y ese número
 está puesto a ojo contra una regla escrita (§3: los efectos ocupan de 150 Hz a
@@ -2027,14 +1966,19 @@ están en `NodoMusica.PIEZAS`.
 
 **U5.** **El cruce de 0,8 s**, al bajar del mapa a la mesa y al volver. ¿Se
 siente como un cambio de sitio, o como que alguien ha cambiado de emisora? El
-mando es `NodoMusica.CRUCE`.
+mando es `NodoMusica.CRUCE`. **Ojo, que ahora hay dos costuras distintas** y
+esta es solo una: entre momentos hay cruce, y dentro de un momento una canción
+acaba y empieza otra sin cruce ninguno (U1).
 
 **U6.** **El arranque.** Suena 7,8 s al abrir el juego y no se deja pisar. ¿Es
 demasiado antes de poder tocar nada? El prompt pedía 4 s y la toma dura el
 doble. Se recorta cambiando el `+ 0.5` de la cola en `musica.py`.
 
-**U7.** **`caza`.** El prompt pedía 120 BPM para dar prisa y Suno dio 83,4.
-¿Sigue dando prisa, o suena a paseo? Esta no se arregla cortando: se regenera.
+**U7.** **La pregunta de diseño de los desbloqueables: ¿ocho de dieciocho es el
+reparto?** Está decidido que la primera de cada lista sea la más neutra y que
+las raras vayan detrás de un desbloqueo, que es lo contrario del instinto. Y
+está sin decidir **con qué se desbloquean**, que es de `PROPÓSITO.md`, no de
+este documento.
 
 **U8.** **El ducking del multibola** baja la música 4 dB mientras hay más de una
 bola. ¿Se nota, ayuda, o es un mando que no toca nada? `NodoMusica.AGACHE_DB`.

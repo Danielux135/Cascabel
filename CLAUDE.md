@@ -1382,6 +1382,45 @@ sirve para decidir si dos sonidos se confunden.**
   múltiplos de la celda. Todo texto de ancho variable que venga de un JSON
   (nombres de enemigo, de reliquia, de misión) tiene que pasar por ahí.
 
+### LA MÚSICA NO SE LOOPEA: SE ENCADENAN CANCIONES (ago-2026)
+
+**Decisión de Daniel (23-ago):** *"en vez de hacer loops o puentes, vamos
+cambiando de canciones"*. Cada momento del juego tiene una LISTA y un
+reproductor de la cáscara las encadena. Es lo que hace que las cuatro trampas
+de música de abajo sigan siendo verdad y ya no lleven al mismo sitio: **léelas
+como el porqué, no como el método.**
+
+Lo que lo tumbó no es que el bucle no funcionara, es **lo que costaba**. El
+arreglo medido —repetir la misma sección dieciséis veces— exigía el deslizador
+de duración al máximo, y ahí es donde una toma se desmadra: cambia de estilo y
+**se pone a cantar**, que es el invariante de que ninguna pieza lleva voz roto
+por el propio remedio. Un arreglo cuyo precio es romper un invariante no es un
+arreglo.
+
+**Y de ahí sale una regla que no es de música:** cuando el remedio de un
+problema medido empieza a pedir condiciones extremas, lo que hay que volver a
+mirar es el PLANTEAMIENTO, no el remedio. Es la hermana de *"un objetivo
+numérico escrito antes de jugar nada es una hipótesis, no un criterio"*.
+
+**Y la avería que destapó la decisión, que es de prompts y no de bucles: UN
+PROMPT QUE SE CONTRADICE A SÍ MISMO ELIGE POR TI.** El de `combate` pedía
+`driving` y `relentless` a la vez que `patient menace`, `sustained low drone` e
+`hypnotic`; ganó la mitad lenta y salió una pieza de combate con cara de jefe.
+Es la misma familia que *"en un prompt con imagen de referencia gana el texto"*,
+pero sin imagen: **texto contra texto, y no avisa** — la toma sale bien hecha, y
+lo que está mal es que es de otra pieza. De ahí sale que **el tempo se pida con
+palabras también en las que no son rápidas**: `around 96 BPM` no impide que una
+toma salga a medio tiempo, y hasta hoy eso solo se hacía en `caza`, que era la
+única que se sabía que fallaba. Fallaba igual en la que suena el 80 % de la
+partida.
+
+Lo que sobrevive entero y hay que seguir haciendo: **el timbre común pegado a
+todos los prompts** (con listas trabaja el doble: es lo único que impide que
+seis canciones de combate suenen a seis juegos), **medir el archivo en vez de
+fiarse del prompt**, y **generar varias tomas de golpe con el mismo prompt**.
+Con intentos infinitos eso no se relaja: lo que cambia no es el prompt, es
+cuántas tiras antes de elegir.
+
 ### EL BPM QUE PEDISTE EN EL PROMPT ES UNA HIPÓTESIS (ago-2026)
 
 `prompts_musica.md` §2 pega a todos los prompts un bloque que dice `exactly NN
@@ -1406,6 +1445,9 @@ es la mitad justa— así que el doble y la mitad cuentan como el mismo tempo. U
 detector que no lo contemple marca como incumplidas piezas que están bien.
 
 ### Un bucle no se juzga oyéndolo: se juzga en el EMPALME (ago-2026)
+*Vale para el empalme entre dos canciones seguidas igual que valía para el
+cierre de un bucle: lo que decide es dónde caen los golpes, no el timbre.*
+
 
 La primera versión de `musica.py` puntuaba el corte comparando el espectro
 medio del final con el del principio, y dio **de 0,94 a 0,99 en las catorce
@@ -1434,6 +1476,10 @@ archivo vuelve a empezar. Es lo mismo que montar el mosaico 6×6 antes de copiar
 una hoja de nueve trozos al repo.
 
 ### PEDIR "REPETITIVO" NO PIDE QUE LA SECCIÓN VUELVA (ago-2026)
+*El remedio que sale de aquí —el bloque R— está muerto; el diagnóstico no.
+Sigue explicando por qué ningún corte convencía, y de ahí salió la decisión de
+dejar de cortar.*
+
 
 *La causa de que ninguno de los ocho bucles acabe de convencer, y estuvo
 escondida detrás de cuatro métricas en verde.*
@@ -1494,6 +1540,10 @@ decodificándolo entero, no leyendo su cabecera**, porque la cabecera es justo l
 que sale mal.
 
 ### Un bucle no dura lo que dice el documento: dura lo que da la pieza (ago-2026)
+*Ya no se cortan bucles, así que el largo lo pone la canción entera. Lo que
+sigue vivo es el criterio: **no metas la duración en la puntuación**, elige
+entre los que cumplen y deja que el material decida el largo.*
+
 
 `prompts_musica.md` §2 pedía ciclos de 20 a 40 s, y las ocho piezas se cortaron
 así. Daniel las oyó: *"me parecen muy cortos"*. Subido el techo a 90 s, **la
