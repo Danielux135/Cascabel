@@ -26,8 +26,9 @@ Preparación (cascabeles y palas), selector de dificultad, rampas fallables con
 su barra de carga, y la cáscara como metajuego. **Ábrelo antes de tocar
 desbloqueos, dificultad o la capa de Preparación.**
 `WEB.md` tiene el juego en el navegador: cómo se exporta, qué se arregló para
-la web y qué falta. **Ábrelo antes de tocar la entrada, el audio, la pantalla
-o la forma de salir del juego**, que en web se comportan distinto.
+la web, el menú de versiones de `danielux.es/Cascabel/` y qué falta. **Ábrelo
+antes de tocar la entrada, el audio, la pantalla o la forma de salir del
+juego**, que en web se comportan distinto.
 `CONTEXTO.md` tiene la referencia densa: paleta, assets, proporciones,
 estética. **Ábrelo solo para buscar un dato concreto**, no por costumbre, y
 no es fuente de verdad para parámetros ni geometría: esos viven en el
@@ -164,7 +165,8 @@ derecha.** No es un trámite: casi todas son averías que no dan error.
 | tocar la bola, las palas, el rozamiento, las rampas y su cuesta, o la multibola | `mesa-fisica` |
 | tocar la cáscara, un marco, `fuente.py`, un `draw_string`, una región de clic o el HUD | `cascara-texto-dibujo` |
 | tocar vidas, ataques, el reloj, reliquias, misiones o fases del run; lanzar o escribir un medidor | `balance-run-medidas` |
-| tocar la entrada, el audio, la pantalla o la forma de salir; exportar o publicar (con `WEB.md`) | `export-web` |
+| tocar la entrada, el audio, la pantalla o la forma de salir; exportar (con `WEB.md`) | `export-web` |
+| subir, publicar o deshacer una publicación en danielux.es (el juego o las pruebas 3D); comprobar qué hay publicado; tocar `web/pagina.html` (el menú de versiones); lanzar una receta de GitHub Actions | `publicar-danielux` |
 | escribir o arreglar una prueba; un rojo raro en la batería; señales, lambdas, arrays tipados, guardado | `gdscript-bateria` |
 | trabajar desde una caja remota o el bridge; lanzar el juego con ventana; subir el repo | `sesion-remota` |
 

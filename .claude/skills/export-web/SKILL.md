@@ -1,6 +1,6 @@
 ---
 name: export-web
-description: "Invariantes y trampas de Cascabel en el navegador: exportar el build web (preset Web, siempre release), publicarlo en danielux.es/Cascabel, y lo que en web se comporta distinto: salir del juego (VistaMesa.salir), foco y pausa (Window.has_focus), audio, OS.has_feature(\"web\"). Cárgala junto con WEB.md antes de tocar la entrada, el audio, la pantalla, el foco, la pausa o cualquier quit, antes de exportar o publicar, y antes de dar por buena en la batería una cosa que solo pasa en web."
+description: "Invariantes y trampas de Cascabel en el navegador: exportar el build web (preset Web, siempre release) y lo que en web se comporta distinto: salir del juego (VistaMesa.salir), foco y pausa (Window.has_focus), audio, OS.has_feature(\"web\"). Cárgala junto con WEB.md antes de tocar la entrada, el audio, la pantalla, el foco, la pausa o cualquier quit, antes de exportar, y antes de dar por buena en la batería una cosa que solo pasa en web. Para PUBLICAR en danielux.es, comprobar lo publicado o tocar web/pagina.html (el menú de versiones), la skill es publicar-danielux."
 ---
 
 # El juego en el navegador
@@ -37,12 +37,33 @@ medidas y las citas de Daniel y Fátima, que es lo que vale. Aquí no se resume.
 Con el preset de `export_presets.cfg`. **Siempre release**, que en depuración
 vuelven F1, F2 y F3. Hacen falta las plantillas web de la versión exacta de
 Godot en `%APPDATA%\Godot\export_templates\<versión>.stable`. Se sirve con
-`python -m http.server`. Todo lo demás —tamaños, qué se excluye y por qué, lo
-que falta— está en `WEB.md`.
+`python -m http.server`, **y el juego se abre en `/?juego`**: la dirección a
+secas es el menú de versiones. Todo lo demás —tamaños, qué se excluye y por
+qué, lo que falta— está en `WEB.md`.
 
-**Publicado en https://danielux.es/Cascabel/.** Se actualiza A MANO desde la
-pestaña Actions → "Publicar en la web" (`.github/workflows/web.yml`), que pasa
-la batería en Linux y no publica si falla.
+**La página del export es una cáscara propia** (4-dic-2026), `web/pagina.html`,
+puesta en el preset por `html/custom_html_shell`: la plantilla web de Godot
+4.7.2 con el menú de versiones delante. Daniel: *"Si entro en
+danielux.es/cascabel, quiero que ahí ya aparezca un menú donde puedo elegir qué
+versión jugar"*. Sin `?juego` no se crea el motor ni se bajan el `.wasm` ni el
+`.pck`. **Godot la rellena como TEXTO** —ocho marcadores `$GODOT_…`, renglón a
+renglón, estén donde estén, comentarios incluidos— y si no puede leerla el
+export falla. Antes de tocarla se carga `publicar-danielux` (§ El menú de
+versiones) y el cambio se ensaya con su `probar_menu.mjs`, porque aquí no se
+puede exportar.
+
+**Publicado en https://danielux.es/Cascabel/?juego**; la dirección a secas es
+el menú. Se actualiza A MANO con la
+receta "Publicar en la web" (`.github/workflows/web.yml`), que pasa la batería
+en Linux y no publica si falla. **Las órdenes exactas para lanzarla, seguirla,
+comprobar lo publicado y deshacerlo están en la skill `publicar-danielux`**
+(4-dic-2026), que lleva también la página de las pruebas 3D: para publicar se
+carga esa, y esta se queda con lo que en un navegador se comporta distinto.
+
+**En el equipo de Daniel no se puede exportar** (4-dic-2026): la carpeta de
+plantillas, `%APPDATA%\Godot\export_templates`, está vacía. Para publicar no
+hacen falta, porque exporta la receta. Para sacar un build local hay que
+bajarlas (1,2 GB: se pregunta antes) o usar el equipo que las tiene (`WEB.md`).
 
 ## Trampas
 

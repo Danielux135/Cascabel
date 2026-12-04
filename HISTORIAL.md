@@ -11,6 +11,67 @@ ni se borra.
 
 ---
 
+## EL MENÚ DE VERSIONES Y LA SKILL DE PUBLICAR (4-dic-2026)
+
+Daniel: *"estoy harto de tener que saberme cada link. Si entro en
+danielux.es/cascabel, quiero que ahí ya aparezca un menú donde puedo elegir qué
+versión jugar"*. Y antes, ese mismo día: *"crea una skill para que no tengas que
+investigar cada vez como se sube el juego a danielux.es"*.
+
+**Hecho.** https://danielux.es/Cascabel/ a secas es un menú con cuatro entradas
+(el juego, ÓRBITA, CRIPTA y CRIPTA MAYOR) y **el juego está en
+https://danielux.es/Cascabel/?juego**. Es la cáscara HTML del export
+(`web/pagina.html`, por `html/custom_html_shell` del preset «Web»): sin
+`?juego` no arranca el motor ni se bajan el `.wasm` ni el `.pck`. No se tocó
+ninguna receta ni una línea del juego; batería 647/647. Commit `1412141`,
+ejecución 47338254719. El detalle, en `WEB.md` § El menú de versiones.
+
+**La skill `publicar-danielux`** lleva las órdenes exactas de las dos páginas
+(el juego y las pruebas 3D) y dos herramientas: `comprobar_publicado.mjs`, que
+abre lo publicado en un Chrome sin ventana y con perfil nuevo, y
+`probar_menu.mjs`, que ensaya la cáscara sin exportar. La carpeta vive igual en
+`master` y en `prueba-3d`.
+
+**Lo que se comprobó:** el menú publicado tiene sus cuatro entradas y todas
+contestan; con el menú delante el motor no arranca; con `?juego` arranca a los
+2,8 s, sale APAGADO, el clic lo enciende y aparece el mapa; ningún error de
+consola ni petición fallida; la página publicada es idéntica, byte a byte, a la
+ensayada (14.295 bytes); el `.pck` no ha cambiado (6.779.460 bytes). Teclado,
+ratón, Atrás, móvil de 390 px, alto contraste y sin JavaScript, en el ensayo.
+
+**Que prueben Daniel y Fátima** (cualquiera de los dos): abrir el menú en su
+navegador y en un móvil — ¿se lee?, ¿se elige bien con flechas, número, ratón y
+dedo?, ¿gusta el aspecto, que es una propuesta? Y jugar por `?juego` para ver
+que todo sigue como estaba. No se ha abierto en Firefox, en Safari ni en un
+móvil de verdad, y nadie lo ha oído.
+
+**Abierto, sin arreglar:**
+
+- **`danielux.es/cascabel`, en minúsculas, da 404**: Pages distingue mayúsculas
+  y el repo se llama `Cascabel`. Arreglarlo es una redirección en la web
+  personal de Daniel (`Danielux135.github.io`, otro repo): pendiente de su sí.
+- **La receta no mira que el `index.html` exportado lleve el menú** ni que le
+  queden marcadores sin sustituir: `test -s` pasa igual con la plantilla cruda.
+  Se mira después, con `comprobar_publicado.mjs --menu`. Añadirlo a `web.yml`
+  son dos renglones (están en la skill) que tiene que subir Daniel: a `gh` le
+  falta aquí el permiso `workflow` y no puede cambiar recetas.
+- **Las direcciones de las pruebas 3D están escritas a mano en el menú.** Viven
+  en otra rama y otro repo, y nada comprueba que sigan valiendo salvo
+  `comprobar_publicado.mjs --menu`, que pide cada una.
+- **Desde la página 3D no hay enlace de vuelta al menú**: se vuelve con Atrás.
+- **En el equipo de Daniel no se puede exportar** (faltan las plantillas, 1,2
+  GB): el primer export de verdad de cualquier cambio de la cáscara lo hace la
+  receta, ya publicando. Por eso existe `probar_menu.mjs`.
+- La receta avisa de «Node.js 20 is deprecated» (sus acciones son viejas; hoy
+  es solo un aviso). Y la batería acaba con «163 ObjectDB instances were leaked
+  at exit» y «10 resources still in use at exit», que no se ha mirado de dónde
+  vienen. La lista entera de lo visto al publicar, con lo de la 3D, está en el
+  `ESTADO.md` de la rama `prueba-3d`, § Errores apuntados.
+
+**Lo que decía `ESTADO.md` hasta hoy**, tal cual: «**Se juega en el navegador y
+está publicado** en https://danielux.es/Cascabel/ (19-oct). Se actualiza a mano
+desde Actions → "Publicar en la web". Ver `WEB.md`.»
+
 ## Hasta el 17-nov-2026: `ESTADO.md` tal como estaba
 
 Lo que sigue hasta el final es `ESTADO.md` entero, sin una línea cambiada.

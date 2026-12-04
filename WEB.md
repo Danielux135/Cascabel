@@ -1,11 +1,28 @@
 # WEB.md — CASCABEL EN EL NAVEGADOR
 
-**Estado (19-oct-2026): PUBLICADO en https://danielux.es/Cascabel/.** Los
+**Estado (19-oct-2026): PUBLICADO en https://danielux.es/Cascabel/** (desde el
+4-dic esa dirección abre el menú de versiones, y el juego está en `?juego`). Los
 arreglos están hechos, la batería da 647/647 (también en Linux, en el CI) y el
 build se ha jugado en un navegador. Falta medir el rendimiento con el navegador
 a la vista y OÍRLO.
 
+**Vuelto a publicar el 4-dic-2026** (commit `cf608fc`). Es el mismo juego de
+octubre, reconstruido: desde `8cf13cb` `master` solo ha cambiado en documentos,
+skills y `prompts_musica_gen.py`. Abierto en un Chrome sin ventana y con perfil
+nuevo: el motor arranca a los 3,4 s, la máquina sale APAGADA, el clic la
+enciende y aparece el mapa con sus enemigos; ningún error de consola ni petición
+fallida. Sigue sin haberse oído.
+
+**Y desde ese mismo día la dirección a secas es un MENÚ** (commit `1412141`,
+ejecución 47338254719): https://danielux.es/Cascabel/ enseña qué versiones hay
+publicadas —el juego y las tres pruebas 3D— y **el juego está en
+https://danielux.es/Cascabel/?juego**. Ver «El menú de versiones».
+
 ## Cómo se publica
+
+**Las órdenes exactas —lanzar la receta desde una terminal, seguirla, comprobar
+lo publicado y deshacerlo— están en la skill `publicar-danielux`.** Aquí queda
+el porqué.
 
 Pestaña **Actions** del repo → **"Publicar en la web"** → **Run workflow**.
 Lo hace `.github/workflows/web.yml`, y se lanza A MANO a propósito: publicar es
@@ -16,7 +33,8 @@ se haya tocado. El workflow:
    luego tira de caché);
 2. importa y **pasa la batería**: con un fallo, o con un `SCRIPT ERROR`, que no
    sube el contador de fallos, **no publica**;
-3. exporta en release y lo sube a GitHub Pages. Tarda unos minutos.
+3. exporta en release y lo sube a GitHub Pages. Tarda entre un minuto y minuto y
+   medio (4-dic: 1 min 28 s y 1 min 3 s).
 
 Sale en `danielux.es` porque `Danielux135.github.io` tiene ese dominio, y los
 sitios de proyecto lo heredan con el nombre del repo detrás. **Pages no tiene
@@ -29,13 +47,63 @@ contraseña**: lo ve quien tenga el enlace.
 contenido en otro orden: el del escaneo del disco de Linux. Ojo si se repite la
 comprobación: comparar los dos `.pck` byte a byte da 357.000 bytes distintos y
 engaña, porque Linux los guarda en otro orden; hay que comparar fichero a
-fichero por su ruta.
+fichero por su ruta. (Eso fue en octubre. Desde el 4-dic el `index.html` es la
+cáscara del menú, y lo que se comparó fue otra cosa: ver el apartado siguiente.)
 
 Cómo funciona: Godot compila su motor (C++) a WebAssembly, y el juego va al
 lado en un `.pck`. El navegador descarga los dos y los ejecuta. No hay que
 reescribir nada, porque Cascabel ya cumplía lo difícil: renderizador
 `gl_compatibility` (WebGL2), ni un hilo, todo el arte y el audio cargado con
 `ResourceLoader.exists()` + `load()`, y los siete JSON dentro del `.pck`.
+
+## El menú de versiones
+
+**https://danielux.es/Cascabel/ a secas es un menú** (4-dic-2026). Daniel:
+*"estoy harto de tener que saberme cada link. Si entro en danielux.es/cascabel,
+quiero que ahí ya aparezca un menú donde puedo elegir qué versión jugar"*.
+Enseña lo que hay publicado y se elige con las flechas e Intro, con el número,
+con el ratón o con el dedo:
+
+| Entrada | Lleva a |
+|---|---|
+| Cascabel, el juego | `https://danielux.es/Cascabel/?juego` |
+| ÓRBITA | `https://danielux.es/cascabel-3d/` |
+| CRIPTA | `https://danielux.es/cascabel-3d/?mesa=cripta` |
+| CRIPTA MAYOR, la mesa grande | `https://danielux.es/cascabel-3d/?mesa=grande` |
+
+- **Es la cáscara HTML del export**, `web/pagina.html`: la plantilla web de
+  Godot 4.7.2 (`misc/dist/html/full-size.html`) con el menú delante. El preset
+  «Web» la usa por `html/custom_html_shell`. No hay otra página ni se tocó la
+  receta: el menú y el juego son el mismo `index.html`, y publicar el menú es
+  publicar el juego.
+- **Sin `?juego` no arranca el motor**: no se crea `Engine` ni se piden el
+  `.wasm` ni el `.pck` (46 MB entre los dos). Se piden la página y el arrancador
+  (`index.js`, 280 KB), y el menú se pinta en 1,3 s. **Con `?juego` todo es como
+  antes**: el motor arranca a los 2,8 s (3,4 s en la pasada de la mañana, antes
+  del menú). Todo medido el 4-dic, en un Chrome sin ventana y con perfil nuevo.
+- **Una versión más es una línea `<li>` más** en la lista `#entradas` de
+  `web/pagina.html`, y volver a publicar el juego. Las pruebas 3D viven en otra
+  rama y otro repo: sus direcciones están escritas aquí A MANO, y si allí cambia
+  una, aquí no se entera nadie.
+- **Godot rellena la cáscara como TEXTO**: sustituye ocho marcadores `$GODOT_…`,
+  renglón a renglón, estén donde estén. Si se pierde uno, el juego sale roto; si
+  `web/pagina.html` no se puede leer, el export falla y no se publica nada. Como
+  en el equipo de Daniel no se puede exportar, un cambio de la cáscara se ensaya
+  antes con `probar_menu.mjs` (skill `publicar-danielux`), que hace esa
+  sustitución con los valores de la página publicada y lo conduce todo en un
+  Chrome sin ventana. **El 4-dic lo publicado salió idéntico, byte a byte, a lo
+  ensayado** (14.295 bytes).
+- **`web/pagina.html` no entra en el `.pck`**, que sigue en 6.779.460 bytes.
+- **La ruta distingue mayúsculas**: `danielux.es/cascabel/`, en minúsculas, da
+  404. El repo se llama `Cascabel`.
+- **Quien tenía guardado el enlace de antes ve ahora el menú**, y de ahí al
+  juego hay un Intro. El enlace para mandar a alguien que solo tiene que jugar
+  es el de `?juego`.
+- El aspecto —un gestor de arranque en modo texto, con los colores de
+  `render/paleta.gd`— es una propuesta: lo juzgan Daniel y Fátima.
+- *Sin probar:* el botón de ejecutar en el navegador del editor de Godot usa el
+  mismo preset, así que abriría el menú y no el juego. Y para itch.io haría
+  falta un preset sin la cáscara.
 
 ## Cómo se saca el build
 
@@ -52,6 +120,8 @@ reescribir nada, porque Cascabel ya cumplía lo difícil: renderizador
   borró.
 - Abrir `index.html` con doble clic no funciona: hace falta un servidor, aunque
   sea el de Python. Sin hilos no hace falta ninguna cabecera especial.
+- **El build local también abre por el menú**: el juego está en
+  `http://localhost:8060/?juego`.
 - **Medido: `index.wasm` 39,5 MB, `index.pck` 6,78 MB, unos 46 MB en total.** Se
   exporta en 10 s.
 
@@ -63,6 +133,8 @@ y `tests/*`. Las ocho hojas "ChatGPT Image …" son 8,6 MB que no carga nadie, y
 **sus nombres llevan coma, que es el separador de la lista de filtros**: se
 excluyen con el comodín. Comprobado dentro del `.pck`: no queda ni rastro de
 ninguna de las cuatro, y están los JSON, la música, la fuente y el nodo nuevo.
+Desde el 4-dic lleva además `html/custom_html_shell="res://web/pagina.html"`,
+la página con el menú de versiones.
 
 ## Lo que se arregló
 
@@ -123,10 +195,12 @@ En el Chromium del panel de Claude, lienzo de 1024×768 a escala 1,25, o sea
    sin hilos, Stream mezcla en el hilo principal**. Un fotograma de más de ~40 ms
    deja sin datos al reproductor y la música corta. Si corta al cambiar de
    pantalla o en multibola, subir `audio/driver/output_latency.web`.
-3. **Mirar el publicado con los ojos**: que arranca apagado, que un clic lo
-   enciende y que el mapa tiene enemigos. Lo que se comprobó al publicar fue que
-   el motor arranca (la consola lo dice) y que los ficheros son los probados,
-   porque con el panel del navegador oculto no hay fotogramas que mirar.
+3. **Que lo mire una persona en su navegador**, el menú y el juego (`?juego`).
+   El 4-dic se miró en las capturas de un Chrome sin ventana
+   (`comprobar_publicado.mjs`, skill `publicar-danielux`): el menú con sus cuatro
+   entradas, el juego que arranca apagado, el clic que lo enciende y el mapa con
+   sus enemigos. Eso dice que arranca, no cómo se ve en una pantalla de verdad
+   ni en Firefox, Safari o un móvil.
 4. Si algún día hace falta que sea **privado**, itch.io (Draft, o Restricted
    con contraseña; HTML, 960×540, botón de pantalla completa, sin "Mobile
    friendly"). Cloudflare Pages no vale: 25 MiB por fichero, y el `.wasm` pasa.
