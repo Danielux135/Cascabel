@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME</title>
+		<!--
+			LA PÁGINA DE CASCABEL EN EL NAVEGADOR, con su menú de versiones.
+
+			Es la página de la plantilla web de Godot 4.7.2 (misc/dist/html/full-size.html)
+			con dos cosas añadidas:
+			  · Sin nada detrás de la dirección sale EL MENÚ: la lista de lo que hay
+			    publicado para jugar. No arranca el motor ni baja el juego (el .wasm
+			    y el .pck): solo el arrancador, que es pequeño.
+			  · Con «?juego» detrás arranca EL JUEGO, igual que arrancaba la página antes.
+			    La primera entrada del menú es ese enlace, y vale como enlace directo.
+
+			UNA VERSIÓN MÁS ES UNA LÍNEA MÁS en la lista de abajo (id="entradas").
+			Las pruebas 3D viven en otro sitio (otro repo), y por eso llevan la dirección
+			entera.
+
+			El preset «Web» la usa por html/custom_html_shell. Las palabras que empiezan
+			por el signo de dólar las rellena Godot al exportar: no se tocan, y no se
+			escribe ninguna dentro de un comentario, porque también ahí las rellenaría.
+			Cómo se publica y cómo se comprueba: skill publicar-danielux.
+		-->
+		<script>
+// Antes de pintar nada: con «?juego» no se enseña el menú ni un instante.
+document.documentElement.classList.add('js');
+if (new URLSearchParams(window.location.search).has('juego')) {
+	document.documentElement.classList.add('directo');
+} else {
+	// El juego no deja ampliar con los dedos; el menú es texto y sí.
+	document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1.0';
+}
+		</script>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: $GODOT_SPLASH_COLOR;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+
+/* ---- EL MENÚ DE VERSIONES. Un gestor de arranque, que es lo que le pega a un
+        juego que vive dentro de un sistema operativo de mentira: pantalla de
+        texto, sin negritas (el modo texto no las tiene: tiene claro y tenue) y
+        la entrada elegida en negativo. ---- */
+
+html.directo #menu {
+	display: none;
+}
+
+html:not(.directo) #canvas,
+html:not(.directo) #status {
+	display: none;
+}
+
+/* El juego no deja desplazar ni hacer gestos; el menú, en un móvil, tiene que poder. */
+html:not(.directo) body {
+	overflow: auto;
+	touch-action: auto;
+	background-color: #14121a;
+}
+
+#menu {
+	/* Los colores son los del juego (render/paleta.gd): NEGRO, GRIS_4, GRIS_5,
+	   BLANCO y ORO. */
+	--negro: #14121a;
+	--tenue: #8c8d99;
+	--tinta: #b9bac4;
+	--blanco: #e4e6ec;
+	--oro: #e0a63c;
+	box-sizing: border-box;
+	min-height: 100vh;
+	padding: clamp(1.25rem, 9vh, 6rem) clamp(1rem, 7vw, 7rem) 2rem;
+	background-color: var(--negro);
+	color: var(--tinta);
+	font-family: 'Lucida Console', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Liberation Mono', Menlo, Monaco, monospace;
+	font-size: clamp(0.95rem, 0.62rem + 1.05vw, 1.3rem);
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+#menu h1 {
+	margin: 0;
+	color: var(--oro);
+	font-size: 1.9em;
+	font-weight: 400;
+	letter-spacing: 0.32em;
+	line-height: 1.2;
+}
+
+#menu .gestor {
+	margin: 0 0 2.4em;
+	color: var(--tenue);
+}
+
+#menu .pide {
+	margin: 0 0 0.9em;
+	color: var(--blanco);
+}
+
+/* El cursor no se queda solo en un renglón: baja con la última palabra. */
+#menu .junto {
+	white-space: nowrap;
+}
+
+#menu .cursor {
+	animation: parpadeo 1.1s steps(1) infinite;
+}
+
+@keyframes parpadeo {
+	50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#menu .cursor { animation: none; }
+}
+
+#entradas {
+	list-style: none;
+	margin: 0 0 2.2em;
+	padding: 0;
+	max-width: 76rem;
+	counter-reset: entrada;
+}
+
+#entradas a {
+	display: grid;
+	grid-template-columns: 2ch 13ch minmax(0, 1fr);
+	column-gap: 2ch;
+	padding: 0.3em 1ch;
+	color: var(--tenue);
+	text-decoration: none;
+	outline: none;
+}
+
+/* El número se pinta solo (una versión más es una línea más, sin renumerar). El
+   segundo `content` lo calla para un lector de pantalla, que si no lee «punto»
+   delante de cada nombre; el navegador que no lo entienda se queda con el primero. */
+#entradas a::before {
+	counter-increment: entrada;
+	content: counter(entrada) '.';
+	content: counter(entrada) '.' / '';
+}
+
+#entradas a b {
+	color: var(--blanco);
+	font-weight: 400;
+}
+
+/* La elegida, en negativo. Lleva la clase (se ve aunque la ventana no tenga el
+   foco) y el foco (Intro la abre); el ratón la elige al pasar, así que no hay
+   nunca dos en negativo a la vez. Sin JavaScript queda el foco a secas. */
+#entradas a.elegida,
+#entradas a:focus {
+	background-color: var(--tinta);
+	color: var(--negro);
+	/* Con los colores forzados de Windows (alto contraste) el fondo no cuenta:
+	   ahí lo que se ve es este contorno, que el sistema pinta de su color. */
+	outline: 2px solid transparent;
+	outline-offset: -2px;
+}
+
+#entradas a.elegida b,
+#entradas a:focus b {
+	color: var(--negro);
+}
+
+@media (max-width: 44rem) {
+	#entradas a {
+		grid-template-columns: 2ch minmax(0, 1fr);
+		padding-top: 0.55em;
+		padding-bottom: 0.55em;
+	}
+
+	#entradas a span {
+		grid-column: 2;
+	}
+}
+
+#menu .ayuda {
+	margin: 0 0 0.5em;
+	max-width: 72ch;
+	color: var(--tenue);
+}
+
+/* En una pantalla de tocar no hay flechas ni Intro que explicar; y sin
+   JavaScript las flechas y los números no hacen nada (los enlaces sí). */
+@media (hover: none) and (pointer: coarse) {
+	#menu .teclado { display: none; }
+}
+
+html:not(.js) #menu .teclado {
+	display: none;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Tu navegador no admite la etiqueta canvas.
+		</canvas>
+
+		<div id="status">
+			<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<main id="menu">
+			<h1>CASCABEL</h1>
+			<p class="gestor">gestor de arranque</p>
+			<p class="pide">Elige qué versión quieres <span class="junto">jugar:<span class="cursor" aria-hidden="true"> _</span></span></p>
+			<noscript><p class="ayuda">Sin JavaScript no arranca ninguna versión: hay que activarlo en el navegador.</p></noscript>
+			<ol id="entradas" role="list">
+				<li><a data-entrada="juego" href="?juego"><b>Cascabel</b> <span>el juego: pinball roguelike en 2D</span></a></li>
+				<li><a data-entrada="orbita" href="https://danielux.es/cascabel-3d/"><b>ÓRBITA</b> <span>prueba 3D: la primera mesa</span></a></li>
+				<li><a data-entrada="cripta" href="https://danielux.es/cascabel-3d/?mesa=cripta"><b>CRIPTA</b> <span>prueba 3D: la cripta, con la brasa, la calavera y el espectro</span></a></li>
+				<li><a data-entrada="grande" href="https://danielux.es/cascabel-3d/?mesa=grande"><b>CRIPTA MAYOR</b> <span>prueba 3D: la mesa grande, de dos plantas, sin terminar</span></a></li>
+			</ol>
+			<p class="ayuda teclado">Muévete con las flechas Arriba y Abajo y pulsa Intro. También vale el ratón, o el número de la entrada.</p>
+			<p class="ayuda">Las pruebas 3D tardan hasta un minuto en arrancar la primera vez.</p>
+			<p class="ayuda">Para volver a este menú, el botón Atrás del navegador.</p>
+		</main>
+
+		<script>
+// EL MENÚ. Las entradas son enlaces de verdad y funcionan sin esto: aquí solo se
+// añaden las flechas, los números y que la elegida sea UNA (la que tiene el foco).
+// Va ANTES de pedir el arrancador del motor para no esperar por él.
+(function () {
+	if (document.documentElement.classList.contains('directo')) {
+		return;
+	}
+	const entradas = Array.from(document.querySelectorAll('#entradas a'));
+	if (entradas.length === 0) {
+		return;
+	}
+	let elegida = 0;
+	function elegir(i, sinDesplazar) {
+		elegida = (i + entradas.length) % entradas.length;
+		entradas.forEach((entrada, j) => {
+			entrada.classList.toggle('elegida', j === elegida);
+		});
+		if (document.activeElement !== entradas[elegida]) {
+			entradas[elegida].focus({ 'preventScroll': sinDesplazar === true });
+		}
+	}
+	entradas.forEach((entrada, j) => {
+		// Con el tabulador el foco se mueve solo: la elegida va detrás.
+		entrada.addEventListener('focus', () => {
+			if (j !== elegida) {
+				elegir(j, true);
+			}
+		});
+		entrada.addEventListener('pointermove', (suceso) => {
+			if (suceso.pointerType === 'mouse' && j !== elegida) {
+				elegir(j, true);
+			}
+		});
+	});
+	document.addEventListener('keydown', (tecla) => {
+		if (tecla.ctrlKey || tecla.altKey || tecla.metaKey) {
+			return;
+		}
+		if (tecla.key === 'ArrowDown') {
+			elegir(elegida + 1);
+		} else if (tecla.key === 'ArrowUp') {
+			elegir(elegida - 1);
+		} else if (tecla.key === 'Home') {
+			elegir(0);
+		} else if (tecla.key === 'End') {
+			elegir(entradas.length - 1);
+		} else if (/^[1-9]$/.test(tecla.key) && Number(tecla.key) <= entradas.length) {
+			// Primero elegirla: así, al volver con Atrás, la elegida es la que se abrió.
+			elegir(Number(tecla.key) - 1, true);
+			entradas[elegida].click();
+		} else if (tecla.key === 'Enter' && entradas.indexOf(document.activeElement) < 0) {
+			// Con el foco en una entrada, Intro ya la abre él solo.
+			entradas[elegida].click();
+		} else {
+			return;
+		}
+		tecla.preventDefault();
+	});
+	// Al cargar y al volver con Atrás: que haya siempre una elegida, y con el foco.
+	window.addEventListener('pageshow', () => {
+		elegir(elegida, true);
+	});
+	elegir(0, true);
+}());
+		</script>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+// Con «?juego», el juego; sin nada, el menú, que no arranca el motor.
+const DIRECTO = document.documentElement.classList.contains('directo');
+const engine = DIRECTO ? new Engine(GODOT_CONFIG) : null;
+
+// EL JUEGO. De aquí al final es la plantilla de Godot sin tocar, salvo que solo
+// corre con «?juego».
+(function () {
+	if (!DIRECTO) {
+		return;
+	}
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
