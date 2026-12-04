@@ -267,6 +267,15 @@ que leer en 40 píxeles: silueta, color y ojos. La cámara mira desde arriba.
 | `visor.tscn` | una criatura o un `.glb` solos, estado por estado |
 | `criaturas/*_banco.tscn`, `mundo/bola_prueba.tscn`, `materiales/muestrario.tscn` | bancos de prueba de quien hizo cada cosa: no los carga el juego. Su cabecera dice cómo se lanzan |
 | `sonda_cripta.gd`, `sonda_caza_cripta.gd`, `materiales/sonda_biblioteca.gd` | medidas (bola media, campana, caza determinista, la biblioteca): no fallan, informan |
+| `prueba/` | **la prueba con las manos** (4-dic): la escena que apunta sola lo que pasa al jugar, y `herramientas/resultados.py`, la hoja que lo cuenta. Su `LEEME.md` lo explica entero |
+| `grande/` | **la mesa grande, «CRIPTA MAYOR»** (4-dic): un intento de mesa de dos plantas, aparte, que hereda de todo lo de arriba sin tocarlo. Su `LEEME.md` dice qué tiene y qué le falta |
+
+Las dos carpetas heredan de `cripta_3d.gd` por tres ganchos (`_nueva_mesa`,
+`_nuevo_mundo` y `_decidir_saque`) que en la escena de siempre no hacen nada.
+Y `marcador.gd` deja cambiar desde fuera el pie de la campana y las teclas de
+la ayuda (`pies_campana`, `teclas_ayuda`; por defecto, los de siempre) y dice
+cuánto ocupa la ayuda abierta (`hueco_de_la_ayuda()`): lo usa la prueba en LA
+NOCHE y mientras mide.
 
 **Para mirar un material o un defecto sin adivinar:** `-- --depura-materiales=N`
 pinta una máscara de la biblioteca en todos los opacos a la vez (1 canto,

@@ -391,6 +391,79 @@ página congelada más de tres minutos en la primera visita.
   barras** y escribe la barra y la letra tal cual en el fichero. Para tocar un
   `.gd`, la herramienta de edición, no un `python - <<EOF`.
 
+## Lo que costó en la mesa grande y en la prueba de manos (4-dic-2026)
+
+- **UN TUBO CORTO CON MUCHA CUESTA DEJA LA BOLA PRESA PARA SIEMPRE, y no da
+  error.** En un raíl la velocidad sale de la altura (v² = v0² − c²·h/H). Si
+  sube poco (el ALTAR de la mesa grande, H = 64 px) y la cuesta es grande, un
+  subpaso le quita a v² más de lo que le queda: v salta a cero sin pasar por el
+  umbral de 8 px/s, el motor la da por fallada y le da la vuelta, y con v = 0
+  no se mueve nunca. Medido: 9 de 20 bolas presas entre (267,405) y (291,376)
+  hasta el tope de 90 s. Hay riesgo si c²/H > 3.840 (a 480 subpasos/s). El
+  arreglo está en `cripta3d/grande/mesa_grande.gd::_estancar()` (se la retrasa
+  2 px por la curva al estancarse); `sim/rampa.gd` no se tocó.
+- **UNA TABLA DE NOMBRES DEJA MUDAS LAS PIEZAS NUEVAS SIN AVISAR.** La escena
+  de siempre y las reglas de la noche (`cripta3d/prueba/noche.gd`,
+  `RAILES_QUE_PAGAN`) reconocen los raíles POR SU NOMBRE. Un raíl nuevo no daba
+  ni puntos ni aviso; el platillo nuevo se anunciaba «SARCÓFAGO»; los bumpers
+  de arriba contaban como BRASEROS. Al añadir una pieza a una mesa, buscar su
+  tipo en todo lo que escucha a la mesa, no solo en lo que la dibuja.
+- **LO QUE NO ENTRA POR LA BOCA NO SALE EN LA GRABADORA.** Los SUMIDEROS meten
+  la bola por región (`_meter_en_sumidero`), sin pasar por `cargar_barra`: el
+  fichero de la sesión trae su `r_out` y no su `r_in`, y la hoja decía «no se ha
+  entrado ni una vez» de un túnel por el que baja toda bola que sale del
+  ÁBSIDE. Es a propósito que no carguen la campana; lo que hay que hacer es
+  contar sus bajadas por la salida.
+- **LO QUE CUELGA EN MEDIO TAPA LA SALA DE DETRÁS.** La viga de la campana
+  (z 7,42) quedaba entre la cámara y las palas del ÁBSIDE y las tapaba enteras
+  desde cualquier toma que mirase arriba por encima de la nave. El ojo de la
+  toma del ábside va DELANTE de la viga, y el atrezzo colgado se esconde cuando
+  se mira más allá.
+- **DOS SUELOS EN EL MISMO PLANO PELEAN O DEJAN RAYA.** La sala nueva no lleva
+  suelo propio: es el mismo suelo estirado (un solo mapa, un solo reflejo, sin
+  junta).
+- **UNA SONDA TARDA LO QUE DURA LA BOLA.** 60 bolas en la CRIPTA son un minuto
+  de Godot; en la mesa grande, donde la bola dura el triple, casi cinco. Un
+  encargo de «5 series de 60» escrito con los tiempos de la mesa pequeña se
+  come el turno de todos.
+- **EL CANDADO DE `godot3d.py` NO GUARDA COLA.** Cada espera sondea cada medio
+  segundo y gana quien llega primero: con siete u ocho esperando, una carrera
+  puede pasarse un cuarto de hora sin turno mientras otras entran tres veces.
+  Con muchos agentes, pocas carreras y cortas, y lo que no necesite Godot,
+  mientras.
+- **UN RAÍL QUE «SE COMPLETA SOLO» TAMBIÉN TOCA LA CAMPANA.** El motor, al
+  completar CUALQUIER raíl con la campana armada, la toca y saca la bola al
+  doble de velocidad. Un sumidero se completa sin que nadie apunte: caerse del
+  ÁBSIDE tocaba la campana y soltaba la bola en la nave el doble de deprisa.
+  `mesa_grande.gd::_avanzar_rampa()` aparta la campana mientras la bola baja
+  por un sumidero. Todo raíl al que se entra sin querer necesita lo mismo.
+- **UN PLATILLO QUE SUELTA LA BOLA SOBRE LA PALA QUE METE EL TIRO ES UN BUCLE.**
+  El RELICARIO escupía flojo hacia la pala derecha del ábside, que es la que
+  mete el ALTAR, que acaba en el RELICARIO: 5,5 entradas al ALTAR por bola.
+  Escupiendo a 700 px/s al otro lado de la sala, 3,5, y 0 de 109 bolas drenan
+  en los 4 s siguientes.
+- **UNA SALIDA FIJA QUE PASA POR UNA DIANA ABATIBLE ES UN TIRO REGALADO, Y SOLO
+  SE VE SIN REPONER DIANAS.** El sumidero izquierdo soltaba la bola en los
+  BRASEROS: con la LÁPIDA del camino ya tirada, 11 de 12 bolas completaban el
+  CORO solas. Una sonda que mete la bola a mano y repone las dianas entre
+  bolas daba 0 %: la primera bola tira la diana y las demás pasan por el hueco.
+  Las cadenas se miden como en partida, sin reponer nada.
+- **EL AZAR NO ARREGLA UNA SALIDA MALA: LA CAMBIA POR UNA LOTERÍA.** Con la
+  velocidad de bajada al ±25 % el CORO regalado se fue (2 de 40), pero 18 de 44
+  bolas drenaban antes de 4 s sin que nadie pudiera hacer nada. Lo que lo
+  arregló fue llevar el túnel al carril de la pala izquierda. Y el punto exacto
+  de salida manda: en (54,1100) la pala mantenida acuna 10 de 10; 36 px más
+  arriba, 2 de 10 (la bola bota en la guía y llega a 530 px/s en vez de 315).
+- **EL JUGADOR AUTOMÁTICO NO ACUNA.** «Drena antes de 4 s» medido con él no
+  dice si una entrega se puede parar: la misma salida da 18–34 % con el
+  automático y 0 de 10 con la pala mantenida. Para juzgar una entrega a una
+  pala se mide de tres maneras: sin tocar, con la pala mantenida y con el
+  automático (`sonda_ruta.gd` de la tanda, fuera del repo).
+- **`PackedStringArray` ES UN VALOR, TAMBIÉN DENTRO DE UN `Array`.** Una lambda
+  que le hace `append` a un `PackedStringArray` guardado en un contenedor
+  capturado escribe en una copia y no guarda nada, sin error. Para acumular
+  desde una señal, `Array`.
+
 ## Convenciones
 
 - 1 px de mesa = 0,01 unidades (`E`). `x = mesa.x·E`, `z = mesa.y·E`, `y` arriba.

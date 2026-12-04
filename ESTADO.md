@@ -74,6 +74,197 @@ veces por run y no se puede juzgar.
 CAPTURA entero. La geometría de §3 ya está construida; lo que queda de esa nota
 son las fases de la captura (§2) y las nueve criaturas.
 
+## LA PRUEBA CON LAS MANOS (4-dic) — el paso 0 de `RUMBO.md`, construido y SIN JUGAR
+
+Daniel: *«No sé cuál es el paso 0 ni la telemetría, tienes hasta las 13:00 para
+construir una prueba»*. Está en `cripta3d/prueba/` y su `LEEME.md` lo cuenta
+entero, sin esas dos palabras. **Nadie la ha jugado todavía con las manos.**
+
+- **Qué es.** Una escena (doble clic en `cripta3d\prueba\JUGAR.bat`) que pregunta
+  quién juega y qué: **A MI AIRE** (20 min), **APUNTAR CONTRA APORREAR** (6
+  tramos de 5 min, alternando jugar bien y darle sin mirar), **LA NOCHE** (el
+  boceto jugable de la vela y la campana nueva de `RUMBO.md`) y MESA LIBRE.
+  Mientras se juega apunta sola lo que pasa, un `.csv` por sesión en
+  `C:\dev\cascabel-prueba\` (fuera del repo a propósito).
+- **La hoja.** `cripta3d/herramientas/resultados.py` (solo Python) convierte
+  esos ficheros en `RESULTADOS.html`: contesta con colores las ocho preguntas de
+  la puerta del paso 0 (¿sirve apuntar?, ¿cuánto dura la bola?, ¿cada cuánto
+  toca la campana?…), cada persona consigo misma, y trae **«Qué usa la bola de
+  la mesa»**: qué piezas hay, golpes por minuto de cada una (pieza a pieza: «la
+  que más y la que menos»), cómo acaba cada entrada a un raíl, qué pasa en cada
+  zona y un mapa de por dónde pasa el tiempo la bola. La mesa entera va escrita
+  en la cabecera de cada fichero, así que la hoja dibuja la CRIPTA y la mesa
+  grande sin saber nada de ninguna, y no las mezcla. El duelo no se pinta de
+  verde ni de rojo cerca de un corte, ni con menos de dos pares de tramos o de
+  8 minutos de cada forma.
+- **Qué se tocó de lo que había.** Dos ficheros, y en la escena de siempre
+  ninguno cambia nada. `cripta3d/cripta_3d.gd`: tres ganchos (`_nueva_mesa`,
+  `_nuevo_mundo`, `_decidir_saque`). `cripta3d/marcador.gd`: el pie de la
+  campana y las teclas de la ayuda (H) se pueden cambiar desde fuera (por
+  defecto son los de siempre), y dice cuánto ocupa la ayuda abierta. Batería y
+  sondas de CRIPTA, iguales (ver abajo).
+- **Comprobado sin manos.** A MI AIRE 20 min con el jugador automático: 92
+  bolas, 4,6 por minuto, 10,3 s de mediana, la campana cada 20,8 s — lo mismo
+  que midió la investigación. El duelo con el MISMO jugador en los seis tramos
+  dio 92 % (debería dar 100: tres pares de 5 min bailan solos 8-10 puntos, y la
+  hoja lo dice). Tres noches: 5,9 · 6,9 · 8,4 min con 1 · 2 · 3 horas. Un
+  comprobador escrito aparte rehace las cuentas del juego desde el fichero y da
+  IGUAL en todas las sesiones. Y unas «manos de mentira» (teclas de verdad
+  inyectadas) recorren todos los carteles, pausas y salidas: 0 fallos en 60.
+  Sin decirle dónde guardar, el juego crea solo su carpeta y la hoja la
+  encuentra (probado, y la carpeta vuelta a quitar: se crea al jugar).
+- **LO QUE NO ESTÁ COMPROBADO.** Que se entienda y apetezca: eso es jugar.
+  Alt+F4 de verdad (se simuló la notificación), un toque flojo de ESPACIO a
+  mano, y el cartel «NO SE PUEDE GUARDAR» recorrido a mano.
+- **Lo que hay que leer con cuidado.** Daniel, el mismo día: *«la mesa la
+  diseñamos para una prueba visual, tiene que ser grande y rica en elementos,
+  zonas, bumpers, túneles, rampas, etc. De momento, es MUY plana»*. Lo que se
+  mida en la mesa de hoy es **línea de base, no veredicto** (nota en `RUMBO.md`
+  2.4).
+
+**Que prueben Daniel y Fátima, por este orden:** el 2 (cada uno su sesión,
+descansados), el 1, y unas cuantas noches. Después, doble clic en
+`cripta3d\prueba\VER_RESULTADOS.bat`.
+
+## LA MESA GRANDE «CRIPTA MAYOR» (4-dic) — un INTENTO, construido y SIN JUZGAR
+
+Daniel, a media mañana: *«la mesa […] tiene que ser grande y rica en elementos,
+zonas, bumpers, túneles, rampas, etc. De momento, es MUY plana»* y *«puedes
+intentar hacerlo ahora»*. Está en `cripta3d/grande/` (su `LEEME.md` la cuenta)
+y **va aparte: la CRIPTA de siempre no se ha tocado**. Es una propuesta: la
+juzgan Daniel y Fátima jugando, y todavía no hay juicio (solo 70 s de Daniel,
+al final de este apartado).
+
+- **Qué es.** Dos plantas. **LA NAVE** (abajo) es la CRIPTA de siempre, pieza
+  por pieza. **EL ÁBSIDE** (arriba) es una sala nueva detrás del arco: dos palas
+  cortas sin outlanes, los INCENSARIOS (tres bumpers), los EXVOTOS (tres
+  dianas), el TORNO DEL ÁBSIDE y el ALTAR, una isla alta con su subida y su
+  RELICARIO (un platillo). El saque (CAMPANARIO) sube por fuera de la banda
+  derecha y deja la bola arriba; lo que cae entre las palas de arriba baja a la
+  nave por un SUMIDERO (dos túneles, y los dos la devuelven a una pala de la
+  nave, siempre igual: el izquierdo al carril de la pala izquierda, el derecho
+  al CORO y por la ESCALERA a la derecha), y desde la nave se vuelve a subir por
+  la ESCALINATA. Las plantas no se comunican por gravedad.
+- **Cuánto más hay.** De 730 a 1.160 px de alto. Bumpers 3 → 6, dianas 6 → 9,
+  tornos 2 → 3, platillos 1 → 2, raíles 6 → 10 (túneles 1 → 3), cubiertas altas
+  1 → 2, palas 3 → 5.
+- **Cómo se lanza.** La prueba de manos sobre ella: doble clic en
+  `cripta3d\prueba\JUGAR_MESA_GRANDE.bat` (sus ficheros llevan `# mesa=grande`
+  y la hoja no los mezcla con los de la CRIPTA). Solo la mesa, con criaturas:
+  `res://cripta3d/grande/cripta_grande.tscn`. El plano se rehace con
+  `volcar_mesa.gd` + `plano.py` (órdenes en el `LEEME.md` de la carpeta).
+- **Qué se tocó de lo que había.** Nada más: usa los mismos tres ganchos de
+  `cripta_3d.gd` que la prueba, y lo mismo de `marcador.gd`. La cámara, las reglas de lo nuevo y los
+  módulos del mundo que cambian (suelo, atrezzo, y uno nuevo, «abside») son
+  ficheros propios de `cripta3d/grande/`.
+- **Medido**, con el mismo jugador automático y las mismas semillas en las dos
+  mesas (60 bolas, `cripta3d/grande/sonda_grande.gd`; la CRIPTA es **línea de
+  base, no veredicto**): la bola dura **28 s de mediana contra 10** (34 contra
+  12 de media). De esos 34 s, 19 son en el ÁBSIDE, 9 en la NAVE y 6 dentro de
+  raíles. **Por bola, la NAVE se juega igual que en la CRIPTA** (BRASEROS 5,8
+  golpes contra 5,9; 2,4 entradas a sus cuatro raíles contra 2,3) **y el ÁBSIDE
+  va encima.** Arriba, por bola: INCENSARIOS 31 golpes; ALTAR 3,9 entradas
+  (corona 120 de 231) y RELICARIO 2 visitas; EXVOTOS 2,1. La ESCALINATA, 0,33
+  entradas por bola (corona 4 de 20). Cae 0,67 veces por el sumidero izquierdo
+  y 0,40 por el derecho.
+  Ninguna bola encerrada; una parada en 60 bolas, en el pico del TEJADILLO
+  (200,548), que la búsqueda de bola saca sola a los 2 s.
+  Y con el jugador automático de la prueba, 10 minutos de juego en cada mesa
+  (las dos hojas y una tabla que las compara están en
+  `C:\dev\cascabel-rumbo\mesa-grande\`, fuera del repo): 19 bolas contra 49,
+  33 s de mediana contra 10,6, la campana cada 27,5 s contra cada 20,3 y el
+  mismo repique por minuto (18.800 contra 18.100). La bola suelta pasa el 45 %
+  del tiempo en el ÁBSIDE y el 28 % en la NAVE.
+- **Lo que encontraron los cuatro revisores y se arregló** (el porqué y la
+  medida de cada cosa, en la skill `prueba-3d`). Caerse por un sumidero tocaba
+  la campana armada y soltaba la bola al doble. El RELICARIO devolvía la bola a
+  la pala que mete el ALTAR (un bucle: 5,5 entradas por bola → 3,5). El
+  sumidero izquierdo soltaba la bola en los BRASEROS y, con la LÁPIDA del
+  camino tirada, 11 de 12 completaban el CORO solas: ahora baja bajo el suelo
+  hasta el carril de la pala izquierda (sale a los 0,7 s, con la cámara ya en
+  la nave; con la pala mantenida queda acunada 10 de 10; sin tocar nada,
+  drena). La cámara iba a tirones en el
+  saque, la viga de la campana tapaba las palas de arriba y con una ESCALINATA
+  fallada se quedaba mirando a medio camino. La hoja decía «no se ha entrado»
+  de los sumideros y contaba doble los palazos de las palas en cubierta. Y en
+  la prueba de manos: en LA NOCHE la campana ya no dice «TODO VALE DOBLE», la
+  ayuda (H) enseña solo las teclas que valen mientras se mide y ya no pisa el
+  reloj.
+- **SIN DECIDIR — lo dicen Daniel y Fátima jugando, no el código:**
+  1. **Las reglas de arriba.** En la noche, ESCALINATA y ALTAR cargan la campana
+     pero no la tocan, y el RELICARIO comparte la cuenta de visitas del
+     SARCÓFAGO (`noche.gd` no se ha tocado). Lo que pagan las piezas nuevas
+     está puesto a ojo.
+  2. **La bola dura casi el triple y arriba no hay por dónde perderla.** Caerse
+     del ÁBSIDE no le cuesta nada a quien sepa acunar. **Y LA NOCHE SE GANA
+     SOLA:** con la mesa como queda, una noche sin manos vio el ALBA a los
+     10,2 min (las horas, a los 3,5 · 5,7 · 7,8 · 10,2 min) y la vela aguantó
+     14,5 min; en la CRIPTA, tres noches sin manos se quedaron en 1 · 2 · 3
+     horas (5,9 · 6,9 · 8,4 min). Es UNA noche y de una a otra bailan mucho
+     (otra, antes de los últimos arreglos, pasó de 12 min con solo 3 horas),
+     pero la vela está calculada para la mesa de siempre y aquí se pierden 1,9
+     bolas por minuto en vez de 4,9. Y la campana tocó cada 30,7 s de mediana
+     (23 toques; el rato más largo, 82 s): justo en la raya de los 30 s que
+     enciende el aviso de la hoja.
+  3. **Los fallos.** ESCALINATA fallada: la bola vuelve a la pala izquierda de
+     la nave a 1.100–1.350 px/s en un cuarto de segundo. ALTAR fallado: la deja
+     en la punta de una pala de arriba. Es tacto: sin tocar.
+  4. **Lo que se ve.** La ESCALINATA cruza el hueco entre las palas de arriba;
+     el ÁBSIDE está dibujado a la altura de la nave, no más alto; EXVOTOS y
+     TORNO DEL ÁBSIDE se leen poco; el marcador sigue firmando «CRIPTA».
+- **NO COMPROBADO.** Jugarla de verdad con las manos (solo hay 70 s). La cámara
+  entre plantas con manos de verdad; la web; los `.bat` (no se han ejecutado
+  desde aquí); dos bolas a la vez arriba o en un sumidero; y la caza, que no se
+  ha probado con la boca de la ESCALINATA metida en su franja.
+- **Qué juzgar al jugarla.** ¿Se lee el ÁBSIDE como otra sala? ¿Se ve la bola
+  arriba y durante el viaje de la cámara? ¿Apetece subir por la ESCALINATA?
+  ¿Se entiende el ALTAR? ¿Se aprende a parar la bola que baja por un sumidero?
+  ¿Es demasiado larga la bola? Y lo de siempre: ¿sigue siendo plana?
+- **Lo primero jugado con las manos (4-dic, 11:45).** Daniel abrió la prueba
+  sobre esta mesa: 70 s de A MI AIRE, 6 bolas perdidas, lo dejó con P y ESC y
+  cerró la ventana. La sesión quedó guardada y bien cerrada en la carpeta de la
+  prueba. **Todavía no ha dicho qué le parece.** Al cerrar, Godot escribió en
+  la consola «194 ObjectDB instances were leaked at exit» y «16 resources still
+  in use at exit»: es de la salida y no toca lo guardado, pero en las carreras
+  sin manos no salía y **no se ha mirado de dónde viene**.
+
+## EL RUMBO DEL JUEGO EN 3D (3-dic) — propuesta, SIN DECIDIR
+
+Daniel pidió investigar hacia dónde puede ir Cascabel ahora que el 3D no encaja
+con el pixelart ni con el sistema operativo falso: *«quiero un juego adictivo.
+Incremental, y roguelike: misiones, mejoras, desbloqueables»*, con los monstruos
+como capturables que toquen la mecánica. **El resultado es `RUMBO.md`, en la
+raíz de esta rama. Es una propuesta: no se ha decidido ni construido nada, y no
+hay ni una línea de código nueva.**
+
+**La propuesta, en corto.** Sobre la mesa de CRIPTA: todo lo que golpea el
+cascabel suma al REPIQUE, los raíles cargan la CAMPANA y tocarla baja el repique
+a la VELA, que es reloj y vida; cada HORA cuesta más que la anterior y la cuarta
+es el alba. Al cumplir cada hora se elige un DON a tiros (trece, cuatro
+encendidos). Las tres criaturas, capturadas, viven dentro del cascabel y cada
+una le da un truco. Entre noches la cripta despierta: piezas dormidas, una rama
+por criatura, un libro de misiones que son las llaves, y cera.
+
+**Tres cosas que hay que saber antes de usarlo:**
+
+1. **Todo lo medido son pilotos automáticos sobre registros de CRIPTA, no
+   personas**, y las reglas de la noche están simuladas en Python, no en el
+   juego. El plan (apartado 6) empieza por un paso 0 que casi no construye nada
+   y que puede parar el rumbo: jugar CRIPTA con las manos y con telemetría.
+2. **Toca invariantes del 2D** (la cáscara y el pixelart, el poder permanente,
+   la criatura como solo aspecto, el combate con su mapa y sus reliquias, la
+   caza como solo bonus, el HUD fuera de la mesa, la Preparación, TILT como
+   cartel de derrota): la lista entera está en su apartado 7. **Ninguno está
+   reabierto hasta que Daniel o Fátima lo digan**: son las preguntas 1 a 7 del
+   apartado 8.1, que se contestan hablando.
+3. **La investigación entera** (dossier, medidas, guiones, borradores y la
+   página ilustrada) **no está en el repo**: está en `C:\dev\cascabel-rumbo\`.
+   El apéndice de `RUMBO.md` dice qué hay en cada carpeta.
+
+**Lo siguiente:** que Daniel y Fátima lean `RUMBO.md` (o la página, que es lo
+mismo en corto y con imágenes), contesten el apartado 8.1 y jueguen el paso 0,
+que desde el 4-dic está construido (el apartado de arriba).
+
 ## LA PRUEBA 3D (13-nov) — aparte, en la rama `prueba-3d`
 
 Daniel quiso ver cómo quedaría Cascabel en 3D antes de decidir nada. **No es el
