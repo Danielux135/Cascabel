@@ -99,6 +99,15 @@ var multiplicador := 1
 var combo := 0.0
 var piloto := false
 var rotulo_campana := "CAMPANA MAYOR"
+## Lo que dice la línea de debajo de la campana en cada estado. La prueba de
+## manos lo cambia en LA NOCHE, donde la campana hace otra cosa: allí ni vale
+## doble ni la toca cualquier recorrido.
+const PIES_CAMPANA := {"carga": "SE CARGA EN LAS RAMPAS", "toca": "TODO VALE DOBLE",
+	"armada": "COMPLETA UN RECORRIDO", "llena": "UNA RAMPA LA ARMA"}
+var pies_campana: Dictionary = PIES_CAMPANA
+## Las teclas del panel de ayuda (H). La prueba de manos pone las suyas: mientras
+## se mide no van todas las de la mesa libre.
+var teclas_ayuda: Array = TECLAS
 ## La campana: cuánto lleva cargado (0..1), si está armada y, mientras toca,
 ## lo que le queda de los segundos que dura (de 1 a 0; 0 = no toca).
 var carga := 0.0
@@ -263,6 +272,11 @@ func poner_vista(camara: String, calidad: String) -> void:
 
 func alternar_ayuda() -> void:
 	_ayuda = not _ayuda
+
+## Lo que ocupa el panel de ayuda a la derecha cuando está abierto (0, cerrado):
+## quien pinte algo arriba a la derecha lo corre ese tanto para no pisarlo.
+func hueco_de_la_ayuda() -> float:
+	return _ancho_ayuda() + 10.0 if _ayuda else 0.0
 
 # ------------------------------------------------------------ el reloj
 
@@ -615,7 +629,7 @@ func _dibujar_campana(lienzo: Vector2) -> void:
 	var estado_col := TENUE
 	var lleno := carga
 	var barra := Color(MARFIL.r, MARFIL.g, MARFIL.b, 0.7)
-	var pie := "SE CARGA EN LAS RAMPAS"
+	var pie := str(pies_campana.get("carga", ""))
 	var pie_col := Color(TENUE.r, TENUE.g, TENUE.b, 0.8)
 	var brillo := 0.0
 	if tocando > 0.0:
@@ -623,7 +637,7 @@ func _dibujar_campana(lienzo: Vector2) -> void:
 		estado_col = ORO
 		lleno = tocando
 		barra = ORO.lerp(MARFIL, 0.35 * _pulso(12.0))
-		pie = "TODO VALE DOBLE"
+		pie = str(pies_campana.get("toca", ""))
 		pie_col = ORO
 		brillo = 0.35
 	elif armada:
@@ -632,7 +646,7 @@ func _dibujar_campana(lienzo: Vector2) -> void:
 		estado_col = ORO
 		lleno = 1.0
 		barra = Color(ORO.r, ORO.g, ORO.b, 0.6 + 0.4 * latido)
-		pie = "COMPLETA UN RECORRIDO"
+		pie = str(pies_campana.get("armada", ""))
 		pie_col = ORO.lerp(MARFIL, 0.3 * latido)
 		brillo = 0.12 + 0.2 * latido
 	elif carga >= 1.0:
@@ -641,7 +655,7 @@ func _dibujar_campana(lienzo: Vector2) -> void:
 		# siguiente rampa la vuelve a armar (`Mesa`, al sumar carga).
 		estado = "LLENA"
 		estado_col = MARFIL
-		pie = "UNA RAMPA LA ARMA"
+		pie = str(pies_campana.get("llena", ""))
 	_texto(_letra_rotulo, PEQ, Vector2(x0, y_alto), rotulo_campana, MARFIL)
 	_texto(_letra_rotulo, PEQ, Vector2(x1, y_alto), estado, estado_col, 1)
 	_tinta.draw_line(Vector2(x0, y_barra), Vector2(x1, y_barra),
@@ -757,7 +771,7 @@ func _dibujar_ayuda(lienzo: Vector2) -> void:
 	var x0 := x1 - ancho
 	var y := ARRIBA + 8.0
 	var paso := 12.5
-	var teclas: Array = TECLAS.duplicate()
+	var teclas: Array = teclas_ayuda.duplicate()
 	if not web:
 		teclas.append(["F12", "CAPTURA"])
 	var alto := 14.0 + 16.0 + teclas.size() * paso + 12.0 + 16.0 + cuentas.size() * paso \

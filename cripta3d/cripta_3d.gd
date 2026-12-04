@@ -391,7 +391,7 @@ func _ready() -> void:
 		_con_carga = true
 		_leer_direccion()
 
-	mesa = MesaCripta.new()
+	mesa = _nueva_mesa()
 	caza = Caza.new()
 	caza.preparar(mesa, 3)
 	# Un identificador no es un rótulo: la especie se queda, el nombre cambia.
@@ -424,7 +424,7 @@ func _ready() -> void:
 	vp.msaa_3d = Viewport.MSAA_4X
 	add_child(vp)
 
-	mundo = MundoCripta.new()
+	mundo = _nuevo_mundo()
 	mundo.forzar_reserva = _reserva
 	mundo.sin_relleno = _sin_relleno
 	vp.add_child(mundo)
@@ -1331,7 +1331,7 @@ func _physics_process(delta: float) -> void:
 		# seguidas saca el diálogo de Teclas especiales de Windows.
 		izq = izq or Input.is_physical_key_pressed(KEY_SHIFT)
 		der = der or Input.is_physical_key_pressed(KEY_CTRL)
-	var lanzar := Input.is_physical_key_pressed(KEY_SPACE)
+	var lanzar := _decidir_saque(delta, Input.is_physical_key_pressed(KEY_SPACE))
 	if piloto:
 		var orden := _pilotar(delta)
 		izq = izq or orden[0]
@@ -1458,6 +1458,22 @@ func _forzar(quien: int, que: String) -> void:
 				mesa.carga_cambiada.emit(1.0, false)
 		_:
 			print("GUION: no sé forzar «%s»" % que)
+
+## TRES GANCHOS para una escena que herede de esta (`prueba/prueba.gd`, la prueba
+## de manos, y `grande/`, la mesa grande). Aquí no hacen nada: la mesa y el mundo
+## son los de siempre y el saque lo da quien juega. Están para que esa escena
+## ponga su mesa, su mundo y su saque sin tocar nada más de este fichero.
+func _nueva_mesa() -> MesaCripta:
+	return MesaCripta.new()
+
+## El mundo que dibuja la mesa. Una escena con otra mesa (`grande/`) pone aquí un
+## mundo que herede de este y cambie lo que le haga falta.
+func _nuevo_mundo() -> MundoCripta:
+	return MundoCripta.new()
+
+## Si este tic se carga el lanzador. `pulsado` es la barra espaciadora.
+func _decidir_saque(_delta: float, pulsado: bool) -> bool:
+	return pulsado
 
 ## Un jugador de mentira, lo justo para que la mesa se mueva sola en una captura
 ## o mientras alguien mira. No sabe apuntar: es un figurante.
