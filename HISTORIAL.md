@@ -11,6 +11,89 @@ ni se borra.
 
 ---
 
+## LA DIRECCIÓN YA NO DISTINGUE MAYÚSCULAS (4-dic-2026)
+
+Daniel: *"quiero que de igual que lo escribas con mayuscula o minuscula, que si
+pones danielux.es/cascabel o Cascabel, entres a un menú en el que poder
+seleccionar el mapa"*.
+
+**Hecho, y fuera de este repo.** Pages distingue mayúsculas y la dirección buena
+sigue siendo `/Cascabel/`; lo que cambia es que las demás llevan a ella. Son dos
+ficheros nuevos en la web personal de Daniel
+(`Danielux135/Danielux135.github.io`, rama `main`):
+
+- `public/cascabel/index.html` (commit `a418738`): `danielux.es/cascabel/`
+  contesta 200 (sin la barra final, con un 301 de Pages delante) y lleva al
+  menú, con `?…` y `#…` detrás si los hay. Calcada de la redirección de
+  `/demos/` que esa web ya tenía.
+- `public/404.html` (commit `7fa03e7`): la página de «no encontrado» de la web
+  personal, que no tenía ninguna propia. Si lo único que falla es cómo está
+  escrito el primer tramo (`CASCABEL`, `CasCabel`, `Cascabel-3D`…), redirige a
+  la buena; si no, enseña un aviso con un enlace a la portada.
+
+Se publicó solo con el push (ejecución 47350898116, 3 min 46 s). En este repo
+solo cambian los apuntes y la skill `publicar-danielux`, que gana una
+herramienta (`probar_404.mjs`) y dos renglones en `comprobar_publicado.mjs`
+(`ACABA EN` y `SALTO`). El juego no se ha tocado ni se ha vuelto a publicar.
+
+**Lo que se comprobó.** Antes de subir: 36 direcciones contra el script del
+404, sin navegador (la prueba lleva hoy 40); 19 en un Chrome sin ventana contra
+un servidor local que imitaba a Pages, también sin JavaScript; y dos lectores
+en solo lectura (Opus y Sonnet), que no encontraron nada grave. Ya publicado,
+en Chrome sin ventana: 18
+direcciones —`cascabel`, `CASCABEL`, `cASCABEL` y `CasCabel/?…#…` acaban en el
+menú con sus cuatro entradas; la portada, `/demos/` y `/foskia/` de la web
+personal siguen como estaban—, y con `comprobar_publicado.mjs` el menú desde
+`/cascabel` y desde `/CASCABEL`, el juego desde `/cascabel?juego` (arranca, el
+clic lo enciende y sale el mapa) y la mesa grande desde
+`/CASCABEL-3D/?mesa=grande` (se juega).
+
+**Lo que cazó la segunda lectura, ya publicado y antes del commit** (otros dos
+lectores en solo lectura: Opus siguiendo la skill al pie de la letra y Sonnet
+mirando que los apuntes cuadraran). **La receta de «Deshacer» que se había
+escrito habría BORRADO LA WEB ENTERA de Daniel:** mandaba `git revert` en el
+clon superficial (`--depth 1`) que la propia skill enseña a hacer, y ahí el
+único commit no tiene padre, así que revertirlo es borrar sus 733 ficheros; con
+el push, publicado. No llegó a ejecutarse: estaba marcada «sin probar», y esa
+es la lección, que una receta de deshacer sin ensayar no es una receta. Ahora
+se borran los dos ficheros (`git rm`), ensayado en un clon de usar y tirar sin
+subir nada (de 733 a 731 ficheros), y el push rechazado porque `main` ha
+avanzado se ensayó con dos repos de pega. Además: `probar_404.mjs` daba por
+bueno un 404 que pasara a minúsculas lo de detrás del primer tramo, o un
+nombre nuevo sin ningún caso escrito. Y `comprobar_publicado.mjs` no reconocía
+el salto con `http://` delante (daba código 3 con todo bien); ahora mira por
+dónde pasa la pestaña.
+
+**Y una tercera lectura, sobre lo corregido** (Opus ejecutando las recetas
+nuevas en clones de usar y tirar, con el push prohibido, y Sonnet repasando
+números y punteros): la receta de deshacer funciona tal como está escrita y ya
+no hay camino que borre la web. Encontró que `probar_404.mjs` seguía dando por
+bueno un 404 con un `meta refresh` (mandaría al menú TODOS los 404 de la web de
+Daniel), con un segundo `<script>`, con un temporizador o descodificando la
+ruta, porque solo ejecuta el primer script: ahora exige que el fichero no
+pueda redirigir por otro lado. Son 40 direcciones y caza 25 ficheros
+estropeados a propósito. Y que con `main` adelantado el `diff --stat` de antes
+del push enseñaba como tuyo el post del día: las recetas llevan ahora `git
+pull --rebase` delante. Con las herramientas ya corregidas: el menú por seis
+direcciones, el juego por `/CASCABEL?juego` y la mesa grande por
+`/CASCABEL-3D/?mesa=grande`, todo con el código que tocaba.
+
+**Lo que cambia sin que nadie lo pidiera:** una dirección que no exista en
+`danielux.es` enseña ahora esa página nueva («No encuentro esa página») en vez
+de la genérica de GitHub. Medido: solo fuera de los sitios de proyecto; dentro
+de `/Cascabel/` y `/cascabel-3d/` sigue saliendo la de GitHub.
+
+**Sin comprobar:** Safari y un móvil de verdad. Y la vista previa de un enlace
+`danielux.es/CASCABEL` pegado en un chat dirá «Página no encontrada», porque
+ahí el salto lo da un script; con `danielux.es/cascabel` no pasa.
+
+**Que prueben Daniel y Fátima** (cualquiera de los dos): escribir
+`danielux.es/cascabel` como les salga, en su navegador y en el móvil, y ver que
+abre el menú.
+
+Cómo se toca, se comprueba y se deshace: skill `publicar-danielux`, § Las
+mayúsculas de la dirección.
+
 ## EL MENÚ DE VERSIONES Y LA SKILL DE PUBLICAR (4-dic-2026)
 
 Daniel: *"estoy harto de tener que saberme cada link. Si entro en
@@ -50,6 +133,7 @@ móvil de verdad, y nadie lo ha oído.
 - **`danielux.es/cascabel`, en minúsculas, da 404**: Pages distingue mayúsculas
   y el repo se llama `Cascabel`. Arreglarlo es una redirección en la web
   personal de Daniel (`Danielux135.github.io`, otro repo): pendiente de su sí.
+  **→ Dijo que sí y se arregló esa misma tarde: es el apartado de arriba.**
 - **La receta no mira que el `index.html` exportado lleve el menú** ni que le
   queden marcadores sin sustituir: `test -s` pasa igual con la plantilla cruda.
   Se mira después, con `comprobar_publicado.mjs --menu`. Añadirlo a `web.yml`

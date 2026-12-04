@@ -166,7 +166,7 @@ derecha.** No es un trámite: casi todas son averías que no dan error.
 | tocar la cáscara, un marco, `fuente.py`, un `draw_string`, una región de clic o el HUD | `cascara-texto-dibujo` |
 | tocar vidas, ataques, el reloj, reliquias, misiones o fases del run; lanzar o escribir un medidor | `balance-run-medidas` |
 | tocar la entrada, el audio, la pantalla o la forma de salir; exportar (con `WEB.md`) | `export-web` |
-| subir, publicar o deshacer una publicación en danielux.es (el juego o las pruebas 3D); comprobar qué hay publicado; tocar `web/pagina.html` (el menú de versiones); lanzar una receta de GitHub Actions | `publicar-danielux` |
+| subir, publicar o deshacer una publicación en danielux.es (el juego o las pruebas 3D); comprobar qué hay publicado; tocar `web/pagina.html` (el menú de versiones); tocar la redirección que hace valer `danielux.es/cascabel` con cualquier mayúscula, o cualquier otra cosa de la web personal de Daniel; lanzar una receta de GitHub Actions | `publicar-danielux` |
 | escribir o arreglar una prueba; un rojo raro en la batería; señales, lambdas, arrays tipados, guardado | `gdscript-bateria` |
 | trabajar desde una caja remota o el bridge; lanzar el juego con ventana; subir el repo | `sesion-remota` |
 

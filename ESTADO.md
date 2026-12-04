@@ -11,8 +11,9 @@ de `HISTORIAL.md`; una trampa va a su skill y un invariante, a `CLAUDE.md`.
 - **Batería 647/647** en Windows. Primero `--import` y luego la batería; los
   comandos están en `CLAUDE.md`.
 - **Se juega en el navegador.** https://danielux.es/Cascabel/ es desde el 4-dic
-  un **menú de versiones**; el juego, el del 19-oct, está en `…/Cascabel/?juego`.
-  Skill `publicar-danielux`; `WEB.md` e `HISTORIAL.md`, § El menú de versiones.
+  un **menú de versiones** (vale `cascabel`, `CASCABEL`…); el juego, el del
+  19-oct, está en `…/Cascabel/?juego`. Skill `publicar-danielux` y `WEB.md`; en
+  `HISTORIAL.md`, las dos secciones del 4-dic-2026.
 - **La mesa tiene dos plantas y las dos son mesas.** La alta está rehecha (tanda
   0i), con salvabolas y palas de 54: la caza es un bonus. La captura está
   diseñada en `CAZA.md` y sin construir.
@@ -46,12 +47,12 @@ La lista entera, con el porqué de cada puesto y el modelo de cada tanda, está 
 
 Prueban los dos y cualquiera de los dos puede cerrar una pregunta. Aquí va qué
 familias hay abiertas; cada pregunta entera, con su mando, está en
-`HISTORIAL.md` § Que prueben Daniel y Fátima (las de la web, en § El menú de
-versiones y en § Jugarlo en el navegador).
+`HISTORIAL.md` § Que prueben Daniel y Fátima (las de la web, en § La dirección
+ya no distingue mayúsculas, § El menú de versiones y § Jugarlo en el navegador).
 
 | Preguntas | De qué | Cómo se prueba |
 |---|---|---|
-| Web | el menú de versiones (¿se lee?, ¿se elige bien?, ¿gusta?); el arranque suena con el primer clic; un combate entero; Esc, "Apagar..." y clic fuera | en el navegador |
+| Web | el menú de versiones (¿se lee?, ¿se elige bien?, ¿gusta?), entrando también por `danielux.es/cascabel`; el arranque suena con el primer clic; un combate entero; Esc, "Apagar..." y clic fuera | en el navegador |
 | U1-U10 | música: encadenado, mezcla, cruce de 0,8 s, arranque, `tilt` | de oído, y generando |
 | P1-P6 | planta alta, segunda vuelta con salvabolas y palas de 54 | F1 y luego F3 |
 | A1-A4 | el retrato animado de la preparación | mirando |

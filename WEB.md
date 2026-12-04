@@ -94,8 +94,18 @@ con el ratón o con el dedo:
   Chrome sin ventana. **El 4-dic lo publicado salió idéntico, byte a byte, a lo
   ensayado** (14.295 bytes).
 - **`web/pagina.html` no entra en el `.pck`**, que sigue en 6.779.460 bytes.
-- **La ruta distingue mayúsculas**: `danielux.es/cascabel/`, en minúsculas, da
-  404. El repo se llama `Cascabel`.
+- **La ruta distingue mayúsculas, pero ya da igual cómo se escriba** (4-dic).
+  Daniel: *"quiero que de igual que lo escribas con mayuscula o minuscula"*.
+  Para Pages la buena sigue siendo `/Cascabel/` (el repo se llama así), y
+  `danielux.es/cascabel`, `/CASCABEL` o `/CasCabel/?juego` acaban en ella con lo
+  que lleven detrás. Lo hacen dos ficheros que NO están en este repo, sino en
+  la web personal de Daniel (`Danielux135.github.io`): `public/cascabel/index.html`
+  y un `public/404.html` que corrige las mayúsculas del primer tramo, también
+  las de `cascabel-3d`. Comprobado ya publicado, en un Chrome sin ventana: 18
+  direcciones, y el menú, el juego (`/cascabel?juego`) y la mesa grande
+  (`/CASCABEL-3D/?mesa=grande`) entrando con la dirección mal escrita. Cómo se
+  toca, se comprueba y se deshace: skill `publicar-danielux`, § Las mayúsculas
+  de la dirección.
 - **Quien tenía guardado el enlace de antes ve ahora el menú**, y de ahí al
   juego hay un Intro. El enlace para mandar a alguien que solo tiene que jugar
   es el de `?juego`.
