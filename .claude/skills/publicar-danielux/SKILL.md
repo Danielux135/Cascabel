@@ -1,6 +1,6 @@
 ---
 name: publicar-danielux
-description: "Cómo se PUBLICA Cascabel en danielux.es, con las órdenes exactas y sin investigar nada: el juego (danielux.es/Cascabel/, que abre un MENÚ de versiones; el juego directo es ?juego; receta web.yml sobre master) y las pruebas 3D (danielux.es/cascabel-3d/, receta publicar.yml del repo cascabel-3d, que baja la rama prueba-3d; ?mesa=cripta, ?mesa=grande). Lanzar la receta con gh, seguirla, saber qué commit se ha publicado, comprobar lo publicado con comprobar_publicado.mjs (Chrome sin ventana y perfil nuevo), ensayar el menú antes de publicarlo con probar_menu.mjs, añadir una mesa a la página 3D o una versión al menú, deshacer una publicación, colgar otro juego. Cárgala cuando pidan subir, publicar, colgar, desplegar o actualizar el juego, la prueba 3D, «todo» o «la web»; cuando pregunten qué hay publicado o si es lo último; antes de tocar web/pagina.html (el menú); y antes de lanzar cualquier receta de GitHub Actions de estos repos."
+description: "Cómo se PUBLICA Cascabel en danielux.es, con las órdenes exactas: el juego (danielux.es/Cascabel/, que abre un MENÚ de versiones; el juego directo es ?juego; receta web.yml sobre master) y las pruebas 3D (danielux.es/cascabel-3d/, receta publicar.yml del repo cascabel-3d, que baja la rama prueba-3d; ?mesa=cripta, ?mesa=grande). Lanzar la receta con gh, saber qué commit hay publicado, comprobarlo con comprobar_publicado.mjs, ensayar el menú con probar_menu.mjs, añadir una mesa o una versión al menú, deshacer una publicación, colgar otro juego. Y la redirección que hace valer danielux.es/cascabel con cualquier mayúscula, en la web personal de Daniel (repo Danielux135.github.io; se ensaya con probar_404.mjs). Cárgala cuando pidan subir, publicar, colgar, desplegar o actualizar el juego, la prueba 3D, «todo» o «la web»; cuando pregunten qué hay publicado; antes de tocar web/pagina.html, esa redirección o cualquier otra cosa de la web personal; y antes de lanzar una receta de GitHub Actions de estos repos."
 ---
 
 # Publicar Cascabel en danielux.es
@@ -13,7 +13,8 @@ que en un navegador se comporta distinto; solo está en `master`) y `prueba-3d`
 (ensayar la web sin exportar, por ANGLE; solo está en la rama `prueba-3d`).
 
 **Esta carpeta vive IGUAL en las dos ramas** (`master` y `prueba-3d`): la skill y
-sus dos herramientas. Si cambias una copia, lleva la carpeta entera a la otra y
+sus tres herramientas (`comprobar_publicado.mjs`, `probar_menu.mjs` y
+`probar_404.mjs`). Si cambias una copia, lleva la carpeta entera a la otra y
 comprueba que son iguales (está en «Después de publicar»).
 
 **Las órdenes son para la herramienta Bash** (Git Bash), que vuelve a
@@ -58,9 +59,16 @@ se lanzan con el tope alto o en segundo plano.
     cd /c/dev/tilt-os-3d && node .claude/skills/publicar-danielux/comprobar_publicado.mjs "https://danielux.es/cascabel-3d/?mesa=cripta" --hitos
     cd /c/dev/tilt-os-3d && node .claude/skills/publicar-danielux/comprobar_publicado.mjs "https://danielux.es/cascabel-3d/" --clic --tras 70
 
+**Las mayúsculas de la dirección** (no se publican con lo de arriba: viven en la
+web personal de Daniel, otro repo; esto solo COMPRUEBA que siguen valiendo):
+
+    node C:/dev/tilt-os/.claude/skills/publicar-danielux/probar_404.mjs https://danielux.es/404.html
+    node C:/dev/tilt-os/.claude/skills/publicar-danielux/comprobar_publicado.mjs "https://danielux.es/cascabel" --menu
+    node C:/dev/tilt-os/.claude/skills/publicar-danielux/comprobar_publicado.mjs "https://danielux.es/CASCABEL" --menu
+
 Cada renglón tiene su porqué y lo que tiene que salir en los apartados de abajo.
-**«Sube todo»** son las dos listas; las dos recetas se pueden lanzar a la par
-(son repos distintos) y las comprobaciones, de una en una.
+**«Sube todo»** son las dos primeras listas; las dos recetas se pueden lanzar a
+la par (son repos distintos) y las comprobaciones, de una en una.
 
 **Los renglones de detrás de `gh run watch` dicen si lo que se va a mirar es lo
 nuevo**: el commit publicado tiene que ser el de `rev-parse` (en el juego es
@@ -85,12 +93,15 @@ anterior, Pages aún sirve lo viejo: esperar un minuto y repetir, y no pasar a
   `danielux.es` porque el sitio de usuario (`Danielux135.github.io`) tiene ese
   dominio y los sitios de proyecto lo heredan con el nombre del repo detrás: la
   ruta de la página ES el nombre del repo.
-- **LAS RUTAS DISTINGUEN MAYÚSCULAS.** `https://danielux.es/cascabel/` da 404; la
-  buena es `/Cascabel/`, con mayúscula, porque el repo se llama así
-  (`/Cascabel` sin barra redirige sola). `cascabel-3d` va en minúsculas. Para que
-  la minúscula funcione haría falta una redirección en la web personal de
-  Daniel, que es otro repo (`Danielux135.github.io`): no se toca sin preguntar.
-- **Las recetas solo se lanzan a mano** (`workflow_dispatch`). Un push no publica.
+- **LAS RUTAS DISTINGUEN MAYÚSCULAS, y desde el 4-dic da igual cómo se escriban.**
+  Para Pages la buena es `/Cascabel/`, con mayúscula, porque el repo se llama
+  así (`/Cascabel` sin barra redirige sola), y `cascabel-3d` va en minúsculas.
+  Pero `danielux.es/cascabel`, `/CASCABEL`, `/CasCabel/?juego` o
+  `/Cascabel-3D/?mesa=grande` acaban en la buena, con lo que lleven detrás. Lo
+  hace una redirección que NO está en estos repos: vive en la web personal de
+  Daniel (`Danielux135.github.io`). Está en «Las mayúsculas de la dirección».
+- **Las recetas de estas dos páginas solo se lanzan a mano** (`workflow_dispatch`).
+  Un push no publica. (En la web personal es AL REVÉS: un push a `main` publica.)
 - **Pages no tiene contraseña**, y **el repo `Cascabel` es público**: lo
   publicado lo ve quien tenga el enlace, y el código, cualquiera.
 - En los dos repos el entorno `github-pages` solo deja publicar desde `master`.
@@ -178,6 +189,139 @@ Trampas de la cáscara:
   no se veía ninguna cuando la ventana no lo tenía.
 - El 2D no lee nada de la dirección. Si algún día lee parámetros, que no se
   llame `juego`.
+
+## Las mayúsculas de la dirección: la web personal
+
+Daniel, el 4-dic: *"quiero que de igual que lo escribas con mayuscula o
+minuscula, que si pones danielux.es/cascabel o Cascabel, entres a un menú"*.
+Pages distingue mayúsculas y eso no se puede cambiar, así que se arregla desde
+fuera, con **dos ficheros en la web personal de Daniel**: el repo
+`Danielux135/Danielux135.github.io` (público, rama `main`), que es su web
+PROFESIONAL y no es de este proyecto.
+
+| Fichero, en ese repo | Commit | Qué hace |
+|---|---|---|
+| `public/cascabel/index.html` | `a418738` | `danielux.es/cascabel/`, en minúsculas, contesta 200 y lleva a `/Cascabel/` (sin la barra final, Pages pone delante un 301 a `/cascabel/`). Calcada de la redirección que esa web ya tenía en `public/demos/index.html`: un `meta refresh`, que vale sin JavaScript, y un `location.replace`, que conserva `?…` y `#…` |
+| `public/404.html` | `7fa03e7` | la página de «no encontrado» de la web personal, que no tenía ninguna propia. Si lo único que falla es cómo está escrito el PRIMER tramo (`CASCABEL`, `CasCabel`, `Cascabel-3D`…), redirige a la buena con el resto de la ruta, la consulta y el ancla. Si no, enseña «No encuentro esa página» y un enlace a la portada |
+
+- **Los nombres buenos están en la lista `BUENAS` de `public/404.html`**
+  (`['Cascabel', 'cascabel-3d']`), escritos como el repo de cada página. Solo
+  redirige si el tramo pedido NO es ya el bueno; por eso no hay bucle cuando lo
+  de detrás tampoco existe (`/CASCABEL/nada` → `/Cascabel/nada`, y se queda).
+- **Ese 404 solo manda FUERA de los sitios de proyecto** (medido el 4-dic con
+  direcciones nunca pedidas, sin caché): `danielux.es/lo-que-sea` y
+  `danielux.es/foskia/lo-que-sea` enseñan el nuevo (1.672 bytes);
+  `danielux.es/Cascabel/lo-que-sea` y `danielux.es/cascabel-3d/lo-que-sea`
+  siguen enseñando el genérico de GitHub (9.379 bytes), que hasta ese día era
+  el de todo el dominio.
+- **Con las demás mayúsculas la primera respuesta es un 404**, y el salto lo da
+  el script de esa página. Dos consecuencias: sin JavaScript no redirige (se ve
+  el aviso), y la vista previa de un enlace `danielux.es/CASCABEL` pegado en un
+  chat dirá «Página no encontrada» (*sin medir con un chat de verdad*). Con
+  `danielux.es/cascabel`, todo en minúsculas, no pasa ninguna de las dos: por
+  el camino no hay ningún 404 (un 301 de Pages a `/cascabel/`, y esa da 200).
+- `public/cascabel/index.html` lleva `noindex` y un `canonical` a `/Cascabel/`,
+  igual que la de `/demos/`: es la costumbre de esa web. Y el enlace del 404
+  lleva `target="_top"` porque la portada de esa web abre sus demos en marcos:
+  si un marco cayera en el 404, el enlace cargaría la web dentro de sí misma.
+
+**Comprobarlo** (las tres últimas órdenes de «Lo corto»; el 4-dic, las tres con
+código 0):
+
+- `probar_404.mjs https://danielux.es/404.html` baja el 404 PUBLICADO y pasa su
+  script, sin navegador, por 40 direcciones: adónde manda cada una, que
+  conserve lo de detrás tal cual (con sus mayúsculas y sus `%xx`) y que ningún
+  destino vuelva a redirigir. Acaba en `OK  40 direcciones, sin bucles`. Con
+  la ruta de un fichero en vez de la dirección ensaya el de un clon, ANTES de
+  subirlo. Como solo ejecuta ese script, exige además que el fichero no pueda
+  redirigir por otro lado: un solo `<script>`, ningún `meta refresh` (mandaría
+  al menú TODOS los 404 de la web de Daniel), nada dejado para después
+  (`setTimeout` y compañía) y el enlace del aviso con `target="_top"`. El
+  4-dic cazó 25 ficheros estropeados a propósito: sin la guarda contra
+  bucles, con un nombre de más, perdiendo la consulta o el ancla, pasando a
+  minúsculas lo de detrás, descodificando la ruta, mandando a otro dominio,
+  comparando con `startsWith`, con un segundo script…
+- `comprobar_publicado.mjs "https://danielux.es/cascabel" --menu` abre la
+  dirección en Chrome y tiene que acabar en el menú con sus cuatro entradas. El
+  renglón **`ACABA EN`** dice adónde ha llegado. Con otras mayúsculas sale
+  además **`SALTO`** con la dirección que contestó 404: su página redirigió, y
+  ese 404 no cuenta como petición fallida.
+- El juego y las mesas se miran igual que con su dirección buena, cambiando
+  solo la dirección: `"https://danielux.es/cascabel?juego" --clic --tras 15`,
+  `"https://danielux.es/CASCABEL-3D/?mesa=grande" --hitos`.
+
+**Tocar la web personal** (así se hizo el 4-dic). Nada más de esa web se toca
+sin preguntar a Daniel, y de esto, solo lo que haya pedido:
+
+    git clone --depth 1 --filter=blob:none --sparse https://github.com/Danielux135/Danielux135.github.io.git <carpeta FUERA de los repos>
+    cd <esa carpeta> && git sparse-checkout set public/cascabel
+    cd <esa carpeta> && git --no-pager log -1 --format='%an | %s' | cat
+    cd <esa carpeta> && git config user.name "$(git log -1 --format=%an)" && git config user.email "$(git log -1 --format=%ae)"
+    node C:/dev/tilt-os/.claude/skills/publicar-danielux/probar_404.mjs <esa carpeta>/public/404.html
+    cd <esa carpeta> && git add public/404.html public/cascabel/index.html && git commit -F <fichero con el mensaje, FUERA del clon>
+    cd <esa carpeta> && git pull --rebase origin main && git --no-pager diff --stat origin/main HEAD | cat
+    cd <esa carpeta> && git push origin main
+    gh run list --repo Danielux135/Danielux135.github.io --limit 3
+    gh run watch <número> --repo Danielux135/Danielux135.github.io --exit-status --interval 10
+
+- **El repo pesa 765 MB; ese clon, 416 KB**: es parcial y disperso, y baja solo
+  lo que se abre. Con `sparse-checkout set public/cascabel` quedan en disco esa
+  carpeta, los ficheros sueltos de `public/` (el `404.html` entre ellos) y los
+  de la raíz. Lo demás se lee sin sacarlo al disco: `git show HEAD:<ruta>` baja
+  solo ese fichero (hace falta red; y `export MSYS_NO_PATHCONV=1` delante, o
+  Git Bash estropea el argumento).
+- **ESE CLON SOLO TIENE EL ÚLTIMO COMMIT, y por eso en él NUNCA `git revert`.**
+  Es superficial (`--depth 1`): el commit de la punta no tiene padre, y
+  revertirlo es BORRAR LA WEB ENTERA (733 ficheros; medido el 4-dic, sin
+  llegar a hacer el commit). Los anteriores ni existen (`bad revision`). Para
+  quitar algo se borra el fichero: está en «Deshacer una publicación».
+- **La identidad.** Los commits de ese repo son de `Danielux135` con su correo
+  `noreply` de GitHub (todos, desde finales de agosto de 2026). La identidad
+  global de este equipo NO vale allí. La tercera orden enseña de quién es el
+  último commit; si es `Danielux135`, la cuarta copia su identidad, solo para
+  ese clon. Mensajes en español y en tercera persona («Añade…»,
+  «Actualiza…»), sin ninguna firma.
+- **Un push a `main` PUBLICA, sin más** (`deploy.yml`, «Deploy Vite site to
+  GitHub Pages»: `npm ci`, `npm run build` y sube `dist/`; lo de `public/` va
+  tal cual). El 4-dic tardó 3 min 46 s (ejecución 47350898116) y lo nuevo se
+  sirvió nada más acabar. Aquí no hace falta `npm` ni construir nada.
+- **NO TOCAR `public/foskia/posts/2*.json`.** Un push que cambie uno de esos
+  ficheros dispara `send-newsletter.yml`, LA RECETA DEL BOLETÍN, que está para
+  mandar correo a los suscriptores. Por eso va el `diff --stat` contra
+  `origin/main` antes del push: solo pueden salir los ficheros de la
+  redirección. Y nunca `--force`.
+- **Antes del `diff --stat` va `git pull --rebase origin main`**, aunque el
+  clon sea de hace un minuto: cada madrugada entra sola una «Edición de
+  FoskIA». Con un `fetch` a secas y `main` adelantado, el `diff --stat`
+  enseña al revés, como si fueran tuyos y con un `-`, los ficheros que han
+  entrado (el post del día: justo el que no puede salir). Con el rebase solo
+  salen los tuyos; al día dice «up to date» y no hace nada. Si para con
+  `CONFLICT`, `git rebase --abort` y no se sigue: alguien ha tocado ese mismo
+  fichero, y se le pregunta a Daniel. Si tu commit lleva `public/404.html`,
+  `probar_404.mjs` otra vez después del rebase: se sube lo que deja el rebase,
+  no lo que se probó. Y si aun así el push se rechaza, lo mismo otra vez.
+  *Ensayado el 4-dic con repos de pega (clon superficial y disperso, push
+  rechazado, rebase, push; también con un conflicto), no contra GitHub.*
+
+**Otro nombre** (un juego nuevo en `danielux.es/<repo>/`; *ensayado el 4-dic
+con copias y un nombre inventado, sin publicarlo*): su nombre exacto a
+`BUENAS`, en `public/404.html`; el mismo nombre a `NOMBRES` y sus casos a
+`CASOS`, en `probar_404.mjs`; y si el repo lleva alguna mayúscula, además una
+carpeta `public/<el nombre en minúsculas>/index.html` como la de `cascabel`,
+para que la forma que se teclea conteste 200 en vez de pasar por el 404. La
+prueba da MAL mientras las dos listas no digan lo mismo, y también mientras el
+nombre nuevo no tenga un caso que redirija a él con algo detrás.
+
+**Lo que se ensayó el 4-dic antes de subirlo**, además de `probar_404.mjs`: las
+dos páginas servidas en local por un servidor que imitaba a Pages (distinguía
+mayúsculas, añadía la barra con un 301 y devolvía el `404.html` con código 404)
+y abiertas en un Chrome sin ventana, 19 direcciones, también sin JavaScript; y
+dos lectores en solo lectura, que no encontraron nada grave. Aquellas
+herramientas eran de usar y tirar y NO están en el repo. Ya publicado, 18
+direcciones más en Chrome: todas las formas de escribirlo acababan en el menú,
+y la portada, `/demos/` y `/foskia/` de la web personal seguían como estaban.
+Uno de los lectores dijo haberlas abierto además, en local, en un Firefox sin
+ventana. No se ha abierto en Safari ni en un móvil de verdad.
 
 ## Antes de lanzar nada
 
@@ -321,6 +465,15 @@ publicado. Por eso no se comprueba con el navegador de siempre.
    captura); y **2** si se la llamó mal. La dirección va entre comillas.
    **Cuando algo no arranca, espera el tope ENTERO** —cuatro minutos, si no se
    le pasa `--espera`— antes de decirlo: no está colgada.
+
+   **Si la dirección redirige, lo dice**: debajo de `PÁGINA` sale `ACABA EN` con
+   la dirección a la que ha llegado, y todo lo demás se mira allí. Si por el
+   camino la pestaña recibió un 404 y fue la página de ese 404 la que
+   redirigió, sale además `SALTO` con esa dirección, y ese 404 no cuenta como
+   petición fallida (es como se corrigen las mayúsculas: «Las mayúsculas de la
+   dirección»; vale también con `http://` delante). El 404 de la dirección en
+   la que se QUEDA sí cuenta: `/CASCABEL/nada` salta a `/Cascabel/nada`, que no
+   existe, y acaba en 1 con ese 404 en `PETICIONES`.
 3. **ABRIR las capturas**, que para eso están. Lo que tiene que verse:
    - *El menú* (`1_menu`): el título, las entradas con la primera en negativo y
      las tres líneas de ayuda. Ninguna barra de carga ni logo de Godot.
@@ -423,8 +576,9 @@ ni los presets:
 ## Deshacer una publicación
 
 - **El juego o el menú** (*sin probar*: nunca ha hecho falta): no hay botón. Se
-  vuelve a dejar `master` como estaba (un `git revert`, con su push) y se
-  publica otra vez. La receta no puede publicar otra rama ni una etiqueta: el
+  vuelve a dejar `master` como estaba (un `git revert` en el repo Cascabel,
+  que es un clon completo, con su push; NUNCA en el clon de la web personal) y
+  se publica otra vez. La receta no puede publicar otra rama ni una etiqueta: el
   entorno solo admite `master`. Para quitar solo el menú y dejar el juego en la
   dirección de siempre, bastaría volver a `html/custom_html_shell=""` en
   `export_presets.cfg` (así estuvo publicado hasta el 4-dic).
@@ -435,6 +589,25 @@ ni los presets:
       gh workflow run publicar.yml --repo Danielux135/cascabel-3d -f rama=<SHA entero>
 
 - **Quitar la página 3D del todo:** borrar el repo `cascabel-3d`. Lo decide Daniel.
+- **La redirección de las mayúsculas:** se BORRAN sus ficheros en un clon de la
+  web personal y se sube. Primero las cuatro primeras órdenes de la lista
+  «Tocar la web personal», en «Las mayúsculas de la dirección» (clon e
+  identidad), y después:
+
+      cd <esa carpeta> && git rm public/404.html
+      cd <esa carpeta> && git rm -r public/cascabel
+      cd <esa carpeta> && git commit -F <fichero con el mensaje, FUERA del clon>
+      cd <esa carpeta> && git pull --rebase origin main && git --no-pager diff --stat origin/main HEAD | cat
+      cd <esa carpeta> && git push origin main
+
+  La primera quita el 404 propio —vuelve el genérico de GitHub y dejan de
+  valer `CASCABEL`, `CasCabel` y compañía—; la segunda, `/cascabel/`. Vale
+  hacer solo una. En el `diff --stat` solo pueden salir esos ficheros, y como
+  borrados; el push publica solo. *Ensayado el 4-dic en un clon de usar y
+  tirar, todo menos el push:* el commit quitaba esos dos ficheros y ninguno
+  más (de 733 a 731). **NUNCA con `git revert`:** ese clon es superficial y
+  revertir su único commit es borrar la web entera (está en «Tocar la web
+  personal»).
 
 ## Lo que NO se puede desde este equipo, y otras trampas
 
@@ -478,7 +651,9 @@ para `cascabel-3d`, contado por `WEB.md`. Crear un repo y encender Pages son
 cambios en la cuenta de Daniel: **se le pregunta antes.**
 
 1. **La dirección es el nombre del repo**, con sus mayúsculas:
-   `danielux.es/<nombre>/`. Mejor en minúsculas, que es como se teclea.
+   `danielux.es/<nombre>/`. Mejor en minúsculas, que es como se teclea. Para
+   que valga con cualquier mayúscula, su nombre va a la lista del `404.html` de
+   la web personal («Las mayúsculas de la dirección», «Otro nombre»).
 2. **Dos formas**, las dos en uso:
    - *El repo del juego lleva su receta* (`Cascabel` + `web.yml`): la más
      simple. El repo tiene que ser público, o la cuenta de pago.
@@ -507,3 +682,4 @@ cambios en la cuenta de Daniel: **se le pregunta antes.**
 | 4-dic-2026 | juego | `cf608fc` | 47323283131 | sin cambios de juego desde octubre: solo documentos |
 | 4-dic-2026 | 3D | `e71ce47` | 47327389725 | la mesa grande (`?mesa=grande`) |
 | 4-dic-2026 | juego | `1412141` | 47338254719 | el menú de versiones; el juego pasa a `?juego` |
+| 4-dic-2026 | web personal (otro repo: `Danielux135.github.io`) | `7fa03e7` | 47350898116 | `/cascabel/` y el 404 que corrige las mayúsculas: la dirección vale escrita de cualquier manera |

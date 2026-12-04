@@ -508,6 +508,13 @@ comprobar están en la skill `publicar-danielux`; aquí queda lo que se midió.
   las tres mesas. No es de esta página: vive en la rama `master`
   (`web/pagina.html`, la cáscara HTML del export del juego). Aquí solo importa
   que una mesa nueva se apunta también allí.
+- **La dirección vale con cualquier mayúscula** (4-dic, por la tarde):
+  `danielux.es/CASCABEL-3D/?mesa=grande` o `/Cascabel-3D/` acaban en la buena,
+  con lo que lleven detrás, igual que `danielux.es/cascabel` acaba en el menú.
+  No es de esta página ni de este repo: lo hace el `404.html` de la web
+  personal de Daniel (skill `publicar-danielux`, § Las mayúsculas de la
+  dirección). Comprobado publicado: la mesa grande se juega entrando por
+  `/CASCABEL-3D/?mesa=grande`.
 
 ### Lo medido
 

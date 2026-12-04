@@ -71,9 +71,12 @@ que falta— está en `WEB.md`.
 dirección a secas, https://danielux.es/Cascabel/, es un MENÚ con el juego y las
 tres pruebas 3D de esta rama (https://danielux.es/cascabel-3d/, `?mesa=cripta` y
 `?mesa=grande`). Las dos páginas se actualizan A MANO, cada una con su receta
-de GitHub Actions, que pasa la batería en Linux y no publica si falla. **Las
-órdenes exactas —lanzar, seguir, comprobar lo publicado, deshacer— están en la
-skill `publicar-danielux`**, que vive igual en `master` y en esta rama.
+de GitHub Actions, que pasa la batería en Linux y no publica si falla. Las dos
+direcciones valen escritas con cualquier mayúscula (`danielux.es/cascabel`,
+`/CASCABEL-3D/?mesa=grande`): lo hace una redirección que vive en la web
+personal de Daniel, otro repo. **Las órdenes exactas —lanzar, seguir, comprobar
+lo publicado, deshacer— están en la skill `publicar-danielux`**, que vive igual
+en `master` y en esta rama.
 
 ### En una sesión remota se puede lanzar el juego CON VENTANA
 

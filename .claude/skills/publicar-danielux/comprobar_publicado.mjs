@@ -29,6 +29,13 @@
 //                      acabar, en CAPTURAS).
 //   --ventana <AxB>    tamaño de la ventana (1366x768)
 //
+// SI LA DIRECCIÓN REDIRIGE (danielux.es/cascabel o /CASCABEL, que acaban en
+// /Cascabel/), lo dice en el renglón ACABA EN, y todo lo demás se mira en la
+// página a la que llega. Cuando por el camino la pestaña recibe un 404 y es la
+// página de ese 404 la que redirige —así corrige las mayúsculas el 404.html de
+// la web personal—, sale además el renglón SALTO con esa dirección, y ese 404
+// no cuenta como petición fallida. El 404 de la dirección en la que se QUEDA sí.
+//
 // CÓMO ACABA: 0 si arrancó sin errores; 3 si arrancó pero hubo errores de
 // consola, peticiones fallidas o un enlace roto en el menú (están escritos
 // arriba: se leen); 1 si no arrancó; 2 si se la llamó mal.
@@ -218,6 +225,16 @@ try {
   const fallidas = [];
   const servido = new Map();
   const pedidas = new Map();
+  // Los 404 que ha contestado LA PESTAÑA (no un marco de dentro ni un fichero):
+  // si después se va a otra dirección, ese 404 era un salto y no un fallo.
+  const docs404 = [];
+  let principal = null;
+  // Y adónde ha ido navegando, por si al final la página no contesta cuando se
+  // le pregunta dónde está (una mesa 3D compilando tiene el hilo parado).
+  let navegada = null;
+  cdp.al('Page.frameNavigated', (p) => {
+    if (p.frame.id === principal) navegada = p.frame.url + (p.frame.urlFragment ?? '');
+  });
   cdp.al('Runtime.consoleAPICalled', (p) => {
     const texto = p.args.map((a) => a.value ?? a.description ?? '').join(' ');
     consola.push({ t: seg(), texto });
@@ -238,6 +255,7 @@ try {
       como: cab['content-encoding'] ? ` (${cab['content-encoding']})` : '',
     });
     if (r.status >= 400) fallidas.push(`${r.status}  ${r.url}`);
+    if (r.status === 404 && p.type === 'Document' && p.frameId === principal) docs404.push(r.url);
   });
   cdp.al('Network.loadingFailed', (p) => {
     if (!p.canceled) fallidas.push(`${p.errorText}  ${pedidas.get(p.requestId) ?? p.requestId}`);
@@ -245,6 +263,7 @@ try {
   await obligado(cdp.enviar('Page.enable'), 10000, 'Page.enable');
   await obligado(cdp.enviar('Runtime.enable'), 10000, 'Runtime.enable');
   await obligado(cdp.enviar('Network.enable'), 10000, 'Network.enable');
+  principal = (await obligado(cdp.enviar('Page.getFrameTree'), 10000, 'Page.getFrameTree')).frameTree.frame.id;
 
   const capturas = [];
   const foto = async (nombre) => {
@@ -338,6 +357,29 @@ try {
   const ultimo = await conTope(cdp.enviar('Runtime.evaluate', { expression: LEER, returnByValue: true }), 5000);
   try { estado = JSON.parse(ultimo.result.value); } catch { /* se queda el anterior */ }
 
+  // Adónde ha llegado la pestaña. Si no es lo que se pidió, ha habido una
+  // redirección (danielux.es/cascabel → /Cascabel/) y se dice. Y si por el camino
+  // la pestaña recibió un 404 y la página de ese 404 la llevó a otra parte, ese
+  // 404 es EL SALTO —así corrige las mayúsculas el 404.html de la web personal—,
+  // no una petición rota. Se mira por dónde ha pasado la pestaña y no por lo que
+  // se pidió: con `http://` o con otro 3xx delante, el 404 es de otra dirección.
+  // El 404 de la dirección en la que se QUEDA no es un salto: ese sigue contando.
+  const pedida = new URL(url).href;
+  const llegada = await conTope(cdp.enviar('Runtime.evaluate', { expression: 'location.href', returnByValue: true }), 5000);
+  const acaba = llegada?.result?.value ?? navegada;
+  const saltos = [];
+  if (acaba && acaba !== pedida) {
+    const final = acaba.split('#')[0];
+    for (const u of docs404) {
+      if (u === final) continue;
+      const i = fallidas.indexOf(`404  ${u}`);
+      if (i >= 0) {
+        fallidas.splice(i, 1);
+        saltos.push(u);
+      }
+    }
+  }
+
   // Un marcador de Godot sin sustituir en la página es un export mal hecho (una
   // cáscara propia con un marcador mal escrito): se vería tal cual.
   if ((estado.marcadores ?? []).length > 0) {
@@ -369,6 +411,10 @@ try {
   const s = (ms) => `${(ms / 1000).toFixed(1)} s`;
   const h = estado.hitos;
   console.log(`PÁGINA     ${url}`);
+  if (acaba && acaba !== pedida) {
+    console.log(`ACABA EN   ${acaba}`);
+    for (const u of saltos) console.log(`SALTO      ${u} contesta 404 y su página redirige: es el salto, no un fallo`);
+  }
   for (const nombre of ['index.html', 'index.js', 'index.wasm', 'index.pck']) {
     const f = servido.get(nombre);
     if (f) console.log(`SERVIDO    ${nombre.padEnd(11)} ${String(f.estado).padEnd(4)} ${String(f.bytes).padStart(9)} bytes${f.como}   publicado: ${f.fecha}`);

@@ -285,10 +285,15 @@ se ha investigado más de lo que dice su renglón.
    viejas; hoy es solo un aviso). La de la 3D solo arranca ÓRBITA antes de
    publicar: ni CRIPTA ni la mesa grande. Y desde este equipo no se pueden
    cambiar: a `gh` le falta el permiso `workflow`.
-7. **`danielux.es/cascabel`, en minúsculas, da 404.** La buena es `/Cascabel/`:
-   el repo se llama así y Pages distingue mayúsculas. Arreglarlo es una
-   redirección en la web personal de Daniel, que es otro repo: pendiente de que
-   diga que sí.
+7. ~~`danielux.es/cascabel`, en minúsculas, da 404.~~ **ARREGLADO el mismo
+   4-dic**, cuando Daniel dijo que sí: la dirección vale escrita de cualquier
+   manera (`cascabel`, `CASCABEL`, `CasCabel/?juego`, y también
+   `CASCABEL-3D/?mesa=grande`). Para Pages la buena sigue siendo `/Cascabel/`;
+   las demás llevan a ella por dos ficheros de la web personal de Daniel, que
+   es otro repo (`public/cascabel/index.html` y un `public/404.html` que
+   corrige las mayúsculas del primer tramo). Comprobado publicado. Cómo se
+   toca y se deshace: skill `publicar-danielux`, § Las mayúsculas de la
+   dirección.
 8. **`WEB.md` citaba dos herramientas que no están en el repo** (`cdp.mjs` y
    `medir_publicado.sh`, de una carpeta temporal de noviembre). Corregido en el
    texto: la que hay es `comprobar_publicado.mjs`, en la skill
