@@ -1,14 +1,20 @@
 # WEB.md — CASCABEL EN EL NAVEGADOR
 
-**Estado (19-oct-2026): PUBLICADO en https://danielux.es/Cascabel/.** Los
+**Estado (19-oct-2026): PUBLICADO en https://danielux.es/Cascabel/** (desde el
+4-dic esa dirección abre el menú de versiones, y el juego está en `?juego`). Los
 arreglos están hechos, la batería da 647/647 (también en Linux, en el CI) y el
 build se ha jugado en un navegador. Falta medir el rendimiento con el navegador
 a la vista y OÍRLO.
 
 **Y desde el 13-nov hay una segunda página, https://danielux.es/cascabel-3d/**,
-con las pruebas 3D de la rama `prueba-3d`: ÓRBITA y, desde el 21-nov, CRIPTA
-(`?mesa=cripta`). No es el juego y no comparte nada con esta publicación: tienen
-sus secciones al final.
+con las pruebas 3D de la rama `prueba-3d`: ÓRBITA, desde el 21-nov CRIPTA
+(`?mesa=cripta`) y desde el 4-dic la mesa grande (`?mesa=grande`). No es el
+juego y no comparte nada con esta publicación: tienen sus secciones al final.
+
+**Desde el 4-dic, https://danielux.es/Cascabel/ abre un MENÚ con las cuatro
+versiones** (el juego directo es `?juego`). Vive en la rama `master`
+(`web/pagina.html`; commit `1412141`, ejecución 47338254719 de `Cascabel`). **Las órdenes de publicar y de comprobar lo publicado, de
+las dos páginas, están en la skill `publicar-danielux`.**
 
 ## Cómo se publica
 
@@ -213,7 +219,9 @@ arranca la escena 3D sin ventana seiscientos fotogramas —la batería no la
 cubre—, exporta con el preset **"Web 3D"** y lo sube a Pages de su propio repo.
 
 - **Para actualizarla:** push a `prueba-3d` y, en `cascabel-3d`, Actions →
-  "Publicar la prueba 3D" → Run workflow. Unos tres minutos.
+  "Publicar la prueba 3D" → Run workflow. Un minuto y tres cuartos (4-dic, con
+  Godot ya en la caché de la receta). Desde una terminal, con las órdenes
+  exactas y lo que hay que comprobar antes y después: skill `publicar-danielux`.
 - **Para deshacerla:** borrar el repo `cascabel-3d`. No queda nada más.
 - Tras publicar, **Pages sirve lo anterior hasta diez minutos**
   (`Cache-Control: max-age=600`). Un navegador que ya había entrado enseña la
@@ -289,6 +297,11 @@ Node, que ya trae `WebSocket` y `fetch` y no hay que instalar nada:
 
     chrome --headless=new --remote-debugging-port=9333 --user-data-dir=<carpeta de paso> --window-size=1920,1080 --ignore-gpu-blocklist --enable-gpu --mute-audio about:blank
 
+**Desde el 4-dic eso es una herramienta del repo:**
+`.claude/skills/publicar-danielux/comprobar_publicado.mjs` (la skill dice cómo
+se usa). Y deja que el puerto lo elija Chrome: con uno fijo, si quedaba otro
+Chrome escuchando ahí de una pasada cortada, contestaba ÉL, con su caché.
+
 Con cuatro órdenes del protocolo sale todo: `Page.navigate`,
 `Page.captureScreenshot`, `Input.dispatchKeyEvent` y `Runtime.evaluate`, que es
 con la que se cuentan los fotogramas desde `requestAnimationFrame`. Y
@@ -324,6 +337,9 @@ prueba 3D (`cripta3d/`). La dirección sin `?mesa=` sigue abriendo ÓRBITA: quie
 tenía el enlace ve lo de siempre.
 
 ### Una página, dos mesas
+
+(Desde el 4-dic son tres, y las tres se eligen desde el menú de
+https://danielux.es/Cascabel/: ver «LA MESA GRANDE EN LA WEB», al final.)
 
 El build «Web 3D» lleva las dos pruebas (CRIPTA usa la caza y las criaturas de
 `prueba3d/`, así que no podía ir sola) y ya no arranca en ÓRBITA sino en **la
@@ -403,7 +419,8 @@ sube a ALTA y aparece la luz con sombra. No se ha tocado.
 
 ### Mirado en un navegador
 
-Con el Chrome sin ventana de siempre (`cdp.mjs`), en el equipo de Daniel (GTX
+Con el Chrome sin ventana de siempre (entonces un guion suelto, `cdp.mjs`, que
+no está en el repo; hoy es `comprobar_publicado.mjs`), en el equipo de Daniel (GTX
 1060, i5-6600K) y contra la página publicada. Se midió cuatro veces en frío,
 porque **las tres primeras se hicieron con otro juego abierto en el equipo, a
 ratos**, que le quitaba procesador y gráfica. La que vale es la última, con el
@@ -450,7 +467,8 @@ equipo libre y con la página apuntando sus hitos.
   imagen a los 39 s con el equipo libre, con su parón de 22 s y otro de 9 al
   subir a ALTA. No se ha tocado.
 
-**Cómo se midió y qué falló por el camino:** `medir_publicado.sh` lanza tres
+**Cómo se midió y qué falló por el camino:** `medir_publicado.sh` (tampoco está
+en el repo: vivía en una carpeta temporal) lanzaba tres
 visitas (CRIPTA con perfil nuevo, CRIPTA otra vez con ese perfil, y la dirección
 de siempre). En la primera tanda, el bucle que pregunta cada segundo se quedó
 esperando las fotos —con la página parada compilando, una foto tarda lo que dure
@@ -469,3 +487,63 @@ el equipo está libre:** el mismo telón dio 51 s con un juego abierto y 33 sin 
   equipo con GTX 1060: ahí el navegador usa la gráfica buena. En un portátil
   dibujará con la integrada y el vigilante la bajará de calidad; no está medido.
 - **La letra del marcador es la de reserva de Godot**, como en ÓRBITA.
+
+## LA MESA GRANDE EN LA WEB (4-dic)
+
+**Publicada en https://danielux.es/cascabel-3d/?mesa=grande** (commit `e71ce47`,
+ejecución 47327389725 de `cascabel-3d`). Es la tercera mesa de la misma página:
+ÓRBITA y CRIPTA siguen en sus direcciones. Las órdenes de publicar y de
+comprobar están en la skill `publicar-danielux`; aquí queda lo que se midió.
+
+### Una página, tres mesas, y un menú
+
+- **Entró por la puerta sin tocar ni la receta ni los presets:** una línea en
+  `MESAS` y otra en `ROTULOS` de `cripta3d/puerta_web.gd`. Una mesa que hereda
+  de `cripta_3d.gd` dice quién es con dos ganchos: `_titulo_mesa()` (el nombre
+  del telón, «CRIPTA MAYOR») y `marcador.sello_pie` (el sello, «MAYOR · LA MESA
+  GRANDE»). Sin ellos habría dicho «CRIPTA» y nadie sabría cuál le ha llegado.
+- **La receta sigue arrancando solo ÓRBITA** antes de publicar. CRIPTA y la mesa
+  grande se arrancan a mano, por la puerta, antes de lanzarla.
+- **Desde ese día hay un MENÚ**: https://danielux.es/Cascabel/ lista el juego y
+  las tres mesas. No es de esta página: vive en la rama `master`
+  (`web/pagina.html`, la cáscara HTML del export del juego). Aquí solo importa
+  que una mesa nueva se apunta también allí.
+
+### Lo medido
+
+En local, en frío y por ANGLE, antes de publicar (`--como-web --calidad=media
+--medir --tirones --piloto`, con la caché de sombreadores sin estrenar):
+
+| | telón | materiales |
+|---|---|---|
+| la mesa grande, dos pasadas | 37,4 y 39,4 s | 41 |
+| CRIPTA, una pasada | 33,9 s | 41 |
+
+Publicada, en un Chrome sin ventana y con perfil nuevo, con el equipo de Daniel
+casi libre (GTX 1060):
+
+| | motor | telón | se juega a los |
+|---|---|---|---|
+| `?mesa=grande` | 3,3 s | 35,1 s | 46,5 s |
+| `?mesa=cripta` | 3,2 s | 34,7 s | 45,7 s |
+| ÓRBITA | 6,4 s | no tiene | la puerta, a los 12,1 s; a los 70 s del clic ya se jugaba |
+
+- **Ningún error de consola ni petición fallida** en ninguna de las tres.
+- **Lo que se baja:** `index.pck`, 8.328.540 bytes (7.902.338 comprimido, que
+  es lo que viaja), con las tres mesas; el motor, los mismos 39.514.754
+  (10.248.949 comprimido).
+- **El telón de la mesa grande dura lo que el de CRIPTA**: los mismos 41
+  materiales. El ÁBSIDE no añadió ninguno nuevo.
+- **Tirones nada más abrirse el telón, y solo en la mesa grande:** en local, 295
+  y 313 ms a los 2,3 s; publicada, con `&medir=1&tirones=1` y el equipo algo
+  ocupado, 278 ms a los 4,9 s. La causa no se ha buscado y hay una pista de que
+  parte es la propia medida: está entero en `ESTADO.md`, «ERRORES APUNTADOS».
+- **`window.__tirones` necesita `medir=1`.** `tirones=1` a secas no apunta nada:
+  solo añade a cada tirón qué estaba recién a la vista. Una pasada sin `medir`
+  que «no da tirones» no ha medido ninguno.
+
+### Lo que falta de la mesa grande en web
+
+- **Jugarla a mano y oírla** en un navegador: arranca y juega sola, nada más.
+- **La causa de los tirones del principio**, y repetirlos con el equipo libre.
+- **Otros navegadores, una gráfica integrada y un móvil**, como CRIPTA.

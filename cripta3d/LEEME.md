@@ -58,9 +58,11 @@ temporal que se le diga a cada uno.
 ## En el navegador
 
 Publicada en **https://danielux.es/cascabel-3d/?mesa=cripta** (sin `?mesa=`, la
-página sigue abriendo ÓRBITA). El build es el mismo «Web 3D» de siempre y
-arranca en `puerta_web.tscn`, que lee la dirección y abre la mesa pedida. Cómo
-se publica está en `WEB.md`.
+página sigue abriendo ÓRBITA; con `?mesa=grande`, desde el 4-dic, la mesa grande
+de `grande/`). El build es el mismo «Web 3D» de siempre y arranca en
+`puerta_web.tscn`, que lee la dirección y abre la mesa pedida. Lo medido en el
+navegador está en `WEB.md`; las órdenes para publicar y para comprobar lo
+publicado, en la skill `publicar-danielux`.
 
     # ENSAYAR en escritorio lo que solo pasa en web: el telón de carga, las luces
     # de relleno, ninguna sombra y la letra de reserva en el marcador
@@ -246,7 +248,7 @@ que leer en 40 píxeles: silueta, color y ojos. La cámara mira desde arriba.
 | Fichero | Qué |
 |---|---|
 | `cripta_3d.tscn/.gd` | la escena: física, reglas, cámaras, piloto, capturas, calidad y, en web, la carga por partes detrás de un telón |
-| `puerta_web.tscn/.gd` | la escena con la que arranca el build web: lee `?mesa=` y abre ÓRBITA o CRIPTA |
+| `puerta_web.tscn/.gd` | la escena con la que arranca el build web: lee `?mesa=` y abre ÓRBITA, CRIPTA (`cripta`) o la mesa grande (`grande`). Una mesa más es una línea en `MESAS` y otra en `ROTULOS`, y para que salga en el menú de https://danielux.es/Cascabel/, una línea `<li>` en `web/pagina.html` de la rama `master` (los ocho pasos, en la skill `publicar-danielux`) |
 | `banco_sombreadores.tscn/.gd` | mide lo que tarda en compilar cada sombreador (con ANGLE, lo que tardará un navegador) |
 | `marcador.gd` | el marcador entero (un `Control`): la escena le dice QUÉ pasa y él decide cómo se enseña |
 | `mesa_cripta.gd` | la mesa (hereda de `mesa_orbita.gd`) |
@@ -276,6 +278,13 @@ Y `marcador.gd` deja cambiar desde fuera el pie de la campana y las teclas de
 la ayuda (`pies_campana`, `teclas_ayuda`; por defecto, los de siempre) y dice
 cuánto ocupa la ayuda abierta (`hueco_de_la_ayuda()`): lo usa la prueba en LA
 NOCHE y mientras mide.
+
+Desde el 4-dic hay dos ganchos más, para que quien entre sepa qué mesa le ha
+llegado: `_titulo_mesa()` en `cripta_3d.gd` es el nombre que se lee en el telón
+de carga («CRIPTA» por defecto; la mesa grande devuelve «CRIPTA MAYOR», y el
+rótulo encoge solo si no cabe a lo ancho), y `marcador.sello_pie` es la línea
+pequeña del sello de lugar («MESA DE PRUEBA 3D» por defecto; en la grande,
+«MAYOR · LA MESA GRANDE»).
 
 **Para mirar un material o un defecto sin adivinar:** `-- --depura-materiales=N`
 pinta una máscara de la biblioteca en todos los opacos a la vez (1 canto,

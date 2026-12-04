@@ -67,9 +67,13 @@ Godot en `%APPDATA%\Godot\export_templates\<versión>.stable`. Se sirve con
 `python -m http.server`. Todo lo demás —tamaños, qué se excluye y por qué, lo
 que falta— está en `WEB.md`.
 
-**Publicado en https://danielux.es/Cascabel/.** Se actualiza A MANO desde la
-pestaña Actions → "Publicar en la web" (`.github/workflows/web.yml`), que pasa
-la batería en Linux y no publica si falla.
+**Publicado en https://danielux.es/Cascabel/?juego.** Desde el 4-dic-2026 la
+dirección a secas, https://danielux.es/Cascabel/, es un MENÚ con el juego y las
+tres pruebas 3D de esta rama (https://danielux.es/cascabel-3d/, `?mesa=cripta` y
+`?mesa=grande`). Las dos páginas se actualizan A MANO, cada una con su receta
+de GitHub Actions, que pasa la batería en Linux y no publica si falla. **Las
+órdenes exactas —lanzar, seguir, comprobar lo publicado, deshacer— están en la
+skill `publicar-danielux`**, que vive igual en `master` y en esta rama.
 
 ### En una sesión remota se puede lanzar el juego CON VENTANA
 

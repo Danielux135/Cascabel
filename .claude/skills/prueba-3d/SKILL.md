@@ -5,9 +5,10 @@ description: "Cómo se trabaja el 3D de Cascabel (las pruebas «ÓRBITA» en pru
 
 # Prueba 3D: herramientas, motor y trampas
 
-Vecinas: `export-web` (lo que cambia en el navegador), `gdscript-bateria`
-(trampas de GDScript y la batería), `arte-sprites-ia` y `animacion-sprites`
-(si del 3D se hornean sprites). La dirección de arte y los contratos de la
+Vecinas: `export-web` (lo que cambia en el navegador), `publicar-danielux`
+(publicar la página 3D y comprobar lo publicado), `gdscript-bateria` (trampas
+de GDScript y la batería), `arte-sprites-ia` y `animacion-sprites` (si del 3D
+se hornean sprites). La dirección de arte y los contratos de la
 prueba en curso están en `cripta3d/LEEME.md`: esto es lo que vale para
 cualquier trabajo 3D en este repo.
 
@@ -304,8 +305,10 @@ página congelada más de tres minutos en la primera visita.
   no casa con nada: sin la barra del principio, o con `MSYS_NO_PATHCONV=1`.
 - **`-- --como-web`** ensaya en escritorio lo que solo pasa en web: el telón, las
   luces de relleno, ninguna sombra y la letra de reserva en el marcador.
-- **Un Chrome sin ventana** (`WEB.md`) mide la página publicada. Si corre a la
-  vez que un Godot le falsea la medida: que espere su turno con el mismo candado.
+- **Un Chrome sin ventana** mide la página publicada: es
+  `comprobar_publicado.mjs`, de la skill `publicar-danielux` (lo medido, en
+  `WEB.md`). Si corre a la vez que un Godot le falsea la medida: se lanza
+  cuando no haya ninguno corriendo, y de una en una.
 - **El listón**: ÓRBITA, publicada, tarda 55 s en arrancar en frío en este
   equipo, con un parón de 40 s seguidos sin una palabra. CRIPTA quedó en 29,7 s
   de telón con el equipo libre (eran 197 de parón), con el paso más largo de

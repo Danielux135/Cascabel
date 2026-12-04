@@ -17,6 +17,12 @@ prueba de siempre) no se toca.
 
   Detrás de `--` van las opciones de siempre (`--piloto` juega solo) y
   `--vista=abside`, que arranca con la vista fija del ábside.
+- **En el navegador** (desde el 4-dic), sin instalar nada:
+  **https://danielux.es/cascabel-3d/?mesa=grande**. Es solo la mesa con sus
+  criaturas: la prueba de manos no va, porque guarda en disco y una página no
+  puede. La primera vez tarda unos 50 s en dejar jugar (medio minuto largo de
+  telón, «PREPARANDO LA CRIPTA MAYOR»); luego juega sola hasta el primer clic o
+  la primera tecla. Lo medido está en `WEB.md` («LA MESA GRANDE EN LA WEB»).
 
 **Teclas**: las de siempre. A / D (o las flechas) las palas: **cada tecla mueve
 todas las palas de su lado**, las de la nave, la del coro y las del ábside.
@@ -88,3 +94,7 @@ La carpeta de salida va fuera del repo.
   la punta de una pala del ábside. Son tacto: sin tocar hasta que se jueguen.
 - La ESCALINATA cruza a la vista el hueco entre las palas del ábside.
 - Con dos bolas a la vez arriba no se ha probado nada.
+- **En el navegador nadie la ha jugado con las manos ni la ha oído**: se ha
+  comprobado que arranca, que no da errores y que se ve (Chrome sin ventana,
+  4-dic). Lo que queda apuntado de esa comprobación está en `ESTADO.md`
+  («ERRORES APUNTADOS»).

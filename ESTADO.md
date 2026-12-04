@@ -153,6 +153,9 @@ al final de este apartado).
   y la hoja no los mezcla con los de la CRIPTA). Solo la mesa, con criaturas:
   `res://cripta3d/grande/cripta_grande.tscn`. El plano se rehace con
   `volcar_mesa.gd` + `plano.py` (órdenes en el `LEEME.md` de la carpeta).
+  **Y en el navegador, desde el 4-dic:
+  https://danielux.es/cascabel-3d/?mesa=grande** (solo la mesa con sus
+  criaturas; el apartado «EN LA WEB» está al final de esta lista).
 - **Qué se tocó de lo que había.** Nada más: usa los mismos tres ganchos de
   `cripta_3d.gd` que la prueba, y lo mismo de `marcador.gd`. La cámara, las reglas de lo nuevo y los
   módulos del mundo que cambian (suelo, atrezzo, y uno nuevo, «abside») son
@@ -211,9 +214,12 @@ al final de este apartado).
      en la punta de una pala de arriba. Es tacto: sin tocar.
   4. **Lo que se ve.** La ESCALINATA cruza el hueco entre las palas de arriba;
      el ÁBSIDE está dibujado a la altura de la nave, no más alto; EXVOTOS y
-     TORNO DEL ÁBSIDE se leen poco; el marcador sigue firmando «CRIPTA».
+     TORNO DEL ÁBSIDE se leen poco. (El marcador ya no firma «CRIPTA» a secas:
+     desde el 4-dic el sello dice «MAYOR · LA MESA GRANDE» y el telón de carga,
+     «CRIPTA MAYOR».)
 - **NO COMPROBADO.** Jugarla de verdad con las manos (solo hay 70 s). La cámara
-  entre plantas con manos de verdad; la web; los `.bat` (no se han ejecutado
+  entre plantas con manos de verdad; jugarla y oírla en el navegador (está
+  publicada y arranca, pero sin manos); los `.bat` (no se han ejecutado
   desde aquí); dos bolas a la vez arriba o en un sumidero; y la caza, que no se
   ha probado con la boca de la ESCALINATA metida en su franja.
 - **Qué juzgar al jugarla.** ¿Se lee el ÁBSIDE como otra sala? ¿Se ve la bola
@@ -227,6 +233,81 @@ al final de este apartado).
   la consola «194 ObjectDB instances were leaked at exit» y «16 resources still
   in use at exit»: es de la salida y no toca lo guardado, pero en las carreras
   sin manos no salía y **no se ha mirado de dónde viene**.
+- **EN LA WEB (4-dic).** Publicada con las otras dos mesas: commit `e71ce47`,
+  ejecución 47327389725 de `cascabel-3d`. No hubo que tocar ni la receta ni los
+  presets: una línea en `MESAS` y otra en `ROTULOS` de `puerta_web.gd`, y los
+  ganchos `_titulo_mesa()` y `marcador.sello_pie`. Abierta en un Chrome sin
+  ventana y con perfil nuevo, con el equipo casi libre: el motor arranca a los
+  3,3 s, el telón («PREPARANDO LA CRIPTA MAYOR · n / 41») dura 35,1 s y **se
+  juega a los 46,5 s** (CRIPTA, el mismo día, 34,7 y 45,7 s), sin un error de
+  consola ni una petición fallida. El paquete de la página pasa a 8,3 MB (7,9
+  comprimido). **Y desde ese día https://danielux.es/Cascabel/ es un MENÚ con
+  las cuatro versiones** (el juego y las tres mesas), para no tener que saberse
+  cada dirección; vive en la rama `master` (`web/pagina.html`, commit `1412141`,
+  ejecución 47338254719 de `Cascabel`; el juego directo es `?juego`). Publicado
+  y comprobado: cuatro entradas, todas contestan, y la página servida es
+  idéntica byte a byte a la que se ensayó antes de publicar. Cómo se publica
+  y se comprueba todo: skill `publicar-danielux`. Lo medido, en `WEB.md` («LA
+  MESA GRANDE EN LA WEB»). **Sin jugar con las manos ni oír en un navegador.**
+
+## ERRORES APUNTADOS (4-dic) — vistos al publicar, SIN ARREGLAR
+
+Daniel pidió dejarlos apuntados. **Ninguno impide jugar ni publicar**, y ninguno
+se ha investigado más de lo que dice su renglón.
+
+1. **Tirones nada más abrirse el telón, en la mesa grande.** En local, por ANGLE
+   y en frío: 295 y 313 ms a los 2,3 s en sus dos pasadas (CRIPTA, ninguno en
+   sus primeros 30 s). Publicada, con `?mesa=grande&medir=1&tirones=1`: 65 ms a
+   los 0,1 s y **278 ms a los 4,9 s** («ningún material nuevo · recién a la
+   vista: nada»), con el equipo algo ocupado (telón de 42,8 s). **La causa no se
+   ha buscado.** Una pista sin confirmar: todos los tirones locales de los tres
+   registros caen en x,3 s (fotograma 18 de cada 60, a paso fijo), que es cuando
+   `--medir` escribe su renglón por segundo, así que parte puede ser la propia
+   medida. Falta repetirlo con el equipo libre, sin `medir`, y la misma pasada
+   con CRIPTA publicada para comparar.
+2. **Luces por malla en el ÁBSIDE, cerca del tope.** `--medir-abside` en modo
+   web: 35 luces y 439 mallas; la que más, 17 luces; 91 mallas con más de 8 (79
+   arriba). El recuento es por cajas y sobreestima; el tope de Compatibility es
+   8 omni + 8 foco por malla. No se ha visto que falte ninguna luz, pero no se
+   ha buscado.
+3. **Un paso del telón dio un pico suelto:** `atrezzo_cenefa`, 5,72 s en una
+   pasada en frío (1,31 y 0,98 en las otras dos).
+4. **Godot se deja cosas al cerrar.** Al cerrar la prueba de manos, «194
+   ObjectDB instances were leaked at exit» y «16 resources still in use at
+   exit»; en las carreras sin manos no salía. La batería de `master` acaba con
+   lo mismo (163 y 10, el 4-dic). No toca lo guardado. Para ver qué es, lanzar
+   con `--verbose`.
+5. **Se exportan sondas y bancos que no hacen falta:** el `exclude_filter` de
+   «Web 3D» nombra `cripta3d/sonda_*` y `cripta3d/banco_*`, y los de subcarpetas
+   (`cripta3d/grande/sonda_grande.gd`, `cripta3d/prueba/`, los `*_banco.*` de
+   `cripta3d/criaturas/`) viajan en el paquete. Es peso, no privacidad.
+6. **Las recetas.** El aviso «Node.js 20 is deprecated» (sus acciones son
+   viejas; hoy es solo un aviso). La de la 3D solo arranca ÓRBITA antes de
+   publicar: ni CRIPTA ni la mesa grande. Y desde este equipo no se pueden
+   cambiar: a `gh` le falta el permiso `workflow`.
+7. **`danielux.es/cascabel`, en minúsculas, da 404.** La buena es `/Cascabel/`:
+   el repo se llama así y Pages distingue mayúsculas. Arreglarlo es una
+   redirección en la web personal de Daniel, que es otro repo: pendiente de que
+   diga que sí.
+8. **`WEB.md` citaba dos herramientas que no están en el repo** (`cdp.mjs` y
+   `medir_publicado.sh`, de una carpeta temporal de noviembre). Corregido en el
+   texto: la que hay es `comprobar_publicado.mjs`, en la skill
+   `publicar-danielux`.
+9. **En este equipo no se puede exportar** (no están las plantillas; son
+   1,2 GB): el primer export de verdad de cualquier cambio es el de la receta.
+   Para el menú hay un ensayo sin exportar (`probar_menu.mjs`, misma skill).
+10. `ERROR: Parse JSON failed`, en la batería, **no es un fallo**: una prueba
+    lee un JSON roto a propósito. Apuntado para que nadie lo persiga.
+11. **La receta del juego no mira que el `index.html` exportado lleve el menú**
+    ni que le queden marcadores `$GODOT_` sin sustituir: su `test -s` pasa igual
+    con la plantilla cruda. Hoy se mira después de publicar
+    (`comprobar_publicado.mjs --menu`). Los dos renglones que lo arreglan están
+    en la skill `publicar-danielux`; los tiene que subir Daniel (punto 6).
+12. **El menú lleva las direcciones de las tres mesas escritas a mano**, en otra
+    rama (`web/pagina.html`, en `master`). Si aquí cambia una, allí no se entera
+    nadie: lo único que lo caza es `comprobar_publicado.mjs --menu`, que pide
+    cada destino. Y **desde la página 3D no hay enlace de vuelta al menú**: se
+    vuelve con el botón Atrás.
 
 ## EL RUMBO DEL JUEGO EN 3D (3-dic) — propuesta, SIN DECIDIR
 
@@ -276,8 +357,11 @@ página del juego se han tocado.**
 
 **PUBLICADA en https://danielux.es/cascabel-3d/**, desde un repo aparte,
 `Danielux135/cascabel-3d`, que solo guarda la receta. Se actualiza subiendo a
-`prueba-3d` y lanzando allí Actions → "Publicar la prueba 3D". Lo de web está al
-final de `WEB.md`.
+`prueba-3d` y lanzando allí Actions → "Publicar la prueba 3D". **Las órdenes
+exactas (lanzar, seguir, comprobar lo publicado, añadir una mesa, deshacer)
+están en la skill `publicar-danielux`**, y lo medido en web, al final de
+`WEB.md`. La misma página lleva tres mesas: ÓRBITA, `?mesa=cripta` y, desde el
+4-dic, `?mesa=grande`.
 
 En escritorio se lanza así, y dentro salen las teclas:
 
