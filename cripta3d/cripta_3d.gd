@@ -521,6 +521,7 @@ func _preparar_carga(capa: CanvasLayer) -> void:
 	_telon = Telon.new()
 	_telon.total = _carga_pasos.size()
 	_telon.en_web = _web
+	_telon.titulo = _titulo_mesa()
 	_telon.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_telon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capa.add_child(_telon)
@@ -776,6 +777,8 @@ class Telon extends Control:
 	var hechos := 0
 	var total := 1
 	var en_web := false
+	## El nombre de la mesa, tal cual («CRIPTA MAYOR»): aquí se abre letra a letra.
+	var titulo := "CRIPTA"
 	var _abierto := 0.0
 
 	## Se va en medio segundo y se quita solo.
@@ -804,14 +807,20 @@ class Telon extends Control:
 		var letra := ThemeDB.fallback_font
 		var centro := size * 0.5
 		var u := size.y / 540.0
-		_centrado(letra, "C R I P T A", centro + Vector2(0.0, -34.0 * u), int(40.0 * u),
-			Color(HUESO, a))
+		# «CRIPTA MAYOR» → «C R I P T A   M A Y O R». Y si no cabe a lo ancho (un
+		# nombre largo en una ventana estrecha), encoge hasta caber.
+		var rotulo := " ".join(titulo.split(""))
+		var cuerpo := int(40.0 * u)
+		var ancho_rotulo := letra.get_string_size(rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1.0, cuerpo).x
+		if ancho_rotulo > size.x * 0.92:
+			cuerpo = maxi(int(float(cuerpo) * size.x * 0.92 / ancho_rotulo), 8)
+		_centrado(letra, rotulo, centro + Vector2(0.0, -34.0 * u), cuerpo, Color(HUESO, a))
 		var ancho := 220.0 * u
 		var barra := Rect2(centro.x - ancho * 0.5, centro.y + 4.0 * u, ancho, 2.0 * u)
 		draw_rect(barra, Color(HUESO, 0.18 * a))
 		barra.size.x = ancho * clampf(float(hechos) / float(maxi(total, 1)), 0.0, 1.0)
 		draw_rect(barra, Color(ORO_VIEJO, a))
-		_centrado(letra, "PREPARANDO LA CRIPTA  ·  %d / %d" % [mini(hechos, total), total],
+		_centrado(letra, "PREPARANDO LA %s  ·  %d / %d" % [titulo, mini(hechos, total), total],
 			centro + Vector2(0.0, 30.0 * u), int(11.0 * u), Color(HUESO, 0.75 * a))
 		if en_web:
 			_centrado(letra, "LA PRIMERA VEZ TARDA  ·  LAS SIGUIENTES, NO",
@@ -1470,6 +1479,12 @@ func _nueva_mesa() -> MesaCripta:
 ## mundo que herede de este y cambie lo que le haga falta.
 func _nuevo_mundo() -> MundoCripta:
 	return MundoCripta.new()
+
+## El nombre de la mesa que se LEE mientras carga, en el telón. Una escena con
+## otra mesa pone aquí el suyo: quien abre `?mesa=grande` en la web se pasa medio
+## minuto delante de ese rótulo, y tiene que saber qué mesa le está llegando.
+func _titulo_mesa() -> String:
+	return "CRIPTA"
 
 ## Si este tic se carga el lanzador. `pulsado` es la barra espaciadora.
 func _decidir_saque(_delta: float, pulsado: bool) -> bool:

@@ -108,6 +108,9 @@ var pies_campana: Dictionary = PIES_CAMPANA
 ## Las teclas del panel de ayuda (H). La prueba de manos pone las suyas: mientras
 ## se mide no van todas las de la mesa libre.
 var teclas_ayuda: Array = TECLAS
+## La línea pequeña de debajo del sello de lugar. Una escena con otra mesa dice
+## aquí cuál es: el sello grande es el sitio (CRIPTA) y no cabe un nombre largo.
+var sello_pie := "MESA DE PRUEBA 3D"
 ## La campana: cuánto lleva cargado (0..1), si está armada y, mientras toca,
 ## lo que le queda de los segundos que dura (de 1 a 0; 0 = no toca).
 var carga := 0.0
@@ -820,7 +823,7 @@ func _dibujar_sello(lienzo: Vector2) -> void:
 		Color(MARFIL.r, MARFIL.g, MARFIL.b, 0.92 * a))
 	_raya(Vector2(x + 1.0, y + 9.0), Vector2(x + 1.0 + 44.0 * a, y + 9.0),
 		Color(ORO.r, ORO.g, ORO.b, 0.85 * a), 1.5)
-	_texto(_letra_rotulo, PEQ, Vector2(x + 1.0, y + 24.0), "MESA DE PRUEBA 3D",
+	_texto(_letra_rotulo, PEQ, Vector2(x + 1.0, y + 24.0), sello_pie,
 		Color(TENUE.r, TENUE.g, TENUE.b, a))
 	_penumbra(Rect2(x, y - 24.0, w, 50.0), 0.4 * a)
 

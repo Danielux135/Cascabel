@@ -7,6 +7,11 @@ extends Control
 ##
 ##     https://danielux.es/cascabel-3d/                 ÓRBITA, como siempre
 ##     https://danielux.es/cascabel-3d/?mesa=cripta     CRIPTA
+##     https://danielux.es/cascabel-3d/?mesa=grande     CRIPTA MAYOR, la mesa grande
+##                                                      (`cripta3d/grande/`: un intento,
+##                                                      sin juzgar; solo la mesa, con sus
+##                                                      criaturas, sin la prueba de manos,
+##                                                      que guarda en disco y en web no puede)
 ##
 ## POR QUÉ ASÍ. Un sitio de proyecto de Pages vive bajo el nombre de su repo:
 ## otra dirección sería otro repo y otra receta. Con un mando en la dirección la
@@ -26,8 +31,10 @@ extends Control
 const MESAS := {
 	"orbita": "res://prueba3d/prueba_3d.tscn",
 	"cripta": "res://cripta3d/cripta_3d.tscn",
+	"grande": "res://cripta3d/grande/cripta_grande.tscn",
 }
-const ROTULOS := {"orbita": "Ó R B I T A", "cripta": "C R I P T A"}
+const ROTULOS := {"orbita": "Ó R B I T A", "cripta": "C R I P T A",
+	"grande": "C R I P T A   M A Y O R"}
 const POR_DEFECTO := "orbita"
 
 const FONDO := Color(0.027, 0.031, 0.047)

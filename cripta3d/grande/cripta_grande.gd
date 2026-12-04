@@ -24,6 +24,13 @@ func _ready() -> void:
 	_camara_grande.fija = "--vista=abside" in OS.get_cmdline_user_args()
 	super._ready()
 	get_window().title = "Cascabel 3D · CRIPTA MAYOR"
+	# El sello grande sigue diciendo CRIPTA, que es el sitio; debajo, cuál de las
+	# dos mesas es, para que nadie crea que está en la de siempre.
+	marcador.sello_pie = "MAYOR · LA MESA GRANDE"
+
+## Lo que se lee en el telón mientras carga (en web, medio minuto la primera vez).
+func _titulo_mesa() -> String:
+	return "CRIPTA MAYOR"
 
 func _nueva_mesa() -> MesaCripta:
 	return MesaGrande.new()
