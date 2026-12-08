@@ -467,6 +467,245 @@ página congelada más de tres minutos en la primera visita.
   capturado escribe en una copia y no guarda nada, sin error. Para acumular
   desde una señal, `Array`.
 
+## Lo que costó en UNA NOCHE (7-dic-2026)
+
+- **«ESTÁ EN PLANO» NO ES «SE LEE».** La vela de la demo se construyó en la
+  sala, como se había prometido: dos candeleros de pie, uno por planta. Medido
+  en una noche entera (723 s, 43.405 fotogramas): se veían enteros el 97,9 % del
+  tiempo y NO se leían. El cirio medía de 16 a 118 px, salía tumbado (de −31° a
+  −46°), cambiaba de sitio en la pantalla 51 veces por noche y el bloque
+  «CAMPANA MAYOR» lo tapaba el 56 % del tiempo en el ÁBSIDE. La cámara sigue a
+  la bola: nada quieto en la sala sale siempre igual. Lo que haya que leer de
+  reojo se cuelga de la cámara (`una_noche/mundo/candelero.gd::anclar()`); la
+  sala se queda para lo que se mira parado.
+- **LO QUE CUELGA DE LA CÁMARA SE RECOLOCA JUSTO ANTES DE DIBUJAR.** La escena
+  pone la cámara DESPUÉS de `mundo.actualizar()`: colocándolo solo ahí va un
+  cuadro tarde, y se nota al cambiar de vista. Se recoloca en
+  `RenderingServer.frame_pre_draw`. Y se monta en el mundo como cualquier módulo
+  y se muda a la cámara en el primer fotograma con cámara, para que la carga por
+  partes lo encuentre (la mudanza NO se ha probado en web).
+- **A 0,3 DEL OJO, UN EFECTO DE LA SALA SE VE ENORME.** `mundo.chispear` pintaba
+  rayas naranjas enormes sobre la mesa. Lo colgado de la cámara lleva sus
+  propios efectos, a su escala: las chispas del derrame son 12 llamitas del
+  mismo `MultiMesh` de sus llamas.
+- **UN EFECTO QUE VA DE LA SALA A LO COLGADO DE LA CÁMARA LLEVA
+  `depth_test_disabled`** (el jirón del toque: una copia del sombreador), o el
+  suelo o un pilar lo tapan. Y llega a un punto DEL MUNDO: el que cae detrás de
+  la llama, a 2,5 por el rayo de la cámara.
+- **EN COMPATIBILITY, UN `MultiMesh` SIN `use_colors` DEJA `COLOR` A CERO.** El
+  hierro y la cera salían negros, sin ningún error. Con `use_colors = true` y
+  las instancias en blanco, `COLOR` es el color de vértice tal cual.
+- **UN TEXTO ANCLADO A ALGO QUE SE MUEVE ACABA ENCIMA DE OTRA COSA.** Los «+N s»
+  seguían a la punta de la llama: con la vela a media altura caían encima de la
+  esquila y, más baja, de su horca (569 fotogramas tocando la caja, con la vela
+  al 100, 50, 25 y 8 %). Van en un sitio fijo, calculado desde lo que NO cambia
+  (la caja con el cirio a tope): `una_noche.gd::_sitio_destellos()`.
+- **UN «NADA ENCIMA» QUE SOLO MIRA LO DE UN FICHERO DA VERDE CON ALGO ENCIMA.**
+  La sonda de la escena vigilaba las penumbras del marcador contra la caja del
+  candelero; los destellos los pinta `pantalla_prueba.gd` y no los veía. Lo cazó
+  mirar capturas con la vela a media altura, no la sonda. Con la vigilancia
+  ampliada, el código de antes da 643 fotogramas en rojo. Una vigilancia así se
+  escribe contra TODO lo que dibuja encima, y se prueba contra el fallo.
+- **UN NÚMERO DEL FICHERO PUEDE COLGAR EL JUEGO.** Con `[horas] subida = 0.15`
+  el precio de la hora siguiente se va a cero y el `while` que cumple horas no
+  acaba: congelado en el segundo toque. Dos seguros: `numeros.gd` rechaza lo que
+  no tiene sentido (mínimos, máximos, techo de 1e6, corte mediano < grande) y
+  `reglas_noche.gd` no deja que un toque cumpla más de 100 horas. Todo `while`
+  que dependa de un número de un fichero lleva tope.
+- **LAS CIFRAS DE REFERENCIA CADUCAN CON LA MESA.** Los objetivos del contrato
+  («un toque cada 15–30 s») salían de una grabación de la mañana del 4-dic,
+  anterior al último cambio de la mesa grande. Con la de hoy el automático
+  pierde 2,2 bolas por minuto y la campana toca cada 36 s: el objetivo no se
+  cumple y no se arregla con los números de la vela. Antes de fijar un objetivo,
+  se vuelve a medir la línea de base con la mesa de HOY.
+- **UNA REGLA DE CALIBRAR SE ESCRIBE ANTES DE MEDIR, Y SEIS BOLAS NO CALIBRAN.**
+  `subida` se eligió con una regla fijada de antemano («el más alto de 1.40 y
+  1.35 con el que el automático bueno ve el alba entre el 5 y el 20 % de 30
+  noches…»): 1.40 da 1 de 30 y no llega; 1.35 da 4 de 30. La columna «Daniel»
+  sale de 6 bolas y 68 s sorteadas mil veces: quitando una bola cada vez, la
+  noche va de 4,6 a 7,8 min y la primera hora del 3 % al 97 %. Se da como pista
+  y se dice.
+- **LA SONDA DE LA ESCENA NO JUEGA CON LOS NÚMEROS QUE SE CALIBRAN, Y SOLO JUEGA
+  EN SU CARPETA.** `sonda_una_noche.gd` escribe y usa su propio
+  `numeros_sonda.cfg`: por eso cambiar `subida` no la tocó. Y exige `--numeros=`
+  y `--registro=` dentro de `C:/dev/cascabel-rumbo/una_noche/sonda/`; con otra
+  carpeta dice «hacen falta --numeros= y --registro= dentro de …» y sale con 0
+  comprobaciones y 1 fallo, que parece un rojo y es un mal lanzamiento.
+- **`--capturas=` ES DE `cripta_3d.gd`.** Toda escena que herede de ella la
+  hereda: enciende el piloto y guarda PNG DENTRO del repo. Una sonda o un visor
+  de una escena heredada llama a la suya de otra forma (`--mis-capturas=`,
+  `--sala-capturas=`).
+- **LO QUE NO HA ESTADO EN UN COMMIT NO ESTÁ EN EL HISTORIAL.** La primera
+  versión de la vela se reescribió antes del primer commit; dos de los tres
+  arregladores guardaron copia de lo que tocaban y el de la sala no. Hubo que
+  reconstruirla de lo que habían leído de ella los revisores (está en
+  `C:\dev\cascabel-rumbo\una_noche\vela_en_la_sala\`). Antes de una tanda que
+  REESCRIBE ficheros sin commit: copia de todo lo que se va a tocar, fuera del
+  repo, o un commit.
+- **CON VARIOS ARREGLADORES A LA VEZ, UN ROJO PUEDE SER DEL VECINO.** El de los
+  números cambió el texto de un error mientras el de la sala pasaba la sonda de
+  la escena: «(b) la portada dice qué falla ([vela] baja)» en rojo, y no era de
+  ninguno de los dos. En una tanda con varios escritores, un rojo se mira antes
+  contra el reloj de los otros.
+- **UNA SONDA QUE PRUEBA CON LOS VALORES DE SERIE NO VE UN NÚMERO QUE NO
+  LLEGA.** La verificación rompió a propósito las reglas de 15 maneras y la
+  sonda de reglas (800.190 comprobaciones en verde) dejó pasar 6: `aplicar()`
+  sin copiar `derrame` ni `regalo_hora`, el regalo de la hora a la mitad, una
+  hora que daba las ánimas enteras. Sus ficheros de prueba llevaban los mismos
+  valores que trae `noche.gd` de serie: un campo sin aplicar daba el número
+  bueno por casualidad. Lo que comprueba «el fichero llega a las reglas» usa un
+  fichero con CADA valor distinto del de serie, y las cuentas esperadas van
+  escritas a mano, no calculadas con el código que se prueba. Y una sonda nueva
+  se prueba contra roturas hechas adrede (los mutantes están fuera del repo, en
+  `C:\dev\cascabel-rumbo\una_noche\verificacion\numeros\mut\`).
+- **`ConfigFile` SE CALLA LO QUE NO ENTIENDE.** Una clave repetida: gana la
+  última, sin aviso. Un apartado repetido: se funde con el primero. Una línea
+  que empieza por «#»: se pega a la clave siguiente, y el error que sale habla de
+  otra línea. «.5» y «+5»: error genérico sin línea y un ERROR en la consola.
+  Quien edita un fichero a mano hace todo eso. `numeros.gd` lee antes el texto
+  línea a línea y da cada caso con su número de línea y cómo se arregla.
+- **LO COLGADO DE LA CÁMARA SE MIRA EN TODAS LAS VISTAS Y EN OTRAS VENTANAS.** El
+  candelero se colocó mirando la vista de juego a 16:9. En tres de las seis
+  vistas de la tecla C (RASANTE, CORO, PLAZA) tapaba la base de la pala izquierda
+  y el carril izquierdo, y en 16:10 y 4:3 pisa la pared del ábside. No lo vio
+  ninguna sonda: lo vio un revisor sacando una captura por vista.
+- **UNA FOTO FIJA NO JUZGA LO QUE SE MUEVE.** El examen de lectura (tres lectores
+  a ciegas, 18 capturas, a 640×360 y a 1920×1080) dio la vela, las ánimas y las
+  horas por leídas de reojo, y la campanilla a medio cargar por NO leída (10–13
+  de 18). Pero la campanilla avisa con temblor, chispas y sonido, que en una
+  foto no están. Un examen con capturas vale para lo quieto; lo que se mueve se
+  pregunta a quien juega.
+- **EL REVISOR TAMBIÉN SE EQUIVOCA.** Uno pidió corregir «Daniel no usó la
+  GALERÍA más que otras» porque «es su raíl más tocado (34,5 %)»: no lo es (la
+  CATACUMBA da el 38 %). Antes de corregir un papel por lo que dice un informe,
+  se mira el dato.
+- **«UNO U OTRO» SE VIGILA EN TODOS LOS ESTADOS, NO SOLO JUGANDO.** En tres
+  vistas de la C el panel plano sustituyó al candelero, pero el panel solo
+  existe mientras se juega: el fin y la portada se quedaron sin ninguno de los
+  dos (102 fotogramas en RASANTE), y la sonda, que solo miraba jugando, dio
+  283 y 0. Lo cazó un revisor contando por fotograma y por estado. Una regla de
+  «nunca los dos ni ninguno» se cuenta en TODOS los fotogramas de la sonda, no
+  solo justo después de pulsar la tecla. El vigilante de `sonda_una_noche.gd`
+  (`_al_dibujar`) cuelga de `RenderingServer.frame_pre_draw` y no de un `await
+  process_frame`: ese llega ANTES del `_process` de la escena y vería estados a
+  medias que nunca se dibujan. Y lleva su guarda de «se ha mirado»: sin pasar
+  por cada vista y estado, un 0 no vale.
+- **UN MENSAJE QUE COPIA LO QUE ESCRIBIÓ OTRO SE RECORTA.** El error de «#»
+  copiaba la línea entera: sobre el comentario de `subida` (397 caracteres; el
+  error, unos 500) el cartel de la portada se salía de la pantalla por abajo. Lo
+  que se cita del fichero de alguien va recortado (`numeros.gd::_cita`: 40
+  caracteres y «…»; el error bajó a 132), y se mira en captura con el cartel
+  lleno (tres personas en la lista). Quedan sin recortar el nombre de un
+  apartado, de una línea o de un raíl, un texto entre comillas y el número que
+  copia un consejo: está apuntado en el 14.6 del contrato.
+- **LAS ROTURAS PARA VER FALLAR UNA COMPROBACIÓN VAN EN COPIAS FUERA DEL REPO.**
+  Un arreglador hizo sus cambios provisionales en el repo y los deshizo (hubo
+  que comprobar byte a byte que no quedaba ninguno). El otro escribió una
+  herramienta de mutantes (`hacer_mutantes.py`: copia el fichero, lo rompe de
+  UNA manera y deja cada copia, con el `lanzar.gd` que le pasa la sonda, en sus
+  subcarpetas `m\` y `m2\`) y el repo no llevó nunca un cambio de mentira. Los
+  moldes están en
+  `C:\dev\cascabel-rumbo\una_noche\verificacion\remate3\numeros\mut\` y
+  `...\remate3\escena\mut\` (este, con `correr.sh` para lanzar uno por nombre).
+- **UN ENCARGO QUE JUNTA CASOS ARREGLA UNO Y ESTROPEA OTRO.** Se encargó «con
+  «.5» o «+5» en una línea de sí/no o de número entero, no propongas el número
+  arreglado». Para «.5» era lo bueno («0.5» sería el error siguiente). Para «+5»
+  en una de número entero, no: «5» ya es entero, y el mensaje pasó de «Escríbelo
+  así: horas_alba = 5.» a «tiene que ser un número entero». La sonda lo dejó
+  fijado en verde, porque el caso se escribió con el texto nuevo. Lo cazó el
+  repaso comparando TODOS los mensajes de antes y de después sobre 1.929
+  ficheros rotos (`...\verificacion\remate3\numeros\claves\comparar.py`):
+  cambiaban 19, y dos a peor. Un encargo sobre mensajes dice qué tiene que salir
+  en CADA cruce de casos, y tras cambiarlos se comparan todos, no solo los
+  encargados.
+- **UNA COMPROBACIÓN QUE FUERZA EL ESTADO PUEDE PROBAR UNO AL QUE NADIE LLEGA.**
+  «Soltar sin lanzar» se probaba poniendo a mano `cargando = false` y
+  `carga_lanzador = 0`. Jugando, soltar siempre lanza algo, y el caso de verdad
+  (un toque corto: la bola sube y vuelve al carril) no lo probaba nadie. Si se
+  puede, la sonda pulsa la tecla.
+- **UNA COMPROBACIÓN QUE ATA UN FICHERO DE AJUSTES SE PONE EN ROJO CUANDO ALGUIEN
+  AJUSTA.** `sonda_reglas.gd` exige que el ejemplo de cada mensaje de error
+  coincida con `numeros.cfg`: si Daniel o Fátima afinan un número jugando, sale
+  un rojo que no es del juego. Su renglón dice qué hacer (cambiar el ejemplo en
+  `EJEMPLOS` de `numeros.gd`). Ante un rojo de la sonda de reglas, lo primero es
+  mirar si alguien ha tocado `numeros.cfg`.
+- **`git status` SEGUIDO DE OTRA ORDEN, CON EL GANCHO `rtk`, PEGA DOS LÍNEAS.** El
+  gancho se come el salto de línea final: salió «?? cripta3d/una_noche/cuentas»
+  y esa carpeta no existía (era el final de `git status` pegado al principio
+  del `ls` de detrás). Ante una carpeta nueva que nadie ha creado, `/usr/bin/ls`.
+- **UN AVISO QUE LLEGA TARDE ES COMO NO AVISAR.** «Si el fichero de números queda
+  mal escrito, se sigue con los últimos buenos y el cartel lo dice» pasó tres
+  remates. Nadie preguntó CUÁNDO lo dice: se releía al empezar la noche y el
+  error se guardaba para «el próximo cartel», que era el del final de esa noche.
+  Quien afinaba un número y lo dejaba mal escrito jugaba una noche entera con los
+  números viejos creyendo probar el nuevo. Ahora se relee en la pulsación que
+  empieza la noche y, si hay un error que el cartel de delante no enseña, la
+  noche no empieza y el cartel lo enseña (`una_noche.gd`: `_error_dicho`,
+  `_error_por_decir`, `_fin_con_error`; el bloque (21) de la sonda de la escena).
+  Ante un «lo dice», tres preguntas: cuándo, dónde, y si se puede saltar sin
+  verlo.
+- **…Y UN AVISO QUE SE SALTA CON DOS PULSACIONES TAMPOCO AVISA.** La primera
+  versión retenía la primera ENTER y dejaba pasar la segunda, aunque llegara al
+  fotograma siguiente; y las teclas de un cartel de fin se aporrean, porque no se
+  admiten hasta pasada su espera. La segunda abría una espera en el cartel que
+  retenía, y se saltaba por otro lado: ESC y la tecla de quien juega, seguidas,
+  porque la portada enseñaba el error al llegar y lo daba por leído. La tercera
+  hacía esperar también a la portada que avisa al llegar, y quedaba el recuerdo:
+  la misma errata, repetida después de corregirla y jugar una noche, seguía
+  «leída» de la vez anterior. Cuatro vueltas para una regla que cabía en una
+  frase y que nadie había escrito: **con manos, ninguna noche empieza con los
+  números de antes si el error del fichero no ha estado a la vista, sin
+  interrupción, `[fin] espera` segundos seguidos sin teclas de empezar, desde la
+  última vez que el fichero se leyó bien** (el mismo `espera` de siempre: sin
+  número nuevo en el fichero). La espera es del ERROR que hay en pantalla, no del
+  cartel que lo sacó: la abre quien lo enseña por primera vez (el fin o la
+  portada al retener una pulsación, la portada al llegar), cada tecla de empezar
+  que llega dentro la reabre entera, y ESC se la lleva puesta del cartel de fin a
+  la portada (`una_noche.gd`: `_espera_en`, `_t_espera`, `_abrir_espera`,
+  `_tecla_tragada`, `_espera_de_la_portada`). Y «leído» dura lo que dura el
+  error: `_releer()` olvida lo dicho en cuanto el fichero se lee bien. Los
+  huecos los cazó el repaso a la contra probando teclas en fotogramas seguidos:
+  una sonda que pulsa una tecla «y espera cinco fotogramas» no prueba lo que
+  hace una mano impaciente. Dos lecciones. Cuando un encargo va por casos («en
+  el fin…, en la portada…»), el caso que falta es el hueco: primero se escribe
+  la regla, y los casos salen de ella. Y todo lo que el código RECUERDA («ya
+  dicho», «ya leído») necesita escrito cuándo se olvida.
+- **UN MANUAL SE CONTRASTA FRASE A FRASE CONTRA EL CÓDIGO ANTES DE ENTREGARLO.**
+  El `LEEME.md` de la demo se escribió al final, de memoria de lo construido, y
+  el repaso que lo leyó contra el código encontró 2 fallos medianos y 12 leves en
+  un manual cuyo código había pasado tres remates: las velitas «son las horas
+  cumplidas» (son todas las de antes del alba, grises hasta cumplirse), teclas
+  que faltaban (ESC dentro de la pausa DEJA la noche), un «0 píxeles» sin su
+  excepción. Y uno de los medianos no era del manual sino del juego (el aviso de
+  arriba): escribir lo que el juego promete es otra manera de probarlo. Los
+  papeles llevan su propio revisor, con el encargo de buscar la línea de código
+  de cada frase.
+- **…Y LO QUE EL JUEGO HACE CON UN CASO SE MIRA EJECUTÁNDOLO, TAMBIÉN PARA
+  ESCRIBIR EL PAPEL.** El último repaso de los papeles encontró ocho frases mal.
+  Se corrigieron a mano, leyendo el código, y el repaso de esas correcciones
+  encontró que tres seguían mal en lo mediano (y tres con pegas leves), dos por
+  lo mismo que se corregía: decían que «otra errata, o una menos» cambia
+  siempre el aviso del fichero de números, y con una línea mal escrita de las
+  que mira `numeros.gd::_linea_mala`, `_leer_en` se para en la primera (lo de
+  debajo ni se mira, y el texto del error no cambia). Se cerró con una sonda de
+  un segundo, 23 comprobaciones contra el lector de verdad
+  (`C:\dev\cascabel-rumbo\una_noche\verificacion\cierre\papeles_final\sonda_texto.gd`),
+  y las frases reescritas con su salida delante. De paso cayeron tres cifras que
+  iban de informe en informe sin volver a medirse («205», «147», «1 de unas 50
+  pasadas»): un número que va a un papel se mide otra vez, no se copia, y una
+  cuenta dice qué cuenta (`contar_19.py`, al lado: 138 salidas de una pasada
+  entera, sin copias). Y aun así un tercer repaso, con un revisor EJECUTANDO 80
+  casos suyos, tumbó otra vez el párrafo más ambicioso, el que decía qué cambia
+  el aviso, y de paso otra frase que daba por «la única excepción» una que no
+  lo era: **una frase con «siempre», «cualquier», «solo» o «la única» pide su
+  contraejemplo.** Se escribe lo que se ejecutó, con su salida al lado, o lo
+  que sale de la forma del código (de qué depende un texto, en qué orden va una
+  lista), no una regla sacada de unos cuantos casos; y aun lo sacado del código
+  se ejecuta: la cuarta pasada todavía le quitó un «solo» y un «cambia la
+  cuenta» a ese párrafo (un byte nulo corta el fichero; un error puede tapar a
+  otro). Lo que se corrige así se corrige QUITANDO lo que sobra, no añadiendo
+  otra afirmación.
+
 ## Convenciones
 
 - 1 px de mesa = 0,01 unidades (`E`). `x = mesa.x·E`, `z = mesa.y·E`, `y` arriba.

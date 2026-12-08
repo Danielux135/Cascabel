@@ -101,6 +101,10 @@ var _d: Dictionary = {}
 
 # --- los destellos: {texto, color, t}
 var _destellos: Array[Dictionary] = []
+## Dónde salen los destellos de la vela («+N s», «−N s»), en el lienzo: dónde
+## empieza el texto y su línea de base. Con x < 0, encima del panel de la vela,
+## como siempre. Una escena con la vela en otro sitio los lleva junto a la suya.
+var destellos_vela := Vector2(-1.0, -1.0)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -633,7 +637,8 @@ func _dibujar_destellos(lienzo: Vector2) -> void:
 		var a := clampf(t / 0.08, 0.0, 1.0) * clampf((DESTELLO_DURA - t) / 0.45, 0.0, 1.0)
 		var sube := 20.0 * (1.0 - pow(1.0 - u, 2.0))
 		var lado_izq := texto.begins_with("+") or texto.begins_with("−") or texto.begins_with("-")
-		var p := izq if lado_izq else der
+		var junto := lado_izq and destellos_vela.x >= 0.0
+		var p := destellos_vela if junto else (izq if lado_izq else der)
 		var pila := pila_izq if lado_izq else pila_der
 		if lado_izq:
 			pila_izq += 1
@@ -649,6 +654,8 @@ func _dibujar_destellos(lienzo: Vector2) -> void:
 		if ancho > w * 1.25:
 			cuerpo = TITULO
 			ancho = _ancho(_letra_cifra, cuerpo, texto)
+		if junto:
+			p.x = destellos_vela.x + ancho * 0.5
 		p.x = clampf(p.x, MARGEN + ancho * 0.5, lienzo.x - MARGEN - ancho * 0.5)
 		_texto(_letra_cifra, cuerpo, p, texto, col, 2, 0.6)
 		var alto := float(cuerpo) * 0.8

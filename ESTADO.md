@@ -74,6 +74,132 @@ veces por run y no se puede juzgar.
 CAPTURA entero. La geometría de §3 ya está construida; lo que queda de esa nota
 son las fases de la captura (§2) y las nueve criaturas.
 
+## UNA NOCHE (7-dic) — la primera demo del rumbo, etapa 1: JUGADA (7-dic) y PREGUNTADA (8-dic)
+
+Daniel: *«Podemos crear ya con este rumbo una mejor demo?»* y, a la pregunta de
+sobre qué mesa, *«Sí, en la grande»*. Está en `cripta3d/una_noche/` y su
+`LEEME.md` la cuenta entera, con las catorce preguntas que había que contestar
+jugando.
+
+- **JUGADA Y PREGUNTADA: SE SIENTE BIEN, PERO NO SE ENTIENDE Y LE FALTA
+  PROPÓSITO.** El 7-dic Daniel jugó dos noches (3:37 y 9:02, dejadas a medias) y
+  Fátima una (11:24, hasta apagarse la vela; quedó grabada con el nombre de
+  Daniel: es `20261207-215233_DANIEL_noche.csv`). Nadie vio el alba. El 8-dic
+  Daniel contestó las catorce preguntas (la 4 y la 13, por lo que vio de la noche
+  de Fátima; **las de Fátima faltan**).
+  - **Lo que va bien:** *«va por muy buen camino, se siente bien jugar»*, *«Me
+    gusta el rumbo»*. Las campanadas se oyen y se distinguen los tres tamaños.
+  - **Lo que no:** *«no queda nada claro cómo funciona el sistema. Una vez se
+    explica, vale»*; *«le falta un propósito para mí, no entiendo lo que hay que
+    hacer»*. No sabe por qué toca la campana; la campanilla del candelero no se
+    reconoce como campana (Fátima preguntó qué era); *«tiraba a lo que salía»* y
+    los nombres de los raíles lían; al ÁBSIDE sube sin querer y *«tampoco
+    recompensa subir… Esa zona debería ser especial»*; no notó el castigo de
+    perder una bola; Fátima no notó que la sala se oscurecía; y al acabar su
+    noche *«no apetecía otra»*.
+  - **Lo que pide:** *«la gracia de un incremental y roguelike es poder elegir
+    mejoras… Misiones con rewards, elegirlas entre tres»* (es lo que el rumbo
+    llama dones y misiones: la etapa 2); *«cosas guays, que enganchen, originales
+    en la mesa. Túneles también»*; música, y que los golpes de la mesa suenen a
+    cripta (*«no pegan»*). El «+N s»: *«lo más visual posible»*, con los números
+    como opción de ajustes. La vela: el candelero y, además, una de verdad en la
+    sala, de adorno.
+  - **Lo que dicen las grabaciones:** la campana tocó cada 35 s a Daniel y cada
+    76 s a Fátima, y la tocó sobre todo el TOBOGÁN (10 de 31 toques; la GALERÍA,
+    4): lo que se temía con los jugadores automáticos no pasó. La vela de Daniel
+    no bajó nunca de 86 s: la noche no llega a apretar en nueve minutos. Fátima
+    pasó más de un tercio de su noche con la bola esperando en el saque, donde la
+    vela no arde. El 36 % del repique se derramó al perder bolas. Y el «+N s»
+    enseña lo que CABE en la vela (tope 200), no lo ganado: una campanada que
+    valía 56 s enseñó «+18 s» y sonó mediana.
+  - **Dónde está el detalle** (todo fuera del repo): las cifras, en
+    `C:\dev\cascabel-rumbo\sonido\lo_jugado.md`; qué estaba ya planeado, por qué
+    no se entiende y la propuesta de lo siguiente, en
+    `C:\dev\cascabel-rumbo\una_noche\despues_de_jugar\`; el rumbo de sonido y
+    música, en `C:\dev\cascabel-rumbo\sonido\`. **De Suno ya hay una
+    investigación hecha: `C:\Users\Daniel\Desktop\Suno Lab\` (plan Pro, 20
+    descargas al mes). Se consulta antes de documentar nada de Suno.**
+  - **Lo que sigue:** no se ha construido nada. Las dos propuestas se les
+    presentan a Daniel y Fátima, y deciden ellos.
+
+- **Qué es.** Doble clic en `cripta3d\una_noche\JUGAR_UNA_NOCHE.bat`. «Que no se
+  apague la vela»: la vela es el tiempo, los raíles cargan la campana, tocarla
+  convierte el repique en segundos de vela, cada 180 s ganados se cumple una
+  hora (seis ánimas), la cuarta hora es el alba, y cuando la vela se apaga sale
+  el cartel de la noche y ENTER empieza otra. Es la **etapa 1 de tres**: los
+  dones (elegir mejora al cumplir cada hora) y la BRASA que parte la bola van
+  DESPUÉS de que se juegue esta. Todos los números están en
+  `cripta3d/una_noche/numeros.cfg` y se cambian con el juego abierto; si el
+  fichero queda mal escrito, el juego lo dice antes de empezar la noche.
+- **LA VELA NO ESTÁ DONDE SE PROMETIÓ, Y HAY QUE DECIDIRLO JUGANDO.** Se prometió
+  «dibujada en la sala» y así se construyó (dos candeleros, uno por planta).
+  Medida en una noche entera no se leía: cirio de 16–118 px, tumbado, cambiando
+  de sitio 51 veces por noche. Ahora es UN candelero de bulto colgado de la
+  cámara, siempre abajo a la izquierda (cirio de 293 px a tope). Es la pregunta
+  2 del LEEME. La versión de la sala no llegó a ningún commit: está guardada en
+  `C:\dev\cascabel-rumbo\una_noche\vela_en_la_sala\`.
+- **Qué se tocó de lo que había.** Tres ficheros, y con sus valores por defecto
+  ninguno cambia nada en las escenas de siempre: `cripta3d/marcador.gd` (cinco
+  variables: `con_caza`, `pie_puntos`, `con_sello`, `con_teclas`,
+  `con_cuentas`), `cripta3d/prueba/pantalla_prueba.gd` (`destellos_vela`) y
+  `cripta3d/herramientas/resultados.py` (el apartado UNA NOCHE de la hoja).
+- **Cómo se hizo.** Un contrato escrito antes (`C:\dev\cascabel-rumbo\
+  una_noche\contrato.md`; su apartado 14 dice lo que cambió y MANDA), siete
+  piezas construidas en dos tandas, seis revisores que encontraron 48 fallos (2
+  graves), tres arregladores, un remate, una verificación a ciegas y dos remates
+  más con sus repasos a la contra. Al cerrar, un repaso del manual frase a frase
+  contra el código encontró que el juego no avisaba a tiempo de un fichero de
+  números mal escrito (se jugaba una noche entera con los números viejos): se
+  arregló en el código en cuatro vueltas, cada una con su comprobación vista
+  antes en rojo y su revisor detrás (14.4 y 14.8 del contrato; la trampa, en la
+  skill). Los papeles llevaron después tres repasos (dos de solo lectura y uno
+  a la contra, ejecutando el lector de números) y una última comprobación de lo
+  recién escrito: del juego no salió nada grave, y lo que el manual dice del
+  texto de ese aviso (cuándo sale el mismo y cuándo cambia) quedó comprobado
+  ejecutándolo (14.8). Quedan erratas muy raras que el lector de números no
+  caza bien (un corchete de más, un «[]» suelto delante de una línea repetida):
+  están en el 14.6, con cómo cerrarlas. Todo lo de fuera del repo (informes,
+  sondas, capturas, calibración) está en esa carpeta.
+- **Comprobado sin manos** (lanzado todo otra vez después del último cambio; las
+  salidas, en `C:\dev\cascabel-rumbo\una_noche\cierre\comprobacion\`): la sonda
+  de reglas, 800.261 comprobaciones; la de la escena, 381; la del sonido, 63; la
+  batería, 647 de 647; todas con 0 fallos. Las dos escenas de siempre y la demo
+  arrancan sin un ERROR. Además: un examen de lectura a ciegas (la vela, las
+  ánimas y las horas se leen de reojo; la campanilla a medio cargar, no), una
+  noche entera de 10 min sin nada escrito encima del candelero, 1.929 ficheros
+  de números rotos sin un cuelgue, y las mesas de siempre comparadas en captura
+  con el código de antes (0 píxeles distintos, quitando el sello y los
+  destellos, que ya cambian solos entre dos lanzadas del mismo código). Las
+  cuatro órdenes están al final del `LEEME.md` de la demo.
+- **Lo medido** (jugadores automáticos; lo que diga jugar manda): la noche dura
+  13 min al automático bueno y 8 y medio al torpe; el bueno ve el alba 1 de cada
+  7 noches; la campana toca cada 36 s y casi la mitad de las veces la toca la
+  GALERÍA. Para llegar ahí cambiaron tres números: `subida` 1.5 → 1.35 y los
+  cortes de las campanadas 8/20 → 17/31. **Dos objetivos del contrato NO se
+  cumplen** («un toque cada 15–30 s» y «ningún raíl da más del 40 % de los
+  toques») y no se arreglan con números de la vela: es la pregunta 6.
+- **LO QUE NO ESTÁ COMPROBADO.** Los sonidos ya los ha oído Daniel jugando (las
+  campanadas valen; lo demás, arriba). Los fotogramas por segundo (había un juego abierto en el equipo cada vez). El
+  doble clic en el `.bat` y Alt+F4 de verdad. La web (el export «Web 3D» se
+  llevaría `una_noche/` entera y la mudanza del candelero a la cámara no se ha
+  probado con la carga por partes). Y que se entienda y apetezca: eso es jugar.
+- **LO QUE SE DEJA SABIÉNDOLO** (la lista entera, en el 14.6 del contrato y en el
+  LEEME): la campanilla a medio cargar no se lee en foto fija (pregunta 5); en
+  pantallas 4:3 y 16:10 el candelero pisa la pared izquierda en el ÁBSIDE; los
+  braseros de la sala compiten con el candelero; en las cámaras RASANTE, CORO y
+  PLAZA sale el panel plano en vez del candelero.
+- **EL COMMIT LO DECIDE DANIEL** (`cripta3d/LEEME.md`, reglas duras), **y lo
+  decidió el 8-dic**: *«Sí, commit local»*. Está en un commit local de
+  `prueba-3d`, SIN SUBIR. La copia de
+  `C:\dev\cascabel-rumbo\una_noche\cierre\copia_sin_commit\` es de antes de ese
+  commit y ya no hace falta.
+
+**Que pruebe Fátima:** sus respuestas a las catorce preguntas (jugó una noche;
+Daniel contestó por lo que vio). Lo jugado queda en `C:\dev\cascabel-prueba\` y
+sale en la hoja (`cripta3d\prueba\VER_RESULTADOS.bat`, apartado UNA NOCHE).
+**Las etapas 2 y 3 se replantean con lo que salió al jugar** (lo de arriba): no
+se empiezan sin que Daniel y Fátima elijan cómo.
+
 ## LA PRUEBA CON LAS MANOS (4-dic) — el paso 0 de `RUMBO.md`, construido y SIN JUGAR
 
 Daniel: *«No sé cuál es el paso 0 ni la telemetría, tienes hasta las 13:00 para

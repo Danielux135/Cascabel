@@ -124,6 +124,17 @@ var cuentas: Array = []
 ## Solo en web: la página está abierta y nadie ha tocado nada todavía.
 var falta_clic := false
 var web := false
+## La caza, arriba a la izquierda. Una escena sin caza la quita.
+var con_caza := true
+## Lo que se escribe bajo la cifra grande. Vacío: lo de siempre (BOLA n, el
+## piloto y el multiplicador). Con texto: solo ese rótulo.
+var pie_puntos := ""
+## El sello de lugar y las teclas de debajo, al empezar. Una escena que ya dice su
+## nombre y sus teclas en otro sitio los quita.
+var con_sello := true
+var con_teclas := true
+## Las cuentas del panel de ayuda (H). Una escena en la que no dicen nada las quita.
+var con_cuentas := true
 ## Dónde cae la bola en peligro, en coordenadas del lienzo (x < 0: no se sabe).
 ## Cuando corre por el raíl del campanario pasa por detrás de la franja del
 ## aviso, y el aviso se aparta para no taparla.
@@ -448,6 +459,8 @@ func _pulso(rapidez: float = 5.0) -> float:
 ## por criatura y, debajo de las tres, el consejo de la que toca.
 func _dibujar_caza() -> void:
 	_caza_lineas.clear()
+	if not con_caza:
+		return
 	var x := MARGEN + 11.0
 	var y := ARRIBA + 7.0
 	var der := x
@@ -688,15 +701,19 @@ func _dibujar_puntos(lienzo: Vector2) -> void:
 	if combo > 0.0:
 		_tinta.draw_line(Vector2(x0, y_barra), Vector2(x0 + (x1 - x0) * combo, y_barra),
 			ORO, 2.0)
-	var izq := "BOLA %d" % bola
-	var wb := _texto(_letra_rotulo, PEQ, Vector2(x0, y_bajo), izq, MARFIL)
-	if piloto:
-		_texto(_letra_rotulo, PEQ, Vector2(x0 + wb + 12.0, y_bajo), "PILOTO", TENUE)
-	if multiplicador > 1:
-		var mc := ORO.lerp(MARFIL, 0.6 * _brillo_multi)
-		_texto(_letra_aviso, MED, Vector2(x1, y_bajo + 1.0), "×%d" % multiplicador, mc, 1)
+	if pie_puntos != "":
+		# Una escena que cuenta otra cosa (UNA NOCHE: el repique) dice solo qué es.
+		_texto(_letra_rotulo, PEQ, Vector2(x0, y_bajo), pie_puntos, MARFIL)
 	else:
-		_texto(_letra_rotulo, PEQ, Vector2(x1, y_bajo), "×1", TENUE, 1)
+		var izq := "BOLA %d" % bola
+		var wb := _texto(_letra_rotulo, PEQ, Vector2(x0, y_bajo), izq, MARFIL)
+		if piloto:
+			_texto(_letra_rotulo, PEQ, Vector2(x0 + wb + 12.0, y_bajo), "PILOTO", TENUE)
+		if multiplicador > 1:
+			var mc := ORO.lerp(MARFIL, 0.6 * _brillo_multi)
+			_texto(_letra_aviso, MED, Vector2(x1, y_bajo + 1.0), "×%d" % multiplicador, mc, 1)
+		else:
+			_texto(_letra_rotulo, PEQ, Vector2(x1, y_bajo), "×1", TENUE, 1)
 	var izquierda := minf(x0, x1 - w)
 	_penumbra(Rect2(izquierda, y_alto - 22.0, x1 - izquierda, y_bajo - y_alto + 24.0), 0.45)
 
@@ -720,7 +737,7 @@ func _miles(n: int) -> String:
 ## delantal de la mesa, justo donde se miran las palas; aquí, como en Saltline,
 ## caen en el suelo de la sala. Con la ayuda abierta o esperando el clic, no.
 func _dibujar_teclas(lienzo: Vector2) -> void:
-	if _ayuda or falta_clic:
+	if _ayuda or falta_clic or not con_teclas:
 		return
 	var a := clampf((_jugando_t - 0.8) / 0.6, 0.0, 1.0) 		* clampf((7.5 - _jugando_t) / 1.5, 0.0, 1.0)
 	if a <= 0.0:
@@ -779,6 +796,8 @@ func _dibujar_ayuda(lienzo: Vector2) -> void:
 		teclas.append(["F12", "CAPTURA"])
 	var alto := 14.0 + 16.0 + teclas.size() * paso + 12.0 + 16.0 + cuentas.size() * paso \
 		+ 12.0 + 2.0 * paso + 6.0
+	if not con_cuentas:
+		alto -= 12.0 + 16.0 + cuentas.size() * paso
 	var fondo := StyleBoxFlat.new()
 	fondo.bg_color = Color(0.025, 0.02, 0.018, 0.8)
 	fondo.border_color = Color(ORO.r, ORO.g, ORO.b, 0.22)
@@ -795,14 +814,15 @@ func _dibujar_ayuda(lienzo: Vector2) -> void:
 		_texto(_letra_panel, PEQ, Vector2(xi, y), str(par[0]), MARFIL)
 		_texto(_letra_panel, PEQ, Vector2(xc, y), str(par[1]), TENUE)
 		y += paso
-	y += 12.0
-	_raya(Vector2(xi, y - 14.0), Vector2(xd, y - 14.0), Color(TENUE.r, TENUE.g, TENUE.b, 0.3))
-	_texto(_letra_rotulo, PEQ, Vector2(xi, y), "CUENTAS", ORO)
-	y += 16.0
-	for par: Array in cuentas:
-		_texto(_letra_panel, PEQ, Vector2(xi, y), str(par[0]), TENUE)
-		_texto(_letra_panel, PEQ, Vector2(xd, y), str(par[1]), MARFIL, 1)
-		y += paso
+	if con_cuentas:
+		y += 12.0
+		_raya(Vector2(xi, y - 14.0), Vector2(xd, y - 14.0), Color(TENUE.r, TENUE.g, TENUE.b, 0.3))
+		_texto(_letra_rotulo, PEQ, Vector2(xi, y), "CUENTAS", ORO)
+		y += 16.0
+		for par: Array in cuentas:
+			_texto(_letra_panel, PEQ, Vector2(xi, y), str(par[0]), TENUE)
+			_texto(_letra_panel, PEQ, Vector2(xd, y), str(par[1]), MARFIL, 1)
+			y += paso
 	y += 12.0
 	_raya(Vector2(xi, y - 14.0), Vector2(xd, y - 14.0), Color(TENUE.r, TENUE.g, TENUE.b, 0.3))
 	_texto(_letra_panel, PEQ, Vector2(xi, y), "CÁMARA", TENUE)
@@ -814,6 +834,8 @@ func _dibujar_ayuda(lienzo: Vector2) -> void:
 ## EL SELLO DE LUGAR, como el de Saltline: al empezar, a la izquierda, aparece,
 ## se queda un momento y se va. Fuera de eso no hay título en pantalla.
 func _dibujar_sello(lienzo: Vector2) -> void:
+	if not con_sello:
+		return
 	var a := clampf((_t - 0.4) / 0.9, 0.0, 1.0) * clampf((5.6 - _t) / 1.4, 0.0, 1.0)
 	if a <= 0.0:
 		return

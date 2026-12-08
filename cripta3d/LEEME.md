@@ -271,6 +271,7 @@ que leer en 40 píxeles: silueta, color y ojos. La cámara mira desde arriba.
 | `sonda_cripta.gd`, `sonda_caza_cripta.gd`, `materiales/sonda_biblioteca.gd` | medidas (bola media, campana, caza determinista, la biblioteca): no fallan, informan |
 | `prueba/` | **la prueba con las manos** (4-dic): la escena que apunta sola lo que pasa al jugar, y `herramientas/resultados.py`, la hoja que lo cuenta. Su `LEEME.md` lo explica entero |
 | `grande/` | **la mesa grande, «CRIPTA MAYOR»** (4-dic): un intento de mesa de dos plantas, aparte, que hereda de todo lo de arriba sin tocarlo. Su `LEEME.md` dice qué tiene y qué le falta |
+| `una_noche/` | **UNA NOCHE, la primera demo del rumbo** (7-dic): «que no se apague la vela», sobre la mesa grande. Hereda de `grande/` y de `prueba/` sin tocarlas, y sus números están en `numeros.cfg`. Su `LEEME.md` la cuenta entera, con las preguntas que hay que contestar jugando |
 
 Las dos carpetas heredan de `cripta_3d.gd` por tres ganchos (`_nueva_mesa`,
 `_nuevo_mundo` y `_decidir_saque`) que en la escena de siempre no hacen nada.
@@ -285,6 +286,13 @@ de carga («CRIPTA» por defecto; la mesa grande devuelve «CRIPTA MAYOR», y el
 rótulo encoge solo si no cabe a lo ancho), y `marcador.sello_pie` es la línea
 pequeña del sello de lugar («MESA DE PRUEBA 3D» por defecto; en la grande,
 «MAYOR · LA MESA GRANDE»).
+
+Desde el 7-dic, para `una_noche/`, `marcador.gd` tiene cinco interruptores más
+(`con_caza`, `con_sello`, `con_teclas` y `con_cuentas`, que quitan la caza, el
+sello de lugar, la lista corta de teclas y las CUENTAS de la ayuda; y
+`pie_puntos`, que cambia el rótulo de debajo de la cifra grande) y
+`prueba/pantalla_prueba.gd` uno (`destellos_vela`, dónde salen los «+N s» de la
+vela). Con sus valores por defecto no cambian nada de lo de siempre.
 
 **Para mirar un material o un defecto sin adivinar:** `-- --depura-materiales=N`
 pinta una máscara de la biblioteca en todos los opacos a la vez (1 canto,

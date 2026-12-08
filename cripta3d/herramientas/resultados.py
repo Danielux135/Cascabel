@@ -26,6 +26,12 @@ de CRIPTA); las sesiones de mesas distintas no se juntan en ninguna cuenta. Con
 las líneas `# pieza=` y `# campo=` y los sucesos `pos` (dónde está la bola cada
 0,25 s) la hoja dice qué piezas usa la bola y dónde pasa el tiempo.
 
+UNA NOCHE VA APARTE. Las grabaciones de la demo (`cripta3d/una_noche/`) llevan
+`# juego=una_noche` en la cabecera y no entran en nada de lo anterior: salen en
+su propio apartado, «UNA NOCHE», con lo que el juego apuntó y sin rehacer
+ninguna regla. Sin grabaciones de la demo, la hoja sale como antes, letra a
+letra.
+
 Las palabras de la hoja están pensadas para quien no ha seguido la
 investigación: nada de jerga sin explicar.
 """
@@ -2479,7 +2485,7 @@ def html_mesa(M, varias):
     return "".join(h)
 
 
-def escribir_html(ruta, carpeta, mesas, cruzado, cruce_ok, avisos, sin_datos, fecha):
+def escribir_html(ruta, carpeta, mesas, cruzado, cruce_ok, avisos, sin_datos, fecha, demo=None):
     h = ['<!doctype html><html lang="es"><head><meta charset="utf-8">'
          '<meta name="viewport" content="width=device-width,initial-scale=1">'
          '<title>Resultados de CRIPTA</title><style>' + CSS + "</style></head><body><main>",
@@ -2502,9 +2508,16 @@ def escribir_html(ruta, carpeta, mesas, cruzado, cruce_ok, avisos, sin_datos, fe
         h.append(f'<div class="caja"><p>{esc(sin_datos)}</p></div>')
     for M in mesas:
         h.append(html_mesa(M, varias))
+    h.append(html_una_noche(demo))
     if avisos:
         h.append('<section class="caja"><h2>Avisos sobre los datos</h2><ul>'
                  + "".join(f"<li>{esc(a)}</li>" for a in avisos) + "</ul></section>")
+    if demo is not None and not mesas:
+        # Solo hay noches de UNA NOCHE: las palabras de abajo son de la prueba y no salen.
+        h.append("</main></body></html>")
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write("".join(h))
+        return
     h.append('<section class="caja"><h2>Las palabras de esta hoja</h2><ul>'
              "<li><b>Repique</b>: lo que suma cada golpe de la bola (braseros, lápidas, torno, sarcófago, los "
              "raíles que pagan). Se va guardando en la campana.</li>"
@@ -2642,7 +2655,7 @@ def md_uso(U, mesa, quien):
     return L
 
 
-def escribir_md(ruta, carpeta, mesas, cruzado, cruce_ok, avisos, sin_datos, fecha):
+def escribir_md(ruta, carpeta, mesas, cruzado, cruce_ok, avisos, sin_datos, fecha, demo=None):
     L = ["# Resultados de la prueba de CRIPTA", "", f"Hecha el {fecha} con lo que el juego apuntó en `{carpeta}`.", ""]
     varias = len(mesas) > 1
     if len(mesas) == 1:
@@ -2679,12 +2692,231 @@ def escribir_md(ruta, carpeta, mesas, cruzado, cruce_ok, avisos, sin_datos, fech
             L.append("")
             L.extend(md_bloque(autos, True))
             L.extend(md_uso(M["uso_a"], M["mesa"], "jugador automático"))
+    L.extend(md_una_noche(demo))
     if avisos:
         L.append("## Avisos sobre los datos\n")
         L.extend(f"- {a}" for a in avisos)
         L.append("")
     with open(ruta, "w", encoding="utf-8") as fh:
         fh.write("\n".join(L) + "\n")
+
+
+# ----------------------------------------------------------------- UNA NOCHE, aparte
+
+# Las grabaciones de la demo UNA NOCHE (`cripta3d/una_noche/`) llevan en la
+# cabecera `# juego=una_noche`. Se juegan con otras reglas y otros números
+# (`numeros.cfg`, que la cabecera resume en `# huella=`), así que NO entran en
+# nada de lo de arriba: ni en la prueba, ni en la mesa grande, ni en el cruce de
+# la campana, ni en los avisos. Salen en su propio apartado, con lo que el juego
+# apuntó (`tramo_ini`, `tramo_fin`, `n_fin`, `n_hora`, `n_alba`, `n_toca`,
+# `drena`) y sin rehacer ninguna regla aquí.
+JUEGO_DEMO = "una_noche"
+COMO_ACABO = {"vela": "se apagó la vela", "abandono": "dejada a medias", "cierre": "ventana cerrada"}
+SIN_FINAL = "ventana cerrada (el fichero se corta sin apuntar el final)"
+
+
+def es_una_noche(s):
+    return s.meta.get("juego", "").strip().lower() == JUEGO_DEMO
+
+
+def cuando_sesion(s):
+    """«6-12 a las 18:15», o el nombre del fichero si la cabecera no trae la sesión."""
+    try:
+        d = datetime.datetime.strptime(s.meta.get("sesion", ""), "%Y%m%d-%H%M%S")
+        return f"{d.day}-{d.month} a las {d.hour}:{d.minute:02d}"
+    except ValueError:
+        return s.nombre
+
+
+def noches_demo(s):
+    """Las noches de una grabación de la demo, tal como las apuntó el juego."""
+    trs = [tr for tr in partir_tramos(s) if tr["modo"] == "noche"]
+    filas = []
+    for i, tr in enumerate(trs):
+        n_fin, horas_ap, alba, segs, drenas = None, 0, False, [], 0
+        for (t, clave, tipo, a, b, c) in tr["eventos"]:
+            if tipo == "n_fin":
+                n_fin = (flotante(a), flotante(b), (c or "").strip() == "1")
+            elif tipo == "n_hora":
+                h = flotante(a)
+                horas_ap = max(horas_ap, int(h)) if h is not None else horas_ap + 1
+            elif tipo == "n_alba":
+                alba = True
+            elif tipo == "n_toca":
+                segs.append(flotante(c))
+            elif tipo == "drena":
+                drenas += 1
+        fin = tr["fin"]
+        motivo = fin[0] if fin is not None else None
+        acabada = motivo == "vela" or (fin is None and n_fin is not None)
+        if n_fin is not None and n_fin[0] is not None:
+            dur = n_fin[0]
+        elif fin is not None:
+            dur = fin[1]
+        else:
+            dur = (tr["eventos"][-1][0] if tr["eventos"] else tr["t0"]) - tr["t0"]
+        horas = int(n_fin[1]) if n_fin is not None and n_fin[1] is not None else horas_ap
+        alba = alba or (n_fin is not None and n_fin[2])
+        if acabada:
+            como = COMO_ACABO["vela"]
+        elif motivo is None:
+            como = SIN_FINAL
+        else:
+            como = COMO_ACABO.get(motivo, motivo)
+        segs = [x for x in segs if x is not None]
+        filas.append({
+            "persona": s.persona.upper(), "nombre": nombre_persona(s.persona, s.automatico),
+            "auto": s.automatico, "huella": s.meta.get("huella", "").strip() or "sin huella",
+            "cuando": cuando_sesion(s) + (f", noche {i + 1}" if len(trs) > 1 else ""),
+            "fichero": s.nombre, "t0": tr["t0"], "dur": max(0.0, dur), "horas": horas, "alba": alba,
+            "toques": len(segs), "mayor": max(segs) if segs else None, "bolas": drenas,
+            "bpm": drenas / (dur / 60.0) if dur > 0 else None, "como": como, "acabada": acabada})
+    return filas
+
+
+def analizar_una_noche(sesiones):
+    """Todas las noches de la demo y su resumen por persona y huella (solo las
+    acabadas con la vela apagada; las de manos y las del jugador automático, aparte)."""
+    noches = [f for s in sesiones for f in noches_demo(s)]
+    noches.sort(key=lambda f: (f["auto"], f["nombre"], f["fichero"], f["t0"]))
+    grupos = {}
+    for f in noches:
+        grupos.setdefault((f["auto"], f["nombre"], f["huella"]), []).append(f)
+    resumen = []
+    for (auto, nombre, huella), fs in sorted(grupos.items()):
+        ac = [f for f in fs if f["acabada"]]
+        resumen.append({"auto": auto, "nombre": nombre, "huella": huella, "acabadas": len(ac),
+                        "sin_acabar": len(fs) - len(ac),
+                        "dur": mediana([f["dur"] for f in ac]), "horas": mediana([f["horas"] for f in ac]),
+                        "albas": sum(1 for f in ac if f["alba"])})
+    return {"ficheros": len(sesiones), "noches": noches, "resumen": resumen}
+
+
+UN_COMO = ("Las noches jugadas en la demo UNA NOCHE. Van aparte: no se mezclan con nada de la prueba de CRIPTA, "
+           "porque se juegan con otras reglas y con los números de su fichero. Todo sale de lo que el juego apuntó; "
+           "la hoja no recalcula nada.")
+UN_AUTO = ("«Jugador automático» es el ordenador jugando solo, sin manos: no es una persona. Sus noches van "
+           "aparte de las jugadas a mano y no cuentan para las mejores noches de nadie.")
+UN_TABLA = ("Cuánto duró: desde que empieza la noche hasta que se apaga la vela (o hasta que se dejó). Horas "
+            "cumplidas y alba: las que el juego dio por cumplidas. El toque más grande: los segundos de vela que dio "
+            "el toque de campana que más dio. Números: un código de 8 cifras y letras que cambia si cambias "
+            "algún número de numeros.cfg (los comentarios no cuentan); dos noches con códigos distintos se "
+            "jugaron con números distintos.")
+UN_RESUMEN = ("Solo cuentan las noches que acabaron con la vela apagada: una dejada a medias o con la ventana "
+              "cerrada no dice cuánto aguanta una noche. Las de números distintos van en filas distintas: no se "
+              "juntan. La mediana es el valor del medio: la mitad de las noches quedan por debajo y la otra mitad, "
+              "por encima.")
+
+
+def horas_txt(h):
+    if h is None:
+        return "—"
+    return num(h, 0 if h == int(h) else 1)
+
+
+def mmss_o_raya(x):
+    return "—" if x is None else mmss(x)
+
+
+def un_celdas(f):
+    return [f["cuando"], f["como"], mmss(f["dur"]), str(f["horas"]), "sí" if f["alba"] else "no", str(f["toques"]),
+            "—" if f["mayor"] is None else f"{num(f['mayor'], 1)} s", str(f["bolas"]), num(f["bpm"], 1),
+            f["huella"]]
+
+
+UN_CABEZA = ["Cuándo", "Cómo acabó", "Cuánto duró", "Horas cumplidas", "Vio el alba", "Toques de campana",
+             "El toque más grande", "Bolas perdidas", "Bolas perdidas por minuto", "Números"]
+UN_NUMERICAS = (2, 3, 5, 6, 7, 8)
+CN = ' class="n"'
+UN_RES_CABEZA = ["Quién", "Números", "Noches acabadas", "Cuánto duran (mediana)", "Horas cumplidas (mediana)",
+                 "Vieron el alba", "Sin acabar (no cuentan)"]
+
+
+def un_res_celdas(r):
+    return [r["nombre"], r["huella"], str(r["acabadas"]), mmss_o_raya(r["dur"]), horas_txt(r["horas"]),
+            str(r["albas"]) if r["acabadas"] else "—", str(r["sin_acabar"])]
+
+
+def un_partes(D):
+    """[(título, filas de noches, filas de resumen, es del jugador automático)]: manos y automático, aparte."""
+    out = []
+    for auto, titulo in ((False, "Jugadas a mano"), (True, "Del jugador automático")):
+        ns = [f for f in D["noches"] if f["auto"] == auto]
+        rs = [r for r in D["resumen"] if r["auto"] == auto]
+        if ns:
+            out.append((titulo, ns, rs, auto))
+    return out
+
+
+def html_una_noche(D):
+    if D is None:
+        return ""
+    h = ['<h1 style="margin-top:1.6em">UNA NOCHE</h1>', f"<p>{esc(UN_COMO)}</p>"]
+    if not D["noches"]:
+        h.append('<section class="caja"><p><span class="chip gris">SIN DATOS</span>Hay grabaciones de UNA NOCHE, '
+                 'pero ninguna trae una noche entera ni empezada.</p></section>')
+        return "".join(h)
+    for titulo, ns, rs, auto in un_partes(D):
+        h.append(f'<section class="caja{" auto" if auto else ""}"><h2>{esc(titulo)}</h2>')
+        if auto:
+            h.append(f'<p class="nota">{esc(UN_AUTO)}</p>')
+        h.append('<h3>Por persona y números</h3>'
+                 f'<p class="como">{esc(UN_RESUMEN)}</p><div class="tabla"><table><tr>'
+                 + "".join(f"<th{CN if i >= 2 else ''}>{esc(c)}</th>" for i, c in enumerate(UN_RES_CABEZA))
+                 + "</tr>"
+                 + "".join("<tr>" + "".join(f"<td{CN if i >= 2 else ''}>{esc(c)}</td>"
+                                            for i, c in enumerate(un_res_celdas(r))) + "</tr>" for r in rs)
+                 + "</table></div>")
+        h.append(f'<h3>Las noches, una a una</h3><p class="como">{esc(UN_TABLA)}</p>')
+        for nombre in dict.fromkeys(f["nombre"] for f in ns):
+            h.append(f'<p class="quien">{esc(nombre)}</p><div class="tabla"><table><tr>'
+                     + "".join(f"<th{CN if i in UN_NUMERICAS else ''}>{esc(c)}</th>"
+                               for i, c in enumerate(UN_CABEZA)) + "</tr>"
+                     + "".join("<tr>" + "".join(f"<td{CN if i in UN_NUMERICAS else ''}>{esc(c)}</td>"
+                                                for i, c in enumerate(un_celdas(f))) + "</tr>"
+                               for f in ns if f["nombre"] == nombre)
+                     + "</table></div>")
+        h.append("</section>")
+    return "".join(h)
+
+
+def md_una_noche(D):
+    if D is None:
+        return []
+    L = ["# UNA NOCHE\n", UN_COMO + "\n"]
+    if not D["noches"]:
+        L.append("Hay grabaciones de UNA NOCHE, pero ninguna trae una noche entera ni empezada.\n")
+        return L
+    for titulo, ns, rs, auto in un_partes(D):
+        L.append(f"## {titulo}\n")
+        if auto:
+            L.append(UN_AUTO + "\n")
+        L.append("Por persona y números. " + UN_RESUMEN + "\n")
+        L.append("| " + " | ".join(UN_RES_CABEZA) + " |")
+        L.append("|---|---|" + "---:|" * (len(UN_RES_CABEZA) - 2))
+        L.extend("| " + " | ".join(un_res_celdas(r)) + " |" for r in rs)
+        L.append("")
+        L.append("Las noches, una a una. " + UN_TABLA + "\n")
+        L.append("| Quién | " + " | ".join(UN_CABEZA) + " |")
+        L.append("|---|" + "".join("---:|" if i in UN_NUMERICAS else "---|" for i in range(len(UN_CABEZA))))
+        L.extend(f"| {f['nombre']} | " + " | ".join(un_celdas(f)) + " |" for f in ns)
+        L.append("")
+    return L
+
+
+def consola_una_noche(D):
+    if D is None:
+        return []
+    ac = sum(1 for f in D["noches"] if f["acabada"])
+    lin = [f"UNA NOCHE (aparte): {cuantos(len(D['noches']), 'noche')}, "
+           f"{ac} acabada{'' if ac == 1 else 's'} con la vela apagada."]
+    for r in D["resumen"]:
+        if r["acabadas"]:
+            lin.append(f"UNA NOCHE · {r['nombre']} (números {r['huella']}): "
+                       f"{cuantos(r['acabadas'], 'noche acabada', 'noches acabadas')}, {mmss(r['dur'])} y "
+                       f"{horas_txt(r['horas'])} hora{'' if r['horas'] == 1 else 's'} de mediana, "
+                       f"{r['albas']} con alba.")
+    return lin
 
 
 # ----------------------------------------------------------------- todo junto
@@ -2706,8 +2938,12 @@ def hacer_hoja(carpeta, salida=None):
     ficheros = sorted(f for f in os.listdir(carpeta) if f.lower().endswith(".csv")) \
         if os.path.isdir(carpeta) else []
     sesiones = []
+    sesiones_demo = []          # las de UNA NOCHE: aparte, no entran en nada de lo demás
     for f in ficheros:
         s = leer(os.path.join(carpeta, f))
+        if es_una_noche(s):
+            sesiones_demo.append(s)
+            continue
         if s.valida and s.eventos:
             s.tramos = [analizar_tramo(s, tr) for tr in partir_tramos(s)]
             sesiones.append(s)
@@ -2740,19 +2976,25 @@ def hacer_hoja(carpeta, salida=None):
         })
     personas = [P for M in mesas for P in M["personas"]]
     autos = [P for M in mesas for P in M["autos"]]
+    demo = analizar_una_noche(sesiones_demo) if sesiones_demo else None
     sin_datos = ""
     if not ficheros:
         sin_datos = "En esta carpeta no hay ninguna partida apuntada: primero hay que jugar la prueba."
     elif not sesiones:
-        sin_datos = "Hay ficheros en la carpeta, pero ninguno tiene nada que se pueda medir."
+        if demo is None:
+            sin_datos = "Hay ficheros en la carpeta, pero ninguno tiene nada que se pueda medir."
     elif not personas:
-        sin_datos = "Solo hay partidas del jugador automático: todavía no ha jugado ninguna persona."
+        if demo is not None and any(not f["auto"] for f in demo["noches"]):
+            sin_datos = ("En la prueba de CRIPTA solo hay partidas del jugador automático; las noches de UNA NOCHE "
+                         "jugadas a mano van en su apartado.")
+        else:
+            sin_datos = "Solo hay partidas del jugador automático: todavía no ha jugado ninguna persona."
     fecha = datetime.datetime.now().strftime("%d-%m-%Y a las %H:%M")
     os.makedirs(salida, exist_ok=True)
     escribir_html(os.path.join(salida, "RESULTADOS.html"), carpeta, mesas, cruzado, cruce_ok, avisos,
-                  sin_datos, fecha)
+                  sin_datos, fecha, demo)
     escribir_md(os.path.join(salida, "RESULTADOS.md"), carpeta, mesas, cruzado, cruce_ok, avisos,
-                sin_datos, fecha)
+                sin_datos, fecha, demo)
     lin = []
     if cruzado:
         lin.append("¡OJO! El juego y la hoja no cuentan igual: no os fieis de las cifras hasta arreglarlo.")
@@ -2772,9 +3014,11 @@ def hacer_hoja(carpeta, salida=None):
         if M["autos"]:
             lin.append(pre + f"{'además' if pre else 'Además'}, {cuantos(len(M['autos']), 'grupo')} de partidas "
                        f"del jugador automático (van aparte, en la comprobación).")
+    lin.extend(consola_una_noche(demo))
     lin.append("Hoja escrita en " + os.path.join(salida, "RESULTADOS.html"))
     return "\n".join(lin), {"sesiones": sesiones, "personas": personas, "autos": autos, "cruzado": cruzado,
-                           "avisos": avisos, "mesas": mesas, "cruce_ok": cruce_ok, "comparados": comparados}
+                           "avisos": avisos, "mesas": mesas, "cruce_ok": cruce_ok, "comparados": comparados,
+                           "una_noche": demo}
 
 
 def main(argv=None):

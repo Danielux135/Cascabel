@@ -1,0 +1,1628 @@
+extends SceneTree
+
+## LA SONDA DE LAS REGLAS DE «UNA NOCHE». Dos partes:
+##
+##   1. IDENTIDAD: `reglas_noche.gd` SIN `aplicar()` da EXACTAMENTE lo mismo que
+##      `noche.gd`. Secuencias de sucesos al azar (semilla fija) sobre las dos a la
+##      vez; después de CADA suceso, el mismo estado, el mismo `resumen()` y las
+##      mismas señales, en el mismo orden y con los mismos valores.
+##   2. CASOS. Cada regla nueva aislada y `numeros.gd` (errores y huella), con los
+##      VALORES DE PARTIDA del contrato (apartado 7) CONGELADOS aquí, en `PARTIDA`,
+##      y escritos en un cfg temporal fuera del repo. Así ningún caso cambia de
+##      resultado porque alguien calibre o juegue con `numeros.cfg`. Entre ellos:
+##        · lo mal escrito, con el texto EXACTO de su error y que es el único:
+##          líneas y apartados repetidos, «#», «.5» y «+5» (también en las líneas
+##          de sí/no y de número entero), mayúsculas, una línea antes del primer
+##          apartado, un comentario detrás de un apartado; y que tras el error se
+##          sigue con los buenos;
+##        · que la línea que copia un error va recortada a 40 caracteres y «…»
+##          (el borde, 40 y 41, y dos líneas largas: el comentario de subida con
+##          «#» y uno sin «;»), y que el error entero no se pasa de largo;
+##        · un fichero «TODO DISTINTO» (`TODO_DISTINTO`: cada número distinto del
+##          de serie y del de `numeros.cfg`), y tras `aplicar()`, campo a campo,
+##          que la noche tiene esos números: si `aplicar()` deja de pasar uno, la
+##          noche se queda con el de serie y se ve;
+##        · un toque de CUENTA EXACTA que cruza dos horas, con la vela, el regalo,
+##          las ánimas que sobran y el precio de la hora siguiente hechos a mano;
+##        · el tope de horas por toque: que es 100 (el número escrito), con horas
+##          que no encarecen y con subida 1.35 (la hora 101 cuesta 1.35^100).
+##      Y dos cosas que miran `numeros.cfg` del repo aunque se pase `--numeros=`:
+##      que cada ejemplo de los errores (`Numeros.EJEMPLOS`) es el valor que trae
+##      (si se calibra un número, hay que cambiar su ejemplo: el renglón del fallo
+##      lo dice), y que el máximo de `horas_alba` son las velitas que tiene el
+##      candelero (`MAX_HORAS` + 1).
+##   3. EL FICHERO DE VERDAD (por defecto `Numeros.RUTA_POR_DEFECTO`; con
+##      `--numeros=RUTA`, otro): solo lo que tiene que ser verdad SIEMPRE, valga
+##      lo que valga cada número. Que se lee sin error; que tiene exactamente las
+##      claves del contrato (ni una más ni una menos, cada una de su tipo); que sus
+##      raíles son de la mesa; que su huella son 8 hex y no cambia con comentarios,
+##      espacios, orden ni «4 / 4.0» (y sí con un valor); que `aplicar()` pasa
+##      CADA clave a su variable o a su tabla (comparado con lo leído); y que
+##      `cabecera()` dice lo mismo que el fichero.
+##
+## Los cfg de prueba se escriben FUERA del repo, en `CARPETA`.
+##
+##     python cripta3d/herramientas/godot3d.py guion res://cripta3d/una_noche/sonda_reglas.gd --tiempo 600 --lineas 0
+##     ... -- --secuencias=200      (menos secuencias, para ir rápido)
+##     ... -- --numeros=C:/ruta/candidato.cfg   (otro fichero hace de «el de verdad»)
+##
+## Imprime una línea por fallo y, al final, «sonda_reglas: N comprobaciones, F fallos».
+
+const Noche := preload("res://cripta3d/prueba/noche.gd")
+const ReglasNoche := preload("res://cripta3d/una_noche/reglas_noche.gd")
+const Numeros := preload("res://cripta3d/una_noche/numeros.gd")
+const MesaGrande := preload("res://cripta3d/grande/mesa_grande.gd")
+const MesaCripta := preload("res://cripta3d/mesa_cripta.gd")
+
+const CARPETA := "C:/dev/cascabel-rumbo/una_noche/sonda"
+const SECUENCIAS := 2000
+const SUCESOS := 400
+const SEMILLA := 20261206
+## Como mucho estas líneas de fallo de la identidad (se cuentan todos).
+const TOPE_LINEAS := 40
+
+const TIPOS := ["bumper", "sling", "diana", "banco", "torno", "sarcofago", "pala", "poste"]
+const PIEZAS_NUEVAS := ["incensario", "exvoto", "banco_exvotos", "torno_abside", "relicario"]
+
+## Los valores de partida del contrato (apartado 7), tal cual y CONGELADOS: son los
+## números con los que se calculan a mano los resultados de los casos. NO se
+## cambian al calibrar `numeros.cfg`. Sus claves son también las que el fichero de
+## verdad tiene que traer, ni una más ni una menos.
+const PARTIDA := {
+	"vela.inicial": 170.0, "vela.tope": 200.0, "vela.por_drenaje": 4.0,
+	"vela.encendido_solo": 30.0, "vela.regalo_hora": 20.0, "vela.baja": 20.0,
+	"horas.precio_hora_1": 180.0, "horas.animas_por_hora": 180.0, "horas.subida": 1.5,
+	"horas.horas_alba": 4.0, "horas.alba_termina": false,
+	"campana.carga_entradas": 1.6, "campana.sonando": 4.0, "campana.derrame": 0.5,
+	"carga.altar": 1.0,
+	"pagan.orbita": 1500.0, "pagan.cometa": 1200.0, "pagan.estacion": 1500.0,
+	"pagan.gusano": 800.0, "pagan.escalinata": 1500.0, "pagan.altar": 0.0,
+	"tocan.orbita": true, "tocan.cometa": true, "tocan.estacion": true, "tocan.gusano": true,
+	"tocan.escalinata": true, "tocan.altar": false, "tocan.bajada": false,
+	"piezas.bumper": 100.0, "piezas.incensario": 50.0, "piezas.sling": 30.0,
+	"piezas.diana": 250.0, "piezas.exvoto": 125.0, "piezas.banco": 2500.0,
+	"piezas.banco_exvotos": 1250.0, "piezas.torno": 80.0, "piezas.torno_abside": 80.0,
+	"piezas.sarcofago": 5000.0, "piezas.relicario": 2500.0, "piezas.relicario_aparte": true,
+	"sonido.toque_mediano_s": 8.0, "sonido.toque_grande_s": 20.0, "sonido.campanas_db": 0.0,
+	"sonido.esquila_db": 0.0, "sonido.vela_db": 0.0,
+	"fin.apagado": 1.0, "fin.espera": 0.5,
+	"ayuda.pistas_noches": 3.0, "ayuda.vela_2d": false,
+}
+
+var _n := 0
+var _f := 0
+var _railes := PackedStringArray()
+## El fichero que hace de «el de verdad» (`--numeros=`; por defecto el del repo).
+var _real := ""
+## La copia de `PARTIDA` escrita en disco, fuera del repo.
+var _partida := ""
+
+func _init() -> void:
+	var secuencias := SECUENCIAS
+	_real = Numeros.RUTA_POR_DEFECTO
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--secuencias="):
+			secuencias = maxi(int(arg.trim_prefix("--secuencias=")), 1)
+		elif arg.begins_with("--numeros="):
+			_real = arg.trim_prefix("--numeros=")
+	var t0 := Time.get_ticks_msec()
+	DirAccess.make_dir_recursive_absolute(CARPETA)
+	_partida = _escribir("partida", _texto_partida())
+	print("el fichero de verdad: ", _real, " · los casos, con los números de partida en ", _partida)
+	var mesa := MesaGrande.new()
+	for r in mesa.rampas:
+		_railes.append(r.nombre)
+	var lista := PackedStringArray()
+	for i in _railes.size():
+		lista.append("%d %s (%s)" % [i, _railes[i], _rotulo(_railes[i])])
+	print("raíles de la mesa grande: ", ", ".join(lista))
+	_identidad(secuencias)
+	print("identidad: %d comprobaciones, %d fallos (%.0f s)" % [_n, _f,
+		(Time.get_ticks_msec() - t0) / 1000.0])
+	_casos(mesa)
+	print("sonda_reglas: %d comprobaciones, %d fallos" % [_n, _f])
+	quit(1 if _f > 0 else 0)
+
+func _rotulo(nombre: String) -> String:
+	return str(MesaGrande.ROTULOS_GRANDE.get(nombre, MesaCripta.ROTULOS.get(nombre, nombre)))
+
+func _comprobar(nombre: String, bien: bool, detalle: String = "") -> void:
+	_n += 1
+	if not bien:
+		_f += 1
+		print("FALLA  ", nombre, ("   → " + detalle) if detalle != "" else "")
+
+func _cerca(a: float, b: float, tol: float = 1e-6) -> bool:
+	return absf(a - b) <= tol
+
+# ================================================================== identidad
+
+## Cada señal de la noche, apuntada en `reg` con sus valores.
+func _grabar(n: Noche, reg: Array) -> void:
+	n.repique_cambiado.connect(func(v: float) -> void: reg.append(["repique_cambiado", v]))
+	n.campana_cambiada.connect(func(c: float, ll: bool, a: bool) -> void:
+		reg.append(["campana_cambiada", c, ll, a]))
+	n.campana_tocada.connect(func(r: String, s: float, g: float) -> void:
+		reg.append(["campana_tocada", r, s, g]))
+	n.derramado.connect(func(p: float) -> void: reg.append(["derramado", p]))
+	n.vela_encendida.connect(func() -> void: reg.append(["vela_encendida"]))
+	n.vela_golpe.connect(func(c: float) -> void: reg.append(["vela_golpe", c]))
+	n.hora_cumplida.connect(func(x: int) -> void: reg.append(["hora_cumplida", x]))
+	n.amanece.connect(func() -> void: reg.append(["amanece"]))
+	n.vela_apagada.connect(func() -> void: reg.append(["vela_apagada"]))
+
+func _foto(n: Noche) -> Array:
+	return [n.vela, n.repique, n.carga, n.armada, n.sonando, n.hora, n.animas, n.precio,
+		n.horas_cumplidas, n.alba, n.terminada, n.encendida, n.toques, n.drenajes,
+		n.llena_por, n.en_saque, n.visitas_sarcofago, n.reloj, n.reloj_juego,
+		n.estado_campana(), n.segundos_de(n.repique), n.resumen()]
+
+const NOMBRES_FOTO := ["vela", "repique", "carga", "armada", "sonando", "hora", "animas",
+	"precio", "horas_cumplidas", "alba", "terminada", "encendida", "toques", "drenajes",
+	"llena_por", "en_saque", "visitas_sarcofago", "reloj", "reloj_juego", "estado_campana",
+	"segundos_de", "resumen"]
+
+func _diferencia(fa: Array, fb: Array) -> String:
+	var t := PackedStringArray()
+	for i in fa.size():
+		if fa[i] != fb[i]:
+			t.append("%s: noche %s / reglas %s" % [NOMBRES_FOTO[i], _linea(fa[i]),
+				_linea(fb[i])])
+	return "; ".join(t)
+
+## Un valor en una sola línea, para que cada fallo sea un renglón.
+func _linea(v: Variant) -> String:
+	return var_to_str(v).replace("\n", " ").replace("\t", "")
+
+func _identidad(secuencias: int) -> void:
+	var a_sig: Array = []
+	var b_sig: Array = []
+	var lineas := 0
+	var vistas := {}          # pieza nueva -> cuántas veces la dio clave_de
+	var cuenta := {"toques": 0, "horas": 0, "albas": 0, "apagadas": 0, "sin_vela": 0}
+	# Las dos tienen las mismas señales: ninguna nueva.
+	var sa := PackedStringArray()
+	var sb := PackedStringArray()
+	for s in Noche.new().get_signal_list():
+		sa.append(str(s["name"]))
+	for s in ReglasNoche.new().get_signal_list():
+		sb.append(str(s["name"]))
+	sa.sort()
+	sb.sort()
+	_comprobar("ReglasNoche tiene las mismas señales que noche.gd", sa == sb,
+		"noche %s · reglas %s" % [sa, sb])
+	for sec in secuencias:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = SEMILLA + sec
+		var a: Noche = Noche.new()
+		var b: ReglasNoche = ReglasNoche.new()
+		a_sig.clear()
+		b_sig.clear()
+		_grabar(a, a_sig)
+		_grabar(b, b_sig)
+		# La mitad de las noches, con los números de noche.gd cambiados (los mismos
+		# en las dos), para que salgan horas, albas y apagones sin esperar siglos.
+		if rng.randf() < 0.5:
+			var d := {"precio_hora_1": rng.randf_range(2.0, 250.0),
+				"animas_por_hora": rng.randf_range(5.0, 180.0),
+				"subida_precio": rng.randf_range(1.0, 2.0),
+				"regalo_hora": rng.randf_range(0.0, 30.0), "horas_alba": rng.randi_range(1, 5),
+				"vela_inicial": rng.randf_range(10.0, 250.0),
+				"vela_tope": rng.randf_range(50.0, 300.0),
+				"vela_por_drenaje": rng.randf_range(0.0, 20.0),
+				"encendido_solo": rng.randf_range(0.0, 40.0),
+				"carga_entradas": rng.randf_range(0.5, 3.0),
+				"sonando_tiempo": rng.randf_range(0.0, 6.0),
+				"derrame": rng.randf_range(0.0, 1.0), "con_vela": rng.randf() < 0.9}
+			for k: String in d:
+				a.set(k, d[k])
+				b.set(k, d[k])
+			if not bool(d["con_vela"]):
+				cuenta["sin_vela"] += 1
+			a.reiniciar()
+			b.reiniciar()
+		var fallos_sec := 0
+		for paso in SUCESOS:
+			var que := ""
+			var r := rng.randf()
+			if r < 0.28:
+				var dt := rng.randf_range(1.0 / 120.0, 0.5)
+				que = "avanzar(%s)" % dt
+				a.avanzar(dt)
+				b.avanzar(dt)
+			elif r < 0.55:
+				var tipo: String = TIPOS[rng.randi() % TIPOS.size()]
+				var dato: Variant = ["", 0, 1, 2, 3, "2", 2.0][rng.randi() % 7]
+				var donde := Vector2.INF
+				if rng.randf() < 0.8:
+					donde = Vector2(rng.randf_range(20.0, 380.0), rng.randf_range(140.0, 1300.0))
+				b.pieza = ReglasNoche.clave_de(tipo, dato, donde)
+				if b.pieza in PIEZAS_NUEVAS:
+					vistas[b.pieza] = int(vistas.get(b.pieza, 0)) + 1
+				que = "golpe(%s) pieza %s" % [tipo, b.pieza]
+				var suma_a := a.golpe(tipo)
+				var suma_b := b.golpe(tipo)
+				b.pieza = ""
+				if suma_a != suma_b:
+					que += " devuelve noche %s / reglas %s" % [suma_a, suma_b]
+					b_sig.append(["DEVUELVE DISTINTO"])
+			elif r < 0.68:
+				var nombre := _railes[rng.randi() % _railes.size()]
+				var ratio2 := rng.randf_range(0.0, 2.5)
+				que = "entra_rail(%s, %s)" % [nombre, ratio2]
+				a.entra_rail(nombre, ratio2)
+				b.entra_rail(nombre, ratio2)
+			elif r < 0.80:
+				var nombre := _railes[rng.randi() % _railes.size()]
+				if a.llena_por != "" and rng.randf() < 0.5:
+					nombre = a.llena_por
+				que = "completa_rail(%s)" % nombre
+				a.completa_rail(nombre)
+				b.completa_rail(nombre)
+			elif r < 0.85:
+				var nombre := _railes[rng.randi() % _railes.size()]
+				if a.llena_por != "" and rng.randf() < 0.3:
+					nombre = a.llena_por
+				que = "falla_rail(%s)" % nombre
+				a.falla_rail(nombre)
+				b.falla_rail(nombre)
+			elif r < 0.90:
+				que = "drena()"
+				a.drena()
+				b.drena()
+			elif r < 0.93:
+				que = "saque()"
+				a.saque()
+				b.saque()
+			else:
+				var v := rng.randf() < 0.3
+				que = "poner_en_saque(%s)" % v
+				a.poner_en_saque(v)
+				b.poner_en_saque(v)
+			for x: Array in a_sig:
+				match str(x[0]):
+					"campana_tocada":
+						cuenta["toques"] += 1
+					"hora_cumplida":
+						cuenta["horas"] += 1
+					"amanece":
+						cuenta["albas"] += 1
+					"vela_apagada":
+						cuenta["apagadas"] += 1
+			var fa := _foto(a)
+			var fb := _foto(b)
+			var bien := fa == fb and a_sig == b_sig
+			_n += 1
+			if not bien:
+				_f += 1
+				fallos_sec += 1
+				if lineas < TOPE_LINEAS:
+					lineas += 1
+					var det := _diferencia(fa, fb)
+					if a_sig != b_sig:
+						det += " · señales noche %s / reglas %s" % [_linea(a_sig),
+							_linea(b_sig)]
+					print("FALLA  identidad, secuencia %d, suceso %d, %s → %s" % [sec, paso,
+						que, det])
+			a_sig.clear()
+			b_sig.clear()
+			if fallos_sec >= 5:
+				break   # esta secuencia ya se ha separado: lo de después no dice nada
+	if lineas >= TOPE_LINEAS:
+		print("  (la identidad tiene más fallos de los que se imprimen)")
+	print("identidad: %d secuencias de %d sucesos · %d toques, %d horas, %d albas, %d velas apagadas, %d noches sin vela · piezas nuevas: %s" % [
+		secuencias, SUCESOS, cuenta["toques"], cuenta["horas"], cuenta["albas"],
+		cuenta["apagadas"], cuenta["sin_vela"], vistas])
+	# Que la identidad haya pasado de verdad por todo lo que importa.
+	_comprobar("la identidad ha visto toques, horas, albas y velas apagadas",
+		cuenta["toques"] > 0 and cuenta["horas"] > 0 and cuenta["albas"] > 0
+		and cuenta["apagadas"] > 0, str(cuenta))
+	for p: String in PIEZAS_NUEVAS:
+		_comprobar("la identidad ha golpeado con pieza «%s»" % p, int(vistas.get(p, 0)) > 0,
+			str(vistas))
+
+# ====================================================================== casos
+
+## Unas reglas con los números de `ruta`, reiniciadas, con la vela encendida y
+## fuera del saque.
+func _reglas(ruta: String) -> ReglasNoche:
+	var n := Numeros.new()
+	var bien := n.leer(ruta)
+	_comprobar("se lee «%s»" % ruta.get_file(), bien, n.error)
+	var r: ReglasNoche = ReglasNoche.new()
+	r.aplicar(n)
+	r.reiniciar()
+	r.encendida = true
+	r.poner_en_saque(false)
+	return r
+
+## Una copia de los números de PARTIDA con cambios: [seccion, clave, valor], y
+## valor null la quita. Se escribe fuera del repo.
+func _variante(nombre: String, cambios: Array) -> String:
+	var cfg := ConfigFile.new()
+	cfg.load(_partida)
+	for c: Array in cambios:
+		if c[2] == null:
+			cfg.erase_section_key(str(c[0]), str(c[1]))
+		else:
+			cfg.set_value(str(c[0]), str(c[1]), c[2])
+	var ruta := CARPETA + "/" + nombre + ".cfg"
+	cfg.save(ruta)
+	return ruta
+
+func _escribir(nombre: String, texto: String) -> String:
+	var ruta := CARPETA + "/" + nombre + ".cfg"
+	var f := FileAccess.open(ruta, FileAccess.WRITE)
+	f.store_string(texto)
+	f.close()
+	return ruta
+
+## `PARTIDA` escrito como un numeros.cfg: secciones en el orden de `Numeros`, un
+## comentario y una línea en blanco encima de cada clave, decimales con punto
+## («170.0», «1.6») y enteros sin él («horas_alba = 4», «orbita = 1500»).
+func _texto_partida() -> String:
+	return _texto_de(PARTIDA,
+		"; LOS NÚMEROS DE PARTIDA del contrato (apartado 7), congelados en sonda_reglas.gd.\n")
+
+## Unos números («seccion.clave» -> valor) escritos como un numeros.cfg, como
+## `_texto_partida`.
+func _texto_de(valores: Dictionary, titulo: String) -> String:
+	var t := titulo
+	t += "; Se escribe solo en cada pasada: no se edita a mano.\n"
+	for s: String in Numeros.ORDEN:
+		t += "\n[%s]\n" % s
+		for k: String in valores:
+			if k.get_slice(".", 0) != s:
+				continue
+			t += "\n; %s\n%s = %s\n" % [k, k.get_slice(".", 1), _escrito(k, valores[k])]
+	return t
+
+func _escrito(k: String, v: Variant) -> String:
+	if typeof(v) == TYPE_BOOL:
+		return "true" if v else "false"
+	var x := float(v)
+	var entero := k in ["horas.horas_alba", "ayuda.pistas_noches"] \
+		or (k.get_slice(".", 0) in ["pagan", "piezas"] and x == floorf(x))
+	return str(int(x)) if entero else var_to_str(x)
+
+## La deja ARMADA por `por` (entrando con lo justo para llenarla y completándolo).
+func _armar(r: ReglasNoche, por: String = "orbita") -> void:
+	if r.sonando > 0.0:
+		r.avanzar(r.sonando + 0.01)
+	r.entra_rail(por, r.carga_entradas)
+	r.completa_rail(por)
+
+## Arma por `por` y toca con `con`. Devuelve los segundos que dio el toque (o -1).
+func _tocar(r: ReglasNoche, por: String = "orbita", con: String = "cometa") -> float:
+	var dio := [-1.0]
+	var c := func(_rail: String, _s: float, g: float) -> void: dio[0] = g
+	r.campana_tocada.connect(c)
+	_armar(r, por)
+	r.completa_rail(con)
+	r.campana_tocada.disconnect(c)
+	return dio[0]
+
+func _golpe(r: ReglasNoche, tipo: String, dato: Variant, donde: Vector2 = Vector2.INF) -> float:
+	r.pieza = ReglasNoche.clave_de(tipo, dato, donde)
+	var suma := r.golpe(tipo)
+	r.pieza = ""
+	return suma
+
+func _casos(mesa: MesaGrande) -> void:
+	_casos_partida()
+	_casos_de_verdad()
+	_casos_altar_y_railes()
+	_casos_piezas(mesa)
+	_casos_relicario()
+	_casos_clave_de(mesa)
+	_casos_alba()
+	_casos_apuntes()
+	_casos_sustituye()
+	_casos_errores()
+	_casos_escritura()
+	_casos_ejemplos_y_maximos()
+	_casos_todo_distinto()
+	_casos_cuenta_exacta()
+	_casos_huella(_partida, "h", "partida")
+
+# --- lo que vale para cualquier fichero que se lea bien: aplicar y cabecera
+
+## `aplicar()` pasa CADA clave del fichero a su variable o a su tabla, y nada más:
+## se compara con lo leído, no con números escritos a mano.
+func _comprobar_aplicar(n: Numeros, r: ReglasNoche, cual: String) -> void:
+	var efectivo := {
+		"vela.inicial": r.vela_inicial, "vela.tope": r.vela_tope,
+		"vela.por_drenaje": r.vela_por_drenaje, "vela.encendido_solo": r.encendido_solo,
+		"vela.regalo_hora": r.regalo_hora, "horas.precio_hora_1": r.precio_hora_1,
+		"horas.animas_por_hora": r.animas_por_hora, "horas.subida": r.subida_precio,
+		"horas.horas_alba": float(r.horas_alba), "horas.alba_termina": r.alba_termina,
+		"campana.carga_entradas": r.carga_entradas, "campana.sonando": r.sonando_tiempo,
+		"campana.derrame": r.derrame, "piezas.relicario_aparte": r.relicario_aparte,
+	}
+	for k: String in r.carga_x:
+		efectivo["carga." + k] = r.carga_x[k]
+	for k: String in r.pagan:
+		efectivo["pagan." + k] = r.pagan[k]
+	for k: String in r.tocan:
+		efectivo["tocan." + k] = r.tocan[k]
+	for k: String in r.valor:
+		efectivo["piezas." + k] = r.valor[k]
+	# [vela] baja, [sonido], [fin] y [ayuda] no son reglas: se guardan para la cabecera.
+	for k: String in r._otros:
+		efectivo[k] = r._otros[k]
+	var mal := PackedStringArray()
+	for k: String in n.valores:
+		var v: Variant = n.valores[k]
+		if not efectivo.has(k):
+			mal.append("%s no llega a ningún sitio" % k)
+		elif typeof(v) == TYPE_BOOL:
+			if typeof(efectivo[k]) != TYPE_BOOL or bool(efectivo[k]) != bool(v):
+				mal.append("%s=%s (fichero %s)" % [k, efectivo[k], v])
+		elif typeof(efectivo[k]) == TYPE_BOOL or float(efectivo[k]) != float(v):
+			mal.append("%s=%s (fichero %s)" % [k, efectivo[k], v])
+	for k: String in efectivo:
+		if not n.valores.has(k):
+			mal.append("%s=%s no viene del fichero (la tabla no se sustituyó)" % [k, efectivo[k]])
+	_comprobar("%s: aplicar() pasa CADA clave a su variable o a su tabla, y nada más" % cual,
+		mal.is_empty(), str(mal))
+	var x: ReglasNoche = ReglasNoche.new()
+	x.aplicar(n)
+	x.reiniciar()
+	var vela := minf(float(n.valores.get("vela.inicial", -1.0)), float(n.valores.get("vela.tope", -1.0)))
+	var precio := float(n.valores.get("horas.precio_hora_1", -1.0))
+	_comprobar("%s: reiniciar() tras aplicar: vela = min(inicial, tope) y precio = precio_hora_1" % cual,
+		x.vela == vela and x.precio == precio,
+		"vela %s (quiere %s) precio %s (quiere %s)" % [x.vela, vela, x.precio, precio])
+
+## `cabecera()`: una por clave del fichero, con el valor efectivo, ni una más.
+func _comprobar_cabecera(n: Numeros, r: ReglasNoche, cual: String) -> void:
+	var cab := r.cabecera()
+	var mal := PackedStringArray()
+	for k: String in n.valores:
+		var v: Variant = n.valores[k]
+		var quiere: float = (1.0 if v else 0.0) if typeof(v) == TYPE_BOOL else float(v)
+		if not cab.has("n." + k):
+			mal.append("falta n.%s" % k)
+		elif typeof(cab["n." + k]) == TYPE_BOOL or float(cab["n." + k]) != quiere:
+			mal.append("n.%s=%s (fichero %s)" % [k, cab["n." + k], v])
+	for k: String in cab:
+		if not n.valores.has(k.trim_prefix("n.")):
+			mal.append("sobra %s" % k)
+	_comprobar("%s: cabecera() trae todos los valores efectivos, uno por clave" % cual, mal.is_empty(),
+		str(mal))
+
+# --- los números de PARTIDA, congelados
+
+func _casos_partida() -> void:
+	var n := Numeros.new()
+	var bien := n.leer(_partida)
+	_comprobar("los números de partida (congelados en la sonda) se leen sin error",
+		bien and n.error == "", n.error)
+	# Lo que se escribió es lo que se lee: ni una clave más ni una menos, mismo tipo y valor.
+	var distintos := PackedStringArray()
+	for k: String in n.valores:
+		if not PARTIDA.has(k):
+			distintos.append("sobra %s" % k)
+	for k: String in PARTIDA:
+		if not n.valores.has(k):
+			distintos.append("falta %s" % k)
+		elif typeof(n.valores[k]) != typeof(PARTIDA[k]) or n.valores[k] != PARTIDA[k]:
+			distintos.append("%s=%s (partida %s)" % [k, n.valores[k], PARTIDA[k]])
+	_comprobar("la copia de partida se lee EXACTAMENTE como PARTIDA", distintos.is_empty(),
+		str(distintos))
+	var r: ReglasNoche = ReglasNoche.new()
+	r.aplicar(n)
+	_comprobar_cabecera(n, r, "partida")
+	_comprobar_aplicar(n, r, "partida")
+	_comprobar("aplicar pasa los números de partida a las variables de noche.gd",
+		r.vela_inicial == 170.0 and r.vela_tope == 200.0 and r.vela_por_drenaje == 4.0
+		and r.encendido_solo == 30.0 and r.regalo_hora == 20.0 and r.precio_hora_1 == 180.0
+		and r.animas_por_hora == 180.0 and r.subida_precio == 1.5 and r.horas_alba == 4
+		and not r.alba_termina and r.carga_entradas == 1.6 and r.sonando_tiempo == 4.0
+		and r.derrame == 0.5 and r.relicario_aparte,
+		"vela %s tope %s drenaje %s solo %s regalo %s precio %s animas %s subida %s alba %s carga %s sonando %s derrame %s" % [
+			r.vela_inicial, r.vela_tope, r.vela_por_drenaje, r.encendido_solo, r.regalo_hora,
+			r.precio_hora_1, r.animas_por_hora, r.subida_precio, r.horas_alba,
+			r.carga_entradas, r.sonando_tiempo, r.derrame])
+	r.reiniciar()
+	_comprobar("reiniciar() tras aplicar: vela 170 y precio 180", r.vela == 170.0 and r.precio == 180.0,
+		"vela %s precio %s" % [r.vela, r.precio])
+	# Perder bola con la vela encendida: quema [vela] por_drenaje y derrama [campana] derrame.
+	var d := _reglas(_partida)
+	_golpe(d, "banco", 0)
+	d.drena()
+	_comprobar("perder bola con la vela encendida quema 4 s y derrama la mitad del repique",
+		d.vela == 166.0 and d.repique == 1250.0 and d.drenajes == 1,
+		"vela %s repique %s drenajes %d" % [d.vela, d.repique, d.drenajes])
+
+# --- el fichero de verdad: solo lo que es verdad SIEMPRE
+
+func _casos_de_verdad() -> void:
+	var n := Numeros.new()
+	var bien := n.leer(_real)
+	_comprobar("el fichero de números de verdad («%s») se lee sin error" % _real,
+		bien and n.error == "", n.error)
+	if not bien:
+		print("  (lo demás del fichero de verdad no se mira: no se ha podido leer)")
+		return
+	print("el fichero de verdad se lee bien · huella %s" % n.huella())
+	var sobran := PackedStringArray()
+	var faltan := PackedStringArray()
+	var tipo := PackedStringArray()
+	for k: String in n.valores:
+		if not PARTIDA.has(k):
+			sobran.append(k)
+	for k: String in PARTIDA:
+		if not n.valores.has(k):
+			faltan.append(k)
+		elif (typeof(n.valores[k]) == TYPE_BOOL) != (typeof(PARTIDA[k]) == TYPE_BOOL):
+			tipo.append("%s=%s" % [k, n.valores[k]])
+	_comprobar("el fichero de verdad tiene EXACTAMENTE las claves del contrato, cada una de su tipo",
+		sobran.is_empty() and faltan.is_empty() and tipo.is_empty(),
+		"sobran %s · faltan %s · de otro tipo %s" % [sobran, faltan, tipo])
+	var malos := PackedStringArray()
+	for s: String in ["carga", "pagan", "tocan"]:
+		for k: String in n.tabla(s):
+			if k not in _railes:
+				malos.append("[%s] %s" % [s, k])
+	_comprobar("los raíles del fichero de verdad son nombres de MesaGrande.new().rampas",
+		malos.is_empty(), str(malos))
+	_comprobar("Numeros.railes_de_la_mesa() es la lista de la mesa",
+		Numeros.railes_de_la_mesa() == _railes, str(Numeros.railes_de_la_mesa()))
+	_comprobar("la huella son 8 hex", RegEx.create_from_string("^[0-9a-f]{8}$").search(n.huella()) != null,
+		n.huella())
+	var r: ReglasNoche = ReglasNoche.new()
+	r.aplicar(n)
+	_comprobar_cabecera(n, r, "fichero de verdad")
+	_comprobar_aplicar(n, r, "fichero de verdad")
+	# Las rutas de disco también valen: el mismo fichero, por su ruta de disco.
+	var disco := Numeros.new()
+	var en_disco := ProjectSettings.globalize_path(_real)
+	_comprobar("el fichero de verdad por su ruta de disco (%s) se lee igual" % en_disco,
+		disco.leer(en_disco) and disco.huella() == n.huella(), disco.error)
+	_casos_huella(_real, "real_h", "fichero de verdad")
+
+# --- el ALTAR, la ESCALINATA, la ESCALERA y el CAMPANARIO
+
+func _casos_altar_y_railes() -> void:
+	var r := _reglas(_partida)
+	var o := _reglas(_partida)
+	r.entra_rail("altar", 0.8)
+	o.entra_rail("orbita", 0.8)
+	_comprobar("el ALTAR carga lo normal (lo mismo que la GALERÍA)",
+		_cerca(r.carga, 0.5) and r.carga == o.carga, "altar %s galería %s" % [r.carga, o.carga])
+	r.entra_rail("altar", 0.8)
+	_comprobar("el ALTAR puede llenarla", _cerca(r.carga, 1.0) and r.llena_por == "altar",
+		"carga %s llena_por «%s»" % [r.carga, r.llena_por])
+	r.completa_rail("altar")
+	_comprobar("completar el ALTAR que la llenó la ARMA y no paga",
+		r.armada and r.repique == 0.0 and r.toques == 0,
+		"armada %s repique %s toques %d" % [r.armada, r.repique, r.toques])
+	var tocadas := [0]
+	r.campana_tocada.connect(func(_a: String, _b: float, _c: float) -> void: tocadas[0] += 1)
+	r.completa_rail("altar")
+	_comprobar("armada, completar el ALTAR NO la toca", r.armada and r.toques == 0 and tocadas[0] == 0,
+		"armada %s toques %d" % [r.armada, r.toques])
+
+	var t := _reglas(_variante("altar_toca", [["tocan", "altar", true]]))
+	t.entra_rail("altar", 1.6)
+	t.completa_rail("altar")
+	t.completa_rail("altar")
+	_comprobar("con [tocan] altar = true, el ALTAR la toca", t.toques == 1 and not t.armada,
+		"toques %d armada %s" % [t.toques, t.armada])
+	_comprobar("con [tocan] altar = true, el toque del ALTAR que la armó cuenta como mismo raíl",
+		t.toques_mismo_rail == 1 and int(t.toques_por_rail.get("altar", 0)) == 1,
+		"mismo %d por_rail %s" % [t.toques_mismo_rail, t.toques_por_rail])
+
+	var e := _reglas(_partida)
+	e.completa_rail("escalinata")
+	_comprobar("la ESCALINATA paga 1500 al completarla", e.repique == 1500.0, "repique %s" % e.repique)
+	var e2 := _reglas(_partida)
+	var soltado := [-1.0, ""]
+	e2.campana_tocada.connect(func(rail: String, s: float, _g: float) -> void:
+		soltado[0] = s
+		soltado[1] = rail)
+	_armar(e2, "orbita")
+	e2.completa_rail("escalinata")
+	_comprobar("armada, la ESCALINATA la toca (y paga antes: suelta 1500 + 1500)",
+		e2.toques == 1 and soltado[1] == "escalinata" and soltado[0] == 3000.0,
+		"toques %d rail «%s» soltado %s" % [e2.toques, soltado[1], soltado[0]])
+
+	var b := _reglas(_partida)
+	_armar(b, "orbita")
+	var antes := b.repique
+	b.completa_rail("bajada")
+	_comprobar("armada, la ESCALERA (bajada) no la toca ni paga",
+		b.armada and b.toques == 0 and b.repique == antes,
+		"armada %s toques %d repique %s" % [b.armada, b.toques, b.repique])
+
+	var l := _reglas(_partida)
+	l.entra_rail("lanzadera", 5.0)
+	l.completa_rail("lanzadera")
+	_comprobar("el CAMPANARIO (lanzadera) ni carga ni paga",
+		l.carga == 0.0 and l.llena_por == "" and l.repique == 0.0,
+		"carga %s repique %s" % [l.carga, l.repique])
+
+# --- lo que vale cada pieza
+
+func _casos_piezas(mesa: MesaGrande) -> void:
+	var r := _reglas(_partida)
+	var nave: Vector2 = mesa.bumpers[0]
+	var abside: Vector2 = mesa.incensarios[0]
+	var casos := [
+		["bumper", "", nave, 100.0, "BRASERO"],
+		["bumper", "", abside, 50.0, "INCENSARIO"],
+		["bumper", "", Vector2.INF, 100.0, "bumper sin sitio"],
+		["sling", "", Vector2(80, 950), 30.0, "goma"],
+		["diana", MesaCripta.BANCO_LAPIDAS, Vector2(150, 900), 250.0, "LÁPIDA"],
+		["diana", MesaCripta.BANCO_ESCUDOS, Vector2(350, 850), 250.0, "ESCUDO"],
+		["diana", MesaGrande.BANCO_EXVOTOS, Vector2(33, 300), 125.0, "EXVOTO"],
+		["banco", MesaCripta.BANCO_LAPIDAS, Vector2.INF, 2500.0, "banco de LÁPIDAS"],
+		["banco", MesaGrande.BANCO_EXVOTOS, Vector2.INF, 1250.0, "banco de EXVOTOS"],
+		["torno", MesaCripta.TORNO_GALERIA, Vector2.INF, 80.0, "TORNO"],
+		["torno", MesaCripta.TORNO_CORO, Vector2.INF, 80.0, "TORNO DEL CORO"],
+		["torno", MesaGrande.TORNO_ABSIDE, Vector2.INF, 80.0, "TORNO DEL ÁBSIDE"],
+		["sarcofago", 0, Vector2.INF, 5000.0, "SARCÓFAGO"],
+		["pala", 0, Vector2.INF, 0.0, "pala (no suma)"],
+	]
+	for c: Array in casos:
+		var suma := _golpe(r, str(c[0]), c[1], c[2])
+		_comprobar("%s suma %s" % [c[4], c[3]], suma == float(c[3]), "suma %s" % suma)
+
+# --- el RELICARIO
+
+func _casos_relicario() -> void:
+	var r := _reglas(_partida)
+	var rel := MesaGrande.PLATILLO_RELICARIO
+	var a := _golpe(r, "sarcofago", rel)
+	var b := _golpe(r, "sarcofago", rel)
+	_comprobar("RELICARIO aparte: 2500 y luego 1250", a == 2500.0 and b == 1250.0,
+		"%s y %s" % [a, b])
+	_comprobar("RELICARIO aparte: no toca la cuenta del SARCÓFAGO", r.visitas_sarcofago == 0
+		and r.visitas_relicario == 2, "sarcófago %d relicario %d" % [r.visitas_sarcofago,
+		r.visitas_relicario])
+	var s := _golpe(r, "sarcofago", 0)
+	_comprobar("RELICARIO aparte: el SARCÓFAGO sigue dando 5000", s == 5000.0, str(s))
+	_tocar(r)
+	var c := _golpe(r, "sarcofago", rel)
+	_comprobar("RELICARIO aparte: tras un toque vuelve a 2500", c == 2500.0, str(c))
+
+	var v := _reglas(_variante("relicario_junto", [["piezas", "relicario_aparte", false]]))
+	var x1 := _golpe(v, "sarcofago", rel)
+	var x2 := _golpe(v, "sarcofago", 0)
+	var x3 := _golpe(v, "sarcofago", rel)
+	_comprobar("relicario_aparte = false: comparte la cuenta y suma como el SARCÓFAGO (5000, 2500, 1250)",
+		x1 == 5000.0 and x2 == 2500.0 and x3 == 1250.0 and v.visitas_sarcofago == 3,
+		"%s, %s, %s · visitas %d" % [x1, x2, x3, v.visitas_sarcofago])
+	_tocar(v)
+	var x4 := _golpe(v, "sarcofago", rel)
+	_comprobar("relicario_aparte = false: tras un toque vuelve a 5000", x4 == 5000.0, str(x4))
+
+# --- clave_de con cada pieza de las dos plantas
+
+func _casos_clave_de(mesa: MesaGrande) -> void:
+	var incensarios := 0
+	var braseros := 0
+	for i in mesa.bumpers.size():
+		var q: Vector2 = mesa.bumpers[i]
+		var arriba := q in mesa.incensarios
+		var clave := ReglasNoche.clave_de("bumper", "", q)
+		if arriba:
+			incensarios += 1
+		else:
+			braseros += 1
+		_comprobar("bumper %d en %s es %s" % [i, q, "incensario" if arriba else "bumper"],
+			clave == ("incensario" if arriba else "bumper")
+			and (mesa.zona_de(q) == "abside") == arriba, "clave %s zona %s" % [clave,
+			mesa.zona_de(q)])
+	_comprobar("3 INCENSARIOS arriba y 3 BRASEROS abajo", incensarios == 3 and braseros == 3,
+		"%d y %d" % [incensarios, braseros])
+	for i in mesa.bancos.size():
+		var centro := mesa.centro_banco(i)
+		var arriba := i == MesaGrande.BANCO_EXVOTOS
+		_comprobar("diana del banco %d (%s) es %s" % [i, centro, "exvoto" if arriba else "diana"],
+			ReglasNoche.clave_de("diana", i, centro) == ("exvoto" if arriba else "diana")
+			and (mesa.zona_de(centro) == "abside") == arriba,
+			"clave %s zona %s" % [ReglasNoche.clave_de("diana", i, centro), mesa.zona_de(centro)])
+		_comprobar("banco %d es %s" % [i, "banco_exvotos" if arriba else "banco"],
+			ReglasNoche.clave_de("banco", i, Vector2.INF) == ("banco_exvotos" if arriba else "banco"),
+			ReglasNoche.clave_de("banco", i, Vector2.INF))
+	for i in mesa.giradores.size():
+		var q: Vector2 = mesa.giradores[i]
+		var arriba := i == MesaGrande.TORNO_ABSIDE
+		_comprobar("torno %d (%s) es %s" % [i, q, "torno_abside" if arriba else "torno"],
+			ReglasNoche.clave_de("torno", i, Vector2.INF) == ("torno_abside" if arriba else "torno")
+			and (mesa.zona_de(q) == "abside") == arriba,
+			"clave %s zona %s" % [ReglasNoche.clave_de("torno", i, Vector2.INF), mesa.zona_de(q)])
+	for i in mesa.platillos.size():
+		var q: Vector2 = mesa.platillos[i].centro
+		var arriba := i == MesaGrande.PLATILLO_RELICARIO
+		_comprobar("platillo %d (%s) es %s" % [i, q, "relicario" if arriba else "sarcofago"],
+			ReglasNoche.clave_de("sarcofago", i, Vector2.INF) == ("relicario" if arriba else "sarcofago")
+			and (mesa.zona_de(q) == "abside") == arriba,
+			"clave %s zona %s" % [ReglasNoche.clave_de("sarcofago", i, Vector2.INF), mesa.zona_de(q)])
+	_comprobar("una goma es una goma, esté donde esté",
+		ReglasNoche.clave_de("sling", "", Vector2(80, 950)) == "sling"
+		and ReglasNoche.clave_de("sling", "", Vector2(200, 300)) == "sling")
+	_comprobar("Vector2.INF cuenta como NAVE", ReglasNoche.clave_de("bumper", "", Vector2.INF) == "bumper")
+	_comprobar("el dato vale también escrito como texto o con decimales",
+		ReglasNoche.clave_de("diana", "2", Vector2.INF) == "exvoto"
+		and ReglasNoche.clave_de("torno", 2.0, Vector2.INF) == "torno_abside"
+		and ReglasNoche.clave_de("diana", "", Vector2.INF) == "diana")
+	_comprobar("lo que no es pieza nueva sale tal cual",
+		ReglasNoche.clave_de("pala", 3, Vector2(150, 480)) == "pala")
+
+# --- el alba que acaba la noche
+
+## Golpes al banco hasta que haya `cuanto` de repique.
+func _llenar(r: ReglasNoche, cuanto: float) -> void:
+	var vueltas := 0
+	while r.repique < cuanto and vueltas < 10000:
+		vueltas += 1
+		_golpe(r, "banco", 0)
+
+func _casos_alba() -> void:
+	for termina in [true, false]:
+		var ruta := _variante("alba_termina", [["horas", "alba_termina", true]]) if termina \
+			else _partida
+		var r := _reglas(ruta)
+		var apagadas := [0]
+		r.vela_apagada.connect(func() -> void: apagadas[0] += 1)
+		# Tres horas en un toque: 180 · 180 · (1 + 1,5 + 2,25).
+		_llenar(r, 32400.0 * 4.75)
+		_tocar(r)
+		var tres := r.horas_cumplidas
+		var antes := r.terminada
+		# La cuarta: 180 · 180 · 3,375.
+		r.avanzar(r.sonando + 0.01)
+		_llenar(r, 32400.0 * 3.375)
+		_tocar(r)
+		if termina:
+			_comprobar("alba_termina = true: terminada justo después del toque que cumple la cuarta hora",
+				tres == 3 and not antes and r.horas_cumplidas == 4 and r.alba and r.terminada
+				and r.vela == 0.0 and apagadas[0] == 1,
+				"horas %d→%d terminada antes %s después %s alba %s vela %s apagadas %d" % [tres,
+				r.horas_cumplidas, antes, r.terminada, r.alba, r.vela, apagadas[0]])
+		else:
+			_comprobar("alba_termina = false: con el alba la noche sigue",
+				tres == 3 and r.horas_cumplidas == 4 and r.alba and not r.terminada
+				and r.vela > 0.0 and apagadas[0] == 0,
+				"horas %d→%d terminada %s alba %s vela %s" % [tres, r.horas_cumplidas,
+				r.terminada, r.alba, r.vela])
+
+# --- apagar_ya y lo que se apunta de los toques
+
+func _casos_apuntes() -> void:
+	var r := _reglas(_partida)
+	var apagadas := [0]
+	r.vela_apagada.connect(func() -> void: apagadas[0] += 1)
+	r.apagar_ya()
+	_comprobar("apagar_ya: vela 0, terminada y una señal vela_apagada",
+		r.vela == 0.0 and r.terminada and apagadas[0] == 1,
+		"vela %s terminada %s señales %d" % [r.vela, r.terminada, apagadas[0]])
+	r.apagar_ya()
+	_comprobar("apagar_ya otra vez no hace nada", apagadas[0] == 1, str(apagadas[0]))
+	_comprobar("con la noche terminada un golpe no suma", _golpe(r, "banco", 0) == 0.0)
+
+	var t := _reglas(_partida)
+	_llenar(t, 10000.0)
+	var s1 := _tocar(t, "orbita", "cometa")
+	_llenar(t, 30000.0)
+	var s2 := _tocar(t, "orbita", "orbita")
+	_comprobar("mayor_toque_s es el toque que más vela dio", s1 > 0.0 and s2 > 0.0
+		and t.mayor_toque_s == maxf(s1, s2), "toques %s y %s · mayor %s" % [s1, s2, t.mayor_toque_s])
+	_comprobar("toques_por_rail cuenta quién tocó",
+		t.toques_por_rail == {"cometa": 1, "orbita": 1}, str(t.toques_por_rail))
+	_comprobar("toques_mismo_rail cuenta los toques del raíl que la armó", t.toques_mismo_rail == 1,
+		str(t.toques_mismo_rail))
+	_armar(t, "cometa")
+	t.drena()
+	t.completa_rail("cometa")
+	_comprobar("armada sigue armada al perder bola, y el mismo raíl cuenta igual",
+		t.toques == 3 and t.toques_mismo_rail == 2, "toques %d mismo %d" % [t.toques,
+		t.toques_mismo_rail])
+	t.reiniciar()
+	_comprobar("reiniciar pone a cero lo apuntado", t.mayor_toque_s == 0.0
+		and t.toques_por_rail.is_empty() and t.toques_mismo_rail == 0 and t.visitas_relicario == 0
+		and t.armada_por == "")
+
+# --- aplicar SUSTITUYE las tablas
+
+func _casos_sustituye() -> void:
+	var r := _reglas(_variante("sin_orbita", [["pagan", "orbita", null]]))
+	r.completa_rail("orbita")
+	_comprobar("sin [pagan] orbita, la GALERÍA no paga", r.repique == 0.0, str(r.repique))
+	r.completa_rail("cometa")
+	_comprobar("sin [pagan] orbita, el TOBOGÁN sigue pagando 1200", r.repique == 1200.0,
+		str(r.repique))
+	var g := _reglas(_variante("sin_gusano", [["pagan", "gusano", null]]))
+	g.completa_rail("gusano")
+	_comprobar("la tabla no se mezcla con la de por defecto: sin [pagan] gusano, la CATACUMBA no paga (por defecto pagaba 800)",
+		g.repique == 0.0 and not g.pagan.has("gusano"), "repique %s pagan %s" % [g.repique, g.pagan])
+	var t := _reglas(_variante("sin_tocar_orbita", [["tocan", "orbita", null]]))
+	_armar(t, "cometa")
+	t.completa_rail("orbita")
+	_comprobar("sin [tocan] orbita, la GALERÍA no la toca", t.armada and t.toques == 0,
+		"armada %s toques %d" % [t.armada, t.toques])
+	var c := _reglas(_variante("altar_doble", [["carga", "altar", 2.0]]))
+	c.entra_rail("altar", 0.4)
+	_comprobar("[carga] altar = 2: cada entrada carga el doble", _cerca(c.carga, 0.5),
+		str(c.carga))
+	var sin := _reglas(_variante("sin_carga", [["carga", "altar", null]]))
+	_comprobar("sin [carga], carga_x vacío", sin.carga_x.is_empty(), str(sin.carga_x))
+	# Con un Numeros que nunca se leyó, aplicar no toca nada.
+	var d: ReglasNoche = ReglasNoche.new()
+	d.aplicar(Numeros.new())
+	_comprobar("aplicar con unos números sin leer no cambia nada",
+		d.pagan.size() == 4 and d.valor["incensario"] == 100.0 and d.precio_hora_1 == 250.0)
+
+# --- numeros.gd: los errores
+
+## Todos los errores que han salido en los casos, para mirar que ninguno habla
+## en jerga.
+var _dichos := PackedStringArray()
+
+## Que `ruta` NO se lee y que su error empieza por el nombre del fichero y dice
+## cada uno de los `trozos`.
+func _error_es(nombre: String, ruta: String, trozos: Array) -> void:
+	var n := Numeros.new()
+	var bien := n.leer(ruta)
+	var dice := n.error.begins_with(ruta.get_file() + ": ")
+	for t: String in trozos:
+		if t not in n.error:
+			dice = false
+	for e: String in n.errores:
+		_dichos.append(e)
+	_comprobar("%s → error que lo dice" % nombre, not bien and n.error != "" and dice,
+		"leer %s · error «%s» · tenía que empezar por «%s: » y decir %s" % [bien, n.error,
+		ruta.get_file(), trozos])
+
+## Que `ruta` se lee bien.
+func _admite(nombre: String, ruta: String) -> Numeros:
+	var n := Numeros.new()
+	_comprobar("%s → se admite" % nombre, n.leer(ruta), n.error)
+	return n
+
+func _casos_errores() -> void:
+	_error_es("clave que falta en sección cerrada",
+		_variante("falta", [["vela", "por_drenaje", null]]),
+		["falta la línea «por_drenaje» en [vela]. Añádela, por ejemplo: por_drenaje = 4.0."])
+	_error_es("clave que sobra en sección cerrada",
+		_variante("sobra", [["vela", "sobrante", 1.0]]),
+		["en [vela], la línea «sobrante» sobra", "Las que valen: inicial, tope,"])
+	_error_es("tipo equivocado (texto donde va un número)",
+		_variante("tipo_numero", [["vela", "inicial", "ciento"]]),
+		["en [vela], inicial tiene que ser un número, y pone «ciento». Por ejemplo: inicial = 170.0."])
+	_error_es("tipo equivocado (número donde va true o false)",
+		_variante("tipo_si_no", [["horas", "alba_termina", 1]]),
+		["en [horas], alba_termina tiene que ser true (sí) o false (no)"])
+	_error_es("tipo equivocado en una sección de raíles",
+		_variante("tipo_rail", [["tocan", "orbita", 1]]),
+		["en [tocan], orbita tiene que ser true (sí) o false (no)"])
+	_error_es("nombre de raíl que no existe",
+		_variante("altra", [["tocan", "altra", true]]),
+		["altra.cfg: en [tocan], «altra» no es un raíl. Los que valen: orbita (GALERÍA), cometa (TOBOGÁN), estacion (CORO), gusano (CATACUMBA), escalinata (ESCALINATA), altar (ALTAR), bajada (ESCALERA), lanzadera, sumidero_izq, sumidero_der."])
+	_error_es("sección desconocida",
+		_variante("seccion", [["velas", "inicial", 170.0]]), ["no hay ningún apartado [velas]"])
+	_error_es("sección cerrada que falta entera",
+		_escribir("sin_fin", FileAccess.get_file_as_string(_partida).replace("[fin]\n", "")
+			.replace("apagado = 1.0\n", "").replace("espera = 0.5\n", "")),
+		["falta el apartado [fin] entero", "apagado, espera"])
+	_error_es("fichero que no existe", CARPETA + "/no_existe.cfg",
+		["no_existe.cfg: no se puede leer. Mira que exista y que no esté abierto en otro programa."])
+	_error_es("línea mal escrita (coma en los decimales)", _escribir("mal_escrito",
+		FileAccess.get_file_as_string(_partida).replace("tope = 200.0\n",
+		"tope = 200,0\n")), ["mal_escrito.cfg: la línea ",
+		", «tope = 200,0», no se entiende. Los decimales van con punto: tope = 200.0."])
+	_error_es("comentario detrás de un valor", _escribir("comentario_detras",
+		FileAccess.get_file_as_string(_partida).replace("tope = 200.0\n",
+		"tope = 200.0 ; lo más que cabe\n")), ["la línea ", "«tope = 200.0 ; lo más que cabe»",
+		"Los comentarios van en su propia línea: deja «tope = 200.0»"])
+	_error_es("una palabra donde va un número", _escribir("palabra",
+		FileAccess.get_file_as_string(_partida).replace("tope = 200.0\n",
+		"tope = doscientos\n")), ["«tope = doscientos», no se entiende",
+		"Por ejemplo: tope = 200.0."])
+	_error_es("[piezas] sin relicario_aparte",
+		_variante("sin_aparte", [["piezas", "relicario_aparte", null]]),
+		["falta la línea «relicario_aparte» en [piezas]. Añádela, por ejemplo: relicario_aparte = true."])
+	_error_es("[piezas] sin una pieza",
+		_variante("sin_incensario", [["piezas", "incensario", null]]),
+		["falta la línea «incensario» en [piezas]"])
+	_error_es("una hora que no es entera",
+		_variante("alba_partida", [["horas", "horas_alba", 3.5]]),
+		["en [horas], horas_alba tiene que ser un número entero (sin decimales), y pone 3.5."])
+	_error_es("un precio de cero (colgaría la cuenta de la vela)",
+		_variante("precio_cero", [["horas", "precio_hora_1", 0]]),
+		["en [horas], precio_hora_1 tiene que ser 1 o más, y pone 0."])
+	# Lo que colgaba el juego o dejaba la noche sin fin.
+	_error_es("subida 0.15 (una errata de 1.5: colgaba el juego en el segundo o tercer toque)",
+		_variante("subida_015", [["horas", "subida", 0.15]]),
+		["subida_015.cfg: en [horas], subida tiene que ser 1 o más, y pone 0.15."])
+	_error_es("subida 0.99",
+		_variante("subida_099", [["horas", "subida", 0.99]]), ["subida tiene que ser 1 o más"])
+	_admite("subida 1 justo", _variante("subida_1", [["horas", "subida", 1.0]]))
+	_error_es("precio_hora_1 por debajo de 1",
+		_variante("precio_bajo", [["horas", "precio_hora_1", 0.001]]),
+		["en [horas], precio_hora_1 tiene que ser 1 o más, y pone 0.001."])
+	_error_es("animas_por_hora por debajo de 1",
+		_variante("animas_bajo", [["horas", "animas_por_hora", 0.5]]),
+		["en [horas], animas_por_hora tiene que ser 1 o más, y pone 0.5."])
+	_admite("precio y ánimas de 1 justo", _variante("hora_de_1",
+		[["horas", "precio_hora_1", 1.0], ["horas", "animas_por_hora", 1.0]]))
+	_error_es("toque_mediano_s igual que toque_grande_s",
+		_variante("mediano_igual", [["sonido", "toque_mediano_s", 20.0]]),
+		["en [sonido], toque_mediano_s tiene que ser menor que toque_grande_s",
+		"y pone 20 y 20."])
+	_error_es("toque_mediano_s mayor que toque_grande_s",
+		_variante("mediano_mayor", [["sonido", "toque_mediano_s", 30.0]]),
+		["toque_mediano_s tiene que ser menor que toque_grande_s", "y pone 30 y 20."])
+	_error_es("carga_entradas 0 (dividiría por cero)",
+		_variante("carga_cero", [["campana", "carga_entradas", 0.0]]),
+		["en [campana], carga_entradas tiene que ser mayor que 0"])
+	_error_es("tope 0",
+		_variante("tope_cero", [["vela", "tope", 0.0]]), ["en [vela], tope tiene que ser mayor que 0"])
+	_error_es("tope de más de una hora (la vela no se apagaría jugando)",
+		_variante("tope_largo", [["vela", "tope", 3601.0]]),
+		["en [vela], tope no puede pasar de 3600, y pone 3601"])
+	_error_es("encendido_solo de más de una hora (la vela no arde si nadie toca)",
+		_variante("solo_largo", [["vela", "encendido_solo", 3601.0]]),
+		["en [vela], encendido_solo no puede pasar de 3600"])
+	_error_es("apagado de más de 10 s (el cartel de fin no saldría)",
+		_variante("apagado_largo", [["fin", "apagado", 11.0]]), ["en [fin], apagado no puede pasar de 10"])
+	_error_es("espera de más de 10 s (el cartel no respondería)",
+		_variante("espera_larga", [["fin", "espera", 11.0]]), ["en [fin], espera no puede pasar de 10"])
+	_error_es("horas_alba de más de 6 (el candelero no tiene velita para la séptima)",
+		_variante("alba_lejos", [["horas", "horas_alba", 7]]),
+		["alba_lejos.cfg: en [horas], horas_alba no puede pasar de 6, y pone 7: el candelero solo tiene cinco velitas de hora y la del alba."])
+	_error_es("horas_alba 0",
+		_variante("alba_cero", [["horas", "horas_alba", 0]]), ["en [horas], horas_alba tiene que ser 1 o más"])
+	_error_es("decibelios de más",
+		_variante("db_alto", [["sonido", "campanas_db", 25.0]]), ["en [sonido], campanas_db no puede pasar de 24"])
+	_error_es("decibelios de menos",
+		_variante("db_bajo", [["sonido", "vela_db", -61.0]]), ["en [sonido], vela_db no puede bajar de -60"])
+	_error_es("un repique de errata (más de un millón)",
+		_variante("pagan_enorme", [["pagan", "orbita", 1e300]]), ["en [pagan], orbita no puede pasar de 1000000"])
+	_error_es("un número negativo",
+		_variante("negativo", [["vela", "por_drenaje", -4.0]]), ["en [vela], por_drenaje no puede ser negativo, y pone -4"])
+	_error_es("derrame de más de 1",
+		_variante("derrame_alto", [["campana", "derrame", 1.5]]), ["en [campana], derrame va de 0 a 1, y pone 1.5."])
+	_error_es("pistas_noches con decimales",
+		_variante("pistas_partidas", [["ayuda", "pistas_noches", 2.5]]),
+		["en [ayuda], pistas_noches tiene que ser un número entero"])
+	# Los bordes que sí valen.
+	_admite("los máximos justos", _variante("maximos", [["vela", "tope", 3600.0],
+		["vela", "inicial", 3600.0], ["vela", "encendido_solo", 3600.0], ["fin", "apagado", 10.0],
+		["fin", "espera", 10.0], ["horas", "horas_alba", 6], ["sonido", "campanas_db", 24.0],
+		["sonido", "esquila_db", -60.0], ["pagan", "orbita", 1000000.0]]))
+	_admite("los ceros que valen", _variante("ceros", [["vela", "inicial", 0.0],
+		["vela", "por_drenaje", 0.0], ["vela", "encendido_solo", 0.0], ["vela", "regalo_hora", 0.0],
+		["vela", "baja", 0.0], ["campana", "sonando", 0.0], ["campana", "derrame", 0.0],
+		["fin", "apagado", 0.0], ["fin", "espera", 0.0], ["ayuda", "pistas_noches", 0],
+		["sonido", "toque_mediano_s", 0.0], ["piezas", "bumper", 0]]))
+	# inicial por encima de tope: se admite, y al empezar se recorta al tope.
+	var alta := _admite("inicial por encima de tope", _variante("inicial_alta",
+		[["vela", "inicial", 250.0]]))
+	var ra: ReglasNoche = ReglasNoche.new()
+	ra.aplicar(alta)
+	ra.reiniciar()
+	_comprobar("inicial 250 con tope 200: la noche empieza con 200", ra.vela == 200.0, str(ra.vela))
+	var dos := Numeros.new()
+	dos.leer(_variante("dos_errores", [["vela", "por_drenaje", null], ["fin", "espera", "x"]]))
+	_comprobar("con dos errores, los dice los dos", dos.errores.size() == 2 and "y 1 error más" in dos.error,
+		"%s · «%s»" % [dos.errores, dos.error])
+	for e: String in dos.errores:
+		_dichos.append(e)
+	# Ningún error habla en jerga ni con códigos.
+	var jerga := PackedStringArray()
+	for e: String in _dichos:
+		for palabra in ["clave", "sección", "(error", "error ", "Falta [", "Valen:"]:
+			if str(palabra) in e:
+				jerga.append("«%s» en «%s»" % [palabra, e])
+	_comprobar("ningún error habla de claves, secciones ni códigos de error (%d errores mirados)" % _dichos.size(),
+		jerga.is_empty() and _dichos.size() >= 30, str(jerga))
+	# Todo o nada: un error al releer deja los últimos números buenos.
+	var n := Numeros.new()
+	n.leer(_partida)
+	var h := n.huella()
+	var cuantos := n.valores.size()
+	var bien := n.leer(_variante("falta", [["vela", "por_drenaje", null]]))
+	_comprobar("un error al releer deja los últimos números buenos",
+		not bien and n.valores.size() == cuantos and n.huella() == h
+		and n.ruta == _partida and n.error != "",
+		"valores %d ruta %s huella %s" % [n.valores.size(), n.ruta, n.huella()])
+	# Y con el que colgaba: el fichero rechazado no llega a las reglas.
+	var bien_015 := n.leer(_variante("subida_015", [["horas", "subida", 0.15]]))
+	var r15: ReglasNoche = ReglasNoche.new()
+	r15.aplicar(n)
+	_comprobar("con subida 0.15 rechazada, se sigue jugando con los últimos buenos (subida 1.5)",
+		not bien_015 and n.huella() == h and n.ruta == _partida
+		and float(n.dame("horas", "subida", -1.0)) == 1.5 and r15.subida_precio == 1.5,
+		"leer %s huella %s subida %s reglas %s" % [bien_015, n.huella(),
+		n.dame("horas", "subida", -1.0), r15.subida_precio])
+	# Y con negativos donde valen (decibelios), bien.
+	var db := Numeros.new()
+	_comprobar("los decibelios pueden ser negativos",
+		db.leer(_variante("db", [["sonido", "campanas_db", -6.0]])), db.error)
+	# Las rutas de disco también valen.
+	var disco := Numeros.new()
+	_comprobar("una ruta de disco (C:/…) también se lee", disco.leer(_partida), disco.error)
+	_casos_tope_horas()
+
+## El tope de horas por toque de `reglas_noche.gd`: con horas casi gratis (lo
+## más barato que admite el fichero), un toque enorme acaba en un instante.
+func _casos_tope_horas() -> void:
+	# El número escrito, no la constante: si alguien la cambia, que se vea aquí.
+	_comprobar("el tope de horas por toque es 100 (TOPE_HORAS_TOQUE)",
+		ReglasNoche.TOPE_HORAS_TOQUE == 100, str(ReglasNoche.TOPE_HORAS_TOQUE))
+	_comprobar("sin aplicar() no hay tope de horas (da lo mismo que noche.gd)",
+		ReglasNoche.new().tope_horas_toque == 0)
+	var ruta := _variante("horas_gratis", [["horas", "precio_hora_1", 1.0],
+		["horas", "animas_por_hora", 1.0], ["horas", "subida", 1.0]])
+	var r := _reglas(ruta)
+	_comprobar("con números del fichero, el tope de horas por toque está puesto (100)",
+		r.tope_horas_toque == 100, str(r.tope_horas_toque))
+	var horas := [0]
+	r.hora_cumplida.connect(func(_x: int) -> void: horas[0] += 1)
+	_llenar(r, 1000000.0)
+	var t0 := Time.get_ticks_msec()
+	_tocar(r)
+	var ms := Time.get_ticks_msec() - t0
+	_comprobar("horas de 1 de repique y un toque de más de un millón: cumple 100 horas y no más, en %d ms" % ms,
+		r.toques == 1 and r.horas_cumplidas == 100 and horas[0] == 100 and r.repique == 0.0
+		and ms < 1000,
+		"toques %d horas %d señales %d repique %s" % [r.toques, r.horas_cumplidas, horas[0], r.repique])
+	# El mismo tope con horas que ENCARECEN (subida 1.35, la de numeros.cfg): el
+	# toque cumple 100 horas justas, y la hora siguiente cuesta 1 · 1.35^100. Si
+	# el tope contara las horas sin encarecer, el repique que deja pasar no
+	# llegaría ni a 15 horas.
+	var ruta_135 := _variante("horas_gratis_135", [["horas", "precio_hora_1", 1.0],
+		["horas", "animas_por_hora", 1.0], ["horas", "subida", 1.35]])
+	var e := _reglas(ruta_135)
+	e.repique = 1e15
+	_tocar(e)
+	var encarecido := 1.0
+	for i in 100:
+		encarecido *= 1.35
+	_comprobar("con subida 1.35, un toque enorme cumple 100 horas y no más, y la hora 101 cuesta 1.35^100 (%s)" % encarecido,
+		e.toques == 1 and e.horas_cumplidas == 100 and e.hora == 101 and e.repique == 0.0
+		and absf(e.precio - encarecido) <= encarecido * 1e-9 and e.animas < 1e-6,
+		"toques %d horas %d hora %d repique %s precio %s ánimas %s" % [e.toques, e.horas_cumplidas,
+		e.hora, e.repique, e.precio, e.animas])
+	var desb := _reglas(ruta)
+	desb.repique = INF
+	var t1 := Time.get_ticks_msec()
+	_tocar(desb)
+	_comprobar("un repique desbordado (infinito) también acaba: %d horas" % desb.horas_cumplidas,
+		desb.toques == 1 and desb.horas_cumplidas <= ReglasNoche.TOPE_HORAS_TOQUE + 1
+		and Time.get_ticks_msec() - t1 < 1000, "horas %d" % desb.horas_cumplidas)
+	# Con los números de partida, un toque de tres horas da lo mismo con tope que sin él.
+	var con := _reglas(_partida)
+	var sin := _reglas(_partida)
+	sin.tope_horas_toque = 0
+	_llenar(con, 32400.0 * 4.75)
+	_llenar(sin, 32400.0 * 4.75)
+	_tocar(con)
+	_tocar(sin)
+	_comprobar("con números de verdad el tope no cambia nada (tres horas de un toque)",
+		con.horas_cumplidas == 3 and con.horas_cumplidas == sin.horas_cumplidas
+		and con.vela == sin.vela and con.animas == sin.animas and con.precio == sin.precio,
+		"con %d/%s · sin %d/%s" % [con.horas_cumplidas, con.vela, sin.horas_cumplidas, sin.vela])
+
+# --- numeros.gd: cómo está escrito (repetidas, «#», «.5», mayúsculas, antes del primer apartado)
+
+## El número (desde 1) de la línea `n`-ésima del texto que, sin espacios a los
+## lados, es `linea`; -1 si no está.
+func _linea_de(texto: String, linea: String, n: int = 1) -> int:
+	var vistas := 0
+	var lineas := texto.split("\n")
+	for i in lineas.size():
+		if lineas[i].strip_edges() == linea:
+			vistas += 1
+			if vistas == n:
+				return i + 1
+	return -1
+
+## Que `texto`, escrito en `nombre`.cfg, NO se lee, que da UN solo error y que es
+## EXACTAMENTE `esperado` (con el nombre del fichero delante); y que después se
+## sigue con los últimos buenos (los de partida, leídos justo antes).
+func _error_exacto(caso: String, nombre: String, texto: String, esperado: String) -> void:
+	var ruta := _escribir(nombre, texto)
+	var quiere := "%s.cfg: %s" % [nombre, esperado]
+	var n := Numeros.new()
+	n.leer(_partida)
+	var h := n.huella()
+	var bien := n.leer(ruta)
+	for e: String in n.errores:
+		_dichos.append(e)
+	_comprobar("%s → un solo error, que dice «%s»" % [caso, quiere],
+		not bien and n.errores.size() == 1 and n.error == quiere,
+		"leer %s · %d errores · «%s»" % [bien, n.errores.size(), "» / «".join(n.errores)])
+	_comprobar("%s → se sigue con los últimos buenos" % caso,
+		n.huella() == h and n.ruta == _partida and float(n.dame("vela", "tope", -1.0)) == 200.0,
+		"huella %s (antes %s) ruta %s tope %s" % [n.huella(), h, n.ruta, n.dame("vela", "tope", -1.0)])
+
+## Que el error de `nombre`.cfg (escrito por `_error_exacto`) no pasa de
+## `maximo` caracteres, con el nombre del fichero delante.
+func _error_cabe(caso: String, nombre: String, maximo: int) -> void:
+	var n := Numeros.new()
+	n.leer(CARPETA + "/" + nombre + ".cfg")
+	_comprobar("%s → el error entero mide %d, no más de %d" % [caso, n.error.length(), maximo],
+		n.error != "" and n.error.length() <= maximo, "«%s»" % n.error)
+
+## El comentario de `[horas] subida` de numeros.cfg tal como estaba el 7-dic-2026,
+## CONGELADO aquí (397 caracteres, la línea más larga del fichero). Con «#» en vez
+## de «;» delante, el error lo copiaba entero (unos 470) y el cartel de la portada
+## se salía de la pantalla.
+const COMENTARIO_LARGO := "; Por cuánto se multiplica el precio en cada hora cumplida (1.5 = cada hora cuesta la mitad más). Con 1.35, el jugador automático que juega bien ve el alba en 1 de cada 7 u 8 noches; con 1.4, casi nunca. Tiene que ser 1 o más: con menos, las horas saldrían cada vez más baratas y el juego se colgaría. Con 1.0 las horas no encarecen y una noche buena puede no acabar nunca. Probar entre 1.2 y 1.7."
+## El comentario de `[vela] tope`, al que se le ha olvidado el «;».
+const SIN_PUNTO_Y_COMA := "Lo más que cabe en la vela, en segundos. Lo que pase de aquí se pierde. Como mucho 3600. Probar entre 150 y 300."
+
+func _casos_escritura() -> void:
+	var p := FileAccess.get_file_as_string(_partida)
+	var tope := _linea_de(p, "tope = 200.0")
+	_comprobar("la línea «tope = 200.0» está en la copia de partida", tope > 0, str(tope))
+	# Una línea repetida, con el mismo valor y con otro (ConfigFile se quedaría con
+	# el último: 150).
+	var t := p.replace("tope = 200.0\n", "tope = 200.0\ntope = 200.0\n")
+	_error_exacto("«tope» dos veces, con el mismo valor", "repetida_igual", t,
+		"la línea %d repite «tope» de [vela], que ya está en la línea %d. Deja solo una." % [
+		tope + 1, tope])
+	t = p.replace("tope = 200.0\n", "tope = 200.0\ntope = 150.0\n")
+	_error_exacto("«tope» dos veces, con otro valor", "repetida_otra", t,
+		"la línea %d repite «tope» de [vela], que ya está en la línea %d. Deja solo una." % [
+		tope + 1, tope])
+	# Un apartado dos veces: con líneas (la «baja» de [vela] pasa a un [vela] del
+	# final) y vacío.
+	# El mismo texto en los dos casos: el vacío no tiene líneas que juntar.
+	t = p.replace("baja = 20.0\n", "") + "\n[vela]\nbaja = 20.0\n"
+	_error_exacto("[vela] dos veces, la segunda con líneas", "apartado_con_lineas", t,
+		"el apartado [vela] sale más de una vez (líneas %d y %d). Junta sus líneas en uno solo, o quita el que sobra." % [
+		_linea_de(t, "[vela]"), _linea_de(t, "[vela]", 2)])
+	t = p + "\n[vela]\n"
+	_error_exacto("[vela] dos veces, la segunda vacía", "apartado_vacio", t,
+		"el apartado [vela] sale más de una vez (líneas %d y %d). Junta sus líneas en uno solo, o quita el que sobra." % [
+		_linea_de(t, "[vela]"), _linea_de(t, "[vela]", 2)])
+	# «[ vela ]» es el mismo apartado (ConfigFile los junta): repetido, no otro.
+	t = p + "\n[ vela ]\n"
+	_error_exacto("«[ vela ]» (con espacios dentro) después de [vela]", "vela_con_espacios", t,
+		"el apartado [vela] sale más de una vez (líneas %d y %d). Junta sus líneas en uno solo, o quita el que sobra." % [
+		_linea_de(t, "[vela]"), _linea_de(t, "[ vela ]")])
+	# «tope» y «TOPE» a la vez: TOPE sobra (no es «tope en mayúsculas», que ya está).
+	t = p.replace("tope = 200.0\n", "tope = 200.0\nTOPE = 150.0\n")
+	_error_exacto("«tope = 200.0» con «TOPE = 150.0» debajo", "tope_y_TOPE", t,
+		"en [vela], la línea «TOPE» sobra: ahí no vale. Las que valen: inicial, tope, por_drenaje, encendido_solo, regalo_hora, baja. Quítala, o mira si está bien escrita.")
+	# Una línea que empieza por «#»: ese error y ningún otro (antes, «falta tope»).
+	t = p.replace("tope = 200.0\n", "# lo más que cabe\ntope = 200.0\n")
+	_error_exacto("una línea que empieza por #", "almohadilla", t,
+		"la línea %d, «# lo más que cabe», empieza por #. Los comentarios empiezan por punto y coma (;)." % tope)
+	t = p.replace("tope = 200.0\n", "#tope = 150.0\ntope = 200.0\n")
+	_error_exacto("«#tope = 150.0» (sin espacio detrás de la #)", "almohadilla_pegada", t,
+		"la línea %d, «#tope = 150.0», empieza por #. Los comentarios empiezan por punto y coma (;)." % tope)
+	# La línea que copia un error va recortada: sus 40 primeros caracteres y «…».
+	# Entera, el comentario de subida con # sacaba el cartel de la pantalla.
+	t = p.replace("tope = 200.0\n", "# 12345678901234567890123456789012345678\ntope = 200.0\n")
+	_error_exacto("una línea de 40 caracteres justos sale entera", "cita_40", t,
+		"la línea %d, «# 12345678901234567890123456789012345678», empieza por #. Los comentarios empiezan por punto y coma (;)." % tope)
+	t = p.replace("tope = 200.0\n", "# 123456789012345678901234567890123456789\ntope = 200.0\n")
+	_error_exacto("una línea de 41 caracteres sale recortada", "cita_41", t,
+		"la línea %d, «# 12345678901234567890123456789012345678…», empieza por #. Los comentarios empiezan por punto y coma (;)." % tope)
+	var larga := "#" + COMENTARIO_LARGO.substr(1)
+	t = p.replace("subida = 1.5\n", larga + "\nsubida = 1.5\n")
+	_error_exacto("el comentario de subida con # en vez de ;", "larga", t,
+		"la línea %d, «# Por cuánto se multiplica el precio en …», empieza por #. Los comentarios empiezan por punto y coma (;)." % _linea_de(t, larga))
+	_error_cabe("el comentario de subida con # en vez de ;", "larga", 160)
+	t = p.replace("tope = 200.0\n", SIN_PUNTO_Y_COMA + "\ntope = 200.0\n")
+	_error_exacto("un comentario largo sin ;", "sin_pyc", t,
+		"la línea %d, «Lo más que cabe en la vela, en segundos.…», no se entiende. Cada línea tiene que ser «nombre = valor», un comentario que empieza por «;» o un apartado entre corchetes, como [vela]." % tope)
+	# Esta rama ya trae 118 caracteres de explicación: aquí se vigila que la línea
+	# no entre entera (con ella, el error medía 290).
+	_error_cabe("un comentario largo sin ;", "sin_pyc", 220)
+	# Un comentario detrás de un apartado: el apartado ya lleva sus dos corchetes.
+	t = p.replace("[vela]\n", "[vela] ; la vela\n")
+	_error_exacto("«[vela] ; la vela»", "apartado_comentario", t,
+		"la línea %d, «[vela] ; la vela», no se entiende. Detrás del corchete no va nada: deja «[vela]» y pon el comentario en su propia línea, empezando por «;»." % _linea_de(t,
+		"[vela] ; la vela"))
+	# Números que ConfigFile no entiende: con su línea y cómo se escriben.
+	t = p.replace("derrame = 0.5\n", "derrame = .5\n")
+	_error_exacto("«derrame = .5»", "punto_delante", t,
+		"la línea %d, «derrame = .5», no se entiende. Escríbelo así: derrame = 0.5." % _linea_de(t,
+		"derrame = .5"))
+	t = p.replace("tope = 200.0\n", "tope = +5\n")
+	_error_exacto("«tope = +5»", "mas_delante", t,
+		"la línea %d, «tope = +5», no se entiende. Escríbelo así: tope = 5." % tope)
+	t = p.replace("vela_db = 0.0\n", "vela_db = -.5\n")
+	_error_exacto("«vela_db = -.5»", "menos_punto", t,
+		"la línea %d, «vela_db = -.5», no se entiende. Escríbelo así: vela_db = -0.5." % _linea_de(t,
+		"vela_db = -.5"))
+	t = p.replace("orbita = 1500\n", "orbita = +1500\n")
+	_error_exacto("«orbita = +1500» en [pagan]", "pagan_mas", t,
+		"la línea %d, «orbita = +1500», no se entiende. Escríbelo así: orbita = 1500." % _linea_de(t,
+		"orbita = +1500"))
+	# En una línea de sí/no, o en una de número entero cuando el número arreglado
+	# lleva decimales («.5» → «0.5»), ese número sería el error siguiente: se dice
+	# qué va ahí, con su ejemplo.
+	t = p.replace("vela_2d = false\n", "vela_2d = .5\n")
+	_error_exacto("«vela_2d = .5» (sí/no)", "si_no_punto", t,
+		"la línea %d, «vela_2d = .5», no se entiende. vela_2d tiene que ser true (sí) o false (no). Por ejemplo: vela_2d = false." % _linea_de(t,
+		"vela_2d = .5"))
+	t = p.replace("orbita = true\n", "orbita = +1\n")
+	_error_exacto("«orbita = +1» en [tocan] (sí/no)", "tocan_mas", t,
+		"la línea %d, «orbita = +1», no se entiende. orbita tiene que ser true (sí) o false (no). Por ejemplo: orbita = true." % _linea_de(t,
+		"orbita = +1"))
+	t = p.replace("horas_alba = 4\n", "horas_alba = .5\n")
+	_error_exacto("«horas_alba = .5» (número entero)", "entero_punto", t,
+		"la línea %d, «horas_alba = .5», no se entiende. horas_alba tiene que ser un número entero (sin decimales). Por ejemplo: horas_alba = 4." % _linea_de(t,
+		"horas_alba = .5"))
+	# «+3» y «+5» en una línea de número entero SÍ tienen arreglo, y el arreglo es
+	# un entero: se propone ese, no el ejemplo. Decirle «tiene que ser un número
+	# entero» a quien ya ha escrito uno no le dice que lo que sobra es el «+».
+	t = p.replace("pistas_noches = 3\n", "pistas_noches = +3\n")
+	_error_exacto("«pistas_noches = +3» (número entero: se propone el 3)", "entero_mas", t,
+		"la línea %d, «pistas_noches = +3», no se entiende. Escríbelo así: pistas_noches = 3." % _linea_de(t,
+		"pistas_noches = +3"))
+	t = p.replace("horas_alba = 4\n", "horas_alba = +5\n")
+	_error_exacto("«horas_alba = +5» (número entero: se propone el 5, no el ejemplo)", "entero_mas_alba", t,
+		"la línea %d, «horas_alba = +5», no se entiende. Escríbelo así: horas_alba = 5." % _linea_de(t,
+		"horas_alba = +5"))
+	# Mayúsculas: un solo error que lo dice (antes, «falta tope» y «TOPE sobra»).
+	t = p.replace("tope = 200.0\n", "TOPE = 200.0\n")
+	_error_exacto("«TOPE» en mayúsculas", "tope_mayusculas", t,
+		"en [vela], la línea «TOPE» va en minúsculas: tope.")
+	t = p.replace("[vela]\n", "[VELA]\n")
+	_error_exacto("«[VELA]» en mayúsculas", "vela_mayusculas", t,
+		"el apartado [VELA] va en minúsculas: [vela].")
+	t = p.replace("orbita = true\n", "ORBITA = true\n")
+	_error_exacto("«ORBITA» en mayúsculas en [tocan]", "rail_mayusculas", t,
+		"en [tocan], la línea «ORBITA» va en minúsculas: orbita.")
+	# Una línea antes del primer apartado: con su número y debajo de cuál va.
+	t = "tope = 200.0\n" + p.replace("tope = 200.0\n", "")
+	_error_exacto("«tope» antes del primer apartado", "antes_de_todo", t,
+		"la línea 1, «tope = 200.0», está antes del primer apartado. Ponla debajo del suyo, [vela].")
+	t = "orbita = 1500\n" + p
+	_error_exacto("un raíl antes del primer apartado", "rail_antes_de_todo", t,
+		"la línea 1, «orbita = 1500», está antes del primer apartado. Ponla debajo del suyo ([carga], [pagan] o [tocan]).")
+
+# --- numeros.gd: los ejemplos de los errores y el máximo de horas_alba
+
+const Candelero := preload("res://cripta3d/una_noche/mundo/candelero.gd")
+
+func _casos_ejemplos_y_maximos() -> void:
+	# Cada ejemplo de los errores es el valor que trae numeros.cfg (el del repo,
+	# no el de --numeros): quien lo copie del cartel no cambia la noche sin saberlo.
+	var n := Numeros.new()
+	var bien := n.leer(Numeros.RUTA_POR_DEFECTO)
+	_comprobar("numeros.cfg del repo se lee (para los ejemplos)", bien, n.error)
+	var mal := PackedStringArray()
+	for k: String in Numeros.EJEMPLOS:
+		var ejemplo: Variant = str_to_var(str(Numeros.EJEMPLOS[k]))
+		if typeof(ejemplo) not in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
+			mal.append("%s: «%s» no es un número ni true / false" % [k, Numeros.EJEMPLOS[k]])
+			continue
+		var dicho := Numeros.canonico(ejemplo)
+		if "." in k:
+			if not n.valores.has(k):
+				mal.append("%s: no está en numeros.cfg" % k)
+			elif Numeros.canonico(n.valores[k]) != dicho:
+				mal.append("%s: el ejemplo dice %s y numeros.cfg trae %s. Si el número nuevo es el que se queda, cambia su ejemplo en EJEMPLOS de numeros.gd." % [
+					k, Numeros.EJEMPLOS[k], Numeros.canonico(n.valores[k])])
+			continue
+		# [carga], [pagan], [tocan]: vale para cualquier raíl; tiene que ser el de alguno.
+		var alguno := false
+		var tabla := n.tabla(k)
+		for r: String in tabla:
+			alguno = alguno or Numeros.canonico(tabla[r]) == dicho
+		if not alguno:
+			mal.append("[%s]: el ejemplo dice %s y ningún raíl de numeros.cfg lo trae (%s). Si los números nuevos son los que se quedan, cambia su ejemplo en EJEMPLOS de numeros.gd (vale el de cualquier raíl)." % [
+				k, Numeros.EJEMPLOS[k], tabla])
+	for k: String in n.valores:
+		var s := k.get_slice(".", 0)
+		if Numeros.CERRADAS.has(s) and not Numeros.EJEMPLOS.has(k):
+			mal.append("%s: no tiene ejemplo" % k)
+	_comprobar("cada ejemplo de los errores (EJEMPLOS) es el valor que trae numeros.cfg",
+		mal.is_empty(), "; ".join(mal))
+	# horas_alba: hasta las velitas que tiene el candelero, ni una más (con 6 se
+	# pisan un poco: lo dicen el error y el comentario de numeros.cfg).
+	_comprobar("el máximo de horas_alba son las velitas del candelero: %d de hora y la del alba" % Candelero.MAX_HORAS,
+		float(Numeros.MAXIMOS["horas.horas_alba"]) == float(Candelero.MAX_HORAS + 1),
+		"MAXIMOS %s · MAX_HORAS %d" % [Numeros.MAXIMOS["horas.horas_alba"], Candelero.MAX_HORAS])
+	_admite("horas_alba = 6 (cinco velitas y la del alba)", _variante("alba_6",
+		[["horas", "horas_alba", 6]]))
+
+# --- aplicar() con un fichero en el que TODO es distinto
+
+## Cada número distinto del de serie de `noche.gd` / `reglas_noche.gd` y del que
+## trae `numeros.cfg`: si `aplicar()` deja de pasar uno, la noche se queda con el
+## de serie y aquí se ve. Los sí/no solo pueden ser distintos del de serie
+## (`relicario_aparte` y `[tocan] escalinata` son false de serie y true en
+## numeros.cfg).
+const TODO_DISTINTO := {
+	"vela.inicial": 150.5, "vela.tope": 230.0, "vela.por_drenaje": 5.5,
+	"vela.encendido_solo": 25.0, "vela.regalo_hora": 17.0, "vela.baja": 15.0,
+	"horas.precio_hora_1": 190.0, "horas.animas_por_hora": 150.0, "horas.subida": 1.7,
+	"horas.horas_alba": 3.0, "horas.alba_termina": true,
+	"campana.carga_entradas": 1.3, "campana.sonando": 2.5, "campana.derrame": 0.3,
+	"carga.altar": 1.5, "carga.orbita": 0.7,
+	"pagan.orbita": 1100.0, "pagan.cometa": 900.0, "pagan.estacion": 1300.0,
+	"pagan.gusano": 600.0, "pagan.escalinata": 1700.0, "pagan.altar": 250.0,
+	"tocan.orbita": false, "tocan.cometa": false, "tocan.estacion": false, "tocan.gusano": false,
+	"tocan.escalinata": true, "tocan.altar": true, "tocan.bajada": true,
+	"piezas.bumper": 110.0, "piezas.incensario": 60.0, "piezas.sling": 35.0,
+	"piezas.diana": 260.0, "piezas.exvoto": 130.0, "piezas.banco": 2600.0,
+	"piezas.banco_exvotos": 1300.0, "piezas.torno": 90.0, "piezas.torno_abside": 70.0,
+	"piezas.sarcofago": 4500.0, "piezas.relicario": 2200.0, "piezas.relicario_aparte": true,
+	"sonido.toque_mediano_s": 12.0, "sonido.toque_grande_s": 26.0, "sonido.campanas_db": -3.0,
+	"sonido.esquila_db": 2.0, "sonido.vela_db": -1.5,
+	"fin.apagado": 2.0, "fin.espera": 0.8,
+	"ayuda.pistas_noches": 2.0, "ayuda.vela_2d": true,
+}
+
+## Lo que tiene la noche de serie (sin aplicar), con las mismas claves que el
+## fichero; lo que no está en una tabla de serie vale como «no está»: carga 1, no
+## paga, no toca.
+func _de_serie(r: ReglasNoche, k: String) -> Variant:
+	var s := k.get_slice(".", 0)
+	var c := k.get_slice(".", 1)
+	match s:
+		"carga":
+			return float(r.carga_x.get(c, 1.0))
+		"pagan":
+			return float(r.pagan.get(c, 0.0))
+		"tocan":
+			return bool(r.tocan.get(c, false))
+		"piezas":
+			return r.relicario_aparte if c == "relicario_aparte" else float(r.valor.get(c, -1.0))
+	var de_serie := {"vela.inicial": r.vela_inicial, "vela.tope": r.vela_tope,
+		"vela.por_drenaje": r.vela_por_drenaje, "vela.encendido_solo": r.encendido_solo,
+		"vela.regalo_hora": r.regalo_hora, "horas.precio_hora_1": r.precio_hora_1,
+		"horas.animas_por_hora": r.animas_por_hora, "horas.subida": r.subida_precio,
+		"horas.horas_alba": float(r.horas_alba), "horas.alba_termina": r.alba_termina,
+		"campana.carga_entradas": r.carga_entradas, "campana.sonando": r.sonando_tiempo,
+		"campana.derrame": r.derrame}
+	return de_serie.get(k, null)
+
+func _casos_todo_distinto() -> void:
+	# Que de verdad sea todo distinto: de serie y de numeros.cfg.
+	var serie: ReglasNoche = ReglasNoche.new()
+	var cfg := Numeros.new()
+	cfg.leer(Numeros.RUTA_POR_DEFECTO)
+	var iguales := PackedStringArray()
+	for k: String in TODO_DISTINTO:
+		var v: Variant = TODO_DISTINTO[k]
+		var de_serie: Variant = _de_serie(serie, k)
+		if de_serie != null and str(de_serie) == str(v):
+			iguales.append("%s = %s, como de serie" % [k, v])
+		if typeof(v) != TYPE_BOOL and cfg.valores.has(k) and float(cfg.valores[k]) == float(v):
+			iguales.append("%s = %s, como en numeros.cfg" % [k, v])
+	for k: String in PARTIDA:
+		if not TODO_DISTINTO.has(k):
+			iguales.append("%s: falta en el fichero «todo distinto»" % k)
+	_comprobar("el fichero «todo distinto» no repite ningún valor de serie ni de numeros.cfg",
+		iguales.is_empty(), "; ".join(iguales))
+	var ruta := _escribir("todo_distinto", _texto_de(TODO_DISTINTO,
+		"; TODO DISTINTO: cada número distinto del de serie y del de numeros.cfg (sonda_reglas.gd).\n"))
+	var n := Numeros.new()
+	_comprobar("el fichero «todo distinto» se lee", n.leer(ruta), n.error)
+	var r: ReglasNoche = ReglasNoche.new()
+	r.aplicar(n)
+	# Campo a campo, contra los números escritos arriba (no contra lo leído).
+	var mal := PackedStringArray()
+	var campos := {"vela.inicial": r.vela_inicial, "vela.tope": r.vela_tope,
+		"vela.por_drenaje": r.vela_por_drenaje, "vela.encendido_solo": r.encendido_solo,
+		"vela.regalo_hora": r.regalo_hora, "horas.precio_hora_1": r.precio_hora_1,
+		"horas.animas_por_hora": r.animas_por_hora, "horas.subida": r.subida_precio,
+		"horas.horas_alba": float(r.horas_alba), "horas.alba_termina": r.alba_termina,
+		"campana.carga_entradas": r.carga_entradas, "campana.sonando": r.sonando_tiempo,
+		"campana.derrame": r.derrame, "piezas.relicario_aparte": r.relicario_aparte}
+	for k: String in campos:
+		if str(campos[k]) != str(TODO_DISTINTO[k]):
+			mal.append("%s = %s (el fichero dice %s)" % [k, campos[k], TODO_DISTINTO[k]])
+	var tablas := {"carga": r.carga_x, "pagan": r.pagan, "tocan": r.tocan}
+	for s: String in tablas:
+		var quiere := {}
+		for k: String in TODO_DISTINTO:
+			if k.get_slice(".", 0) == s:
+				quiere[k.get_slice(".", 1)] = TODO_DISTINTO[k]
+		if tablas[s] != quiere:
+			mal.append("[%s] = %s (el fichero dice %s)" % [s, tablas[s], quiere])
+	var piezas := {}
+	for k: String in TODO_DISTINTO:
+		if k.begins_with("piezas.") and k != "piezas.relicario_aparte":
+			piezas[k.get_slice(".", 1)] = TODO_DISTINTO[k]
+	if r.valor != piezas:
+		mal.append("[piezas] = %s (el fichero dice %s)" % [r.valor, piezas])
+	var otros := {}
+	for k: String in TODO_DISTINTO:
+		if k.get_slice(".", 0) in ["sonido", "fin", "ayuda"] or k == "vela.baja":
+			otros[k] = TODO_DISTINTO[k]
+	if r._otros != otros:
+		mal.append("lo que no son reglas = %s (el fichero dice %s)" % [r._otros, otros])
+	if r.tope_horas_toque != 100:
+		mal.append("tope de horas por toque = %d" % r.tope_horas_toque)
+	_comprobar("«todo distinto»: aplicar() deja en la noche CADA número del fichero",
+		mal.is_empty(), "; ".join(mal))
+	r.reiniciar()
+	_comprobar("«todo distinto»: al empezar, vela 150.5 y la hora a 190",
+		r.vela == 150.5 and r.precio == 190.0, "vela %s precio %s" % [r.vela, r.precio])
+
+# --- un toque de cuenta exacta que cruza dos horas
+
+## Hecho a mano, sin el código que se prueba. Hora 1 a 10 de repique por segundo,
+## 60 s por hora, subida 1.5, regalo 7, vela 100 (tope de sobra), la campana
+## suena 0 s y la GALERÍA y el TOBOGÁN no pagan (así el repique es solo el que se
+## pone). Sin avanzar el reloj, la vela no arde.
+##   1.º toque, 300: 300 / 10 = 30 s de ánimas de la hora 1. Vela 130.
+##   2.º toque, 1762.5: faltan 30 s de la hora 1 (300) → cumple la 1 (+30, +7 de
+##       regalo); la hora 2 entera, 60 s a 15 (900) → cumple la 2 (+60, +7); y
+##       sobran 562.5 a 22.5 = 25 s de ánimas de la hora 3.
+##       El toque da 30 + 7 + 60 + 7 + 25 = 129 s. Vela 259. La hora 3 cuesta 22.5.
+func _casos_cuenta_exacta() -> void:
+	var r := _reglas(_variante("cuenta_exacta", [["vela", "inicial", 100.0],
+		["vela", "tope", 3600.0], ["horas", "precio_hora_1", 10.0], ["horas", "animas_por_hora", 60.0],
+		["horas", "subida", 1.5], ["vela", "regalo_hora", 7.0], ["campana", "sonando", 0.0],
+		["pagan", "orbita", 0.0], ["pagan", "cometa", 0.0]]))
+	var horas: Array = []
+	r.hora_cumplida.connect(func(x: int) -> void: horas.append(x))
+	r.repique = 300.0
+	var s1 := _tocar(r)
+	_comprobar("cuenta exacta, 1.er toque de 300: 30 s, vela 130, 30 ánimas, ninguna hora, la hora 1 a 10",
+		s1 == 30.0 and r.vela == 130.0 and r.animas == 30.0 and r.horas_cumplidas == 0
+		and r.precio == 10.0, "da %s vela %s ánimas %s horas %d precio %s" % [s1, r.vela, r.animas,
+		r.horas_cumplidas, r.precio])
+	r.repique = 1762.5
+	var s2 := _tocar(r)
+	_comprobar("cuenta exacta, 2.º toque de 1762.5: 129 s (con 7 + 7 de regalo), vela 259, horas 1 y 2 cumplidas, sobran 25 ánimas, la hora 3 a 22.5",
+		s2 == 129.0 and r.vela == 259.0 and r.horas_cumplidas == 2 and r.hora == 3
+		and horas == [1, 2] and r.animas == 25.0 and r.precio == 22.5 and r.repique == 0.0,
+		"da %s vela %s horas %d (señales %s) hora %d ánimas %s precio %s repique %s" % [s2, r.vela,
+		r.horas_cumplidas, horas, r.hora, r.animas, r.precio, r.repique])
+
+# --- numeros.gd: la huella
+
+## Sin comentarios, sin espacios, con las secciones y las claves del revés.
+func _del_reves(texto: String) -> String:
+	var bloques: Array = []
+	for l in texto.split("\n"):
+		var t := l.strip_edges()
+		if t == "" or t.begins_with(";") or t.begins_with("#"):
+			continue
+		if t.begins_with("[") or bloques.is_empty():
+			bloques.append([t, []] if t.begins_with("[") else ["", [t.replace(" ", "")]])
+			continue
+		(bloques[bloques.size() - 1][1] as Array).append(t.replace(" ", ""))
+	bloques.reverse()
+	var salida := PackedStringArray()
+	for b: Array in bloques:
+		if str(b[0]) != "":
+			salida.append(str(b[0]))
+		var claves: Array = b[1]
+		claves.reverse()
+		for c: String in claves:
+			salida.append(c)
+	return "\n".join(salida) + "\n"
+
+func _huella(ruta: String) -> String:
+	var n := Numeros.new()
+	if not n.leer(ruta):
+		return "ERROR: " + n.error
+	return n.huella()
+
+## Las líneas «clave = valor» del texto: [clave, valor], con la línea limpia.
+const FORMA_CLAVE := "^([A-Za-z0-9_]+)\\s*=\\s*(.*?)\\s*$"
+const FORMA_ENTERO := "^[-+]?[0-9]+$"
+const FORMA_PUNTO_CERO := "^([-+]?[0-9]+)\\.0+$"
+
+## Cada línea «clave = valor» pasada por `cambio(clave, valor) -> String` (la
+## línea nueva, o "" para dejarla); el resto, tal cual. Devuelve el texto nuevo.
+func _cambiar_lineas(texto: String, cambio: Callable) -> String:
+	var forma := RegEx.create_from_string(FORMA_CLAVE)
+	var salida := PackedStringArray()
+	for l in texto.split("\n"):
+		var t := l.strip_edges()
+		var m := forma.search(t)
+		if m == null or t.begins_with(";") or t.begins_with("#"):
+			salida.append(t)
+			continue
+		var nueva: String = cambio.call(m.get_string(1), m.get_string(2))
+		salida.append(nueva if nueva != "" else t)
+	return "\n".join(salida)
+
+## Un valor cambiado: [vela] inicial, un segundo más (vale lo que valga).
+func _otro_valor(texto: String) -> String:
+	var hecho := [false]
+	return _cambiar_lineas(texto, func(k: String, v: String) -> String:
+		if hecho[0] or k != "inicial" or not v.is_valid_float():
+			return ""
+		hecho[0] = true
+		return "%s = %s" % [k, var_to_str(v.to_float() + 1.0)])
+
+## Un sí/no dado la vuelta: el primero que haya.
+func _otro_si_no(texto: String) -> String:
+	var hecho := [false]
+	return _cambiar_lineas(texto, func(k: String, v: String) -> String:
+		if hecho[0] or (v != "true" and v != "false"):
+			return ""
+		hecho[0] = true
+		return "%s = %s" % [k, "false" if v == "true" else "true"])
+
+## Un comentario arriba y otro debajo de cada sección.
+func _con_comentarios(texto: String) -> String:
+	var salida := PackedStringArray(["; un comentario nuevo arriba"])
+	for l in texto.split("\n"):
+		salida.append(l)
+		var t := l.strip_edges()
+		if t.begins_with("[") and t.ends_with("]"):
+			salida.append("; y otro aquí")
+	return "\n".join(salida)
+
+## Espacios cambiados: una línea sin ninguno, la siguiente con muchos, y las
+## líneas en blanco, dobles.
+func _con_espacios(texto: String) -> String:
+	var par := [false]
+	var t := _cambiar_lineas(texto, func(k: String, v: String) -> String:
+		par[0] = not par[0]
+		return ("%s=%s" % [k, v]) if par[0] else ("%s     =     %s   " % [k, v]))
+	return t.replace("\n\n", "\n\n\n")
+
+## Los enteros escritos con «.0» y los «N.0» escritos sin él.
+func _cuatro_y_cuatro_cero(texto: String) -> String:
+	var entero := RegEx.create_from_string(FORMA_ENTERO)
+	var punto_cero := RegEx.create_from_string(FORMA_PUNTO_CERO)
+	return _cambiar_lineas(texto, func(k: String, v: String) -> String:
+		if entero.search(v) != null:
+			return "%s = %s.0" % [k, v]
+		var m := punto_cero.search(v)
+		if m != null:
+			return "%s = %s" % [k, m.get_string(1)]
+		return "")
+
+## La huella de `ruta` con cambios que no son de valor (comentarios, espacios,
+## orden, «4 / 4.0», guardado por ConfigFile, marca UTF-8) y con cambios que sí.
+## No depende de qué números traiga el fichero: cada cambio se hace sobre lo que
+## haya, y se comprueba que de verdad ha cambiado el texto.
+func _casos_huella(ruta: String, prefijo: String, cual: String) -> void:
+	var texto := FileAccess.get_file_as_string(ruta).trim_prefix(char(0xFEFF))
+	var h0 := _huella(ruta)
+	_comprobar("%s: la huella es la misma leída dos veces" % cual,
+		not h0.begins_with("ERROR") and h0 == _huella(ruta), h0)
+	var valor := _otro_valor(texto)
+	var si_no := _otro_si_no(texto)
+	var coment := _con_comentarios(texto)
+	var espacios := _con_espacios(texto)
+	var reves := _del_reves(texto)
+	var cuatro := _cuatro_y_cuatro_cero(texto)
+	var iguales := PackedStringArray()
+	var cambios := {"un valor": valor, "un sí/no": si_no, "comentarios": coment,
+		"espacios": espacios, "orden": reves, "4 / 4.0": cuatro}
+	for c: String in cambios:
+		if str(cambios[c]).strip_edges() == texto.strip_edges():
+			iguales.append(c)
+	_comprobar("%s: cada cambio de la huella cambia de verdad el texto" % cual, iguales.is_empty(),
+		"no cambian: %s" % iguales)
+	var h_valor := _huella(_escribir(prefijo + "_valor", valor))
+	_comprobar("%s: la huella CAMBIA al cambiar un valor" % cual,
+		h_valor != h0 and not h_valor.begins_with("ERROR"), "%s / %s" % [h0, h_valor])
+	var h_si_no := _huella(_escribir(prefijo + "_si_no", si_no))
+	_comprobar("%s: la huella CAMBIA al cambiar un sí/no" % cual,
+		h_si_no != h0 and not h_si_no.begins_with("ERROR"), "%s / %s" % [h0, h_si_no])
+	var h_coment := _huella(_escribir(prefijo + "_comentario", coment))
+	_comprobar("%s: la huella NO cambia al añadir un comentario" % cual, h_coment == h0,
+		"%s / %s" % [h0, h_coment])
+	var h_esp := _huella(_escribir(prefijo + "_espacios", espacios))
+	_comprobar("%s: la huella NO cambia al cambiar espacios" % cual, h_esp == h0,
+		"%s / %s" % [h0, h_esp])
+	var h_orden := _huella(_escribir(prefijo + "_orden", reves))
+	_comprobar("%s: la huella NO cambia al cambiar el orden (y sin comentarios)" % cual,
+		h_orden == h0, "%s / %s" % [h0, h_orden])
+	var h_cuatro := _huella(_escribir(prefijo + "_cuatro", cuatro))
+	_comprobar("%s: la huella NO cambia entre 4 y 4.0" % cual, h_cuatro == h0,
+		"%s / %s" % [h0, h_cuatro])
+	var cfg := ConfigFile.new()
+	cfg.parse(texto)
+	var ruta_guardada := CARPETA + "/" + prefijo + "_guardado.cfg"
+	cfg.save(ruta_guardada)
+	var h_guardado := _huella(ruta_guardada)
+	_comprobar("%s: la huella NO cambia guardado por ConfigFile (otro formato)" % cual,
+		h_guardado == h0, "%s / %s" % [h0, h_guardado])
+	var bom := Numeros.new()
+	_comprobar("%s: guardado con la marca UTF-8 del Bloc de notas se lee, con la misma huella" % cual,
+		bom.leer(_escribir(prefijo + "_bom", char(0xFEFF) + texto)) and bom.huella() == h0, bom.error)
