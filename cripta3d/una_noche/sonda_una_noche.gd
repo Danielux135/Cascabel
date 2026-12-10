@@ -100,7 +100,10 @@ const PIE_ERROR := "Corrige el fichero de números y vuelve a elegir quién jueg
 const PAUSA_EXPLICA := "Si la dejas, vuelves a la portada y esta noche no cuenta para tu mejor noche."
 ## (14) La pista de ARMADA: la de siempre (la tocan todos) y las que dicen cuáles no.
 const P_ARMADA_TODOS := "ARMADA · EL PRÓXIMO RAÍL QUE COMPLETES LA TOCA"
-const P_ARMADA_HOY := "ARMADA · COMPLETA UN RAÍL Y LA TOCAS · NO VALEN ALTAR NI ESCALERA"
+const P_ARMADA_HOY := "ARMADA · COMPLETA UN RAÍL Y LA TOCAS · NO VALE ESCALERA"
+## La de la escena de la sonda: sus números (`BASE`) solo dejan tocar a cinco raíles,
+## así que ahí no la tocan ni el ALTAR ni la ESCALERA, diga lo que diga numeros.cfg.
+const P_ARMADA_ESCENA := "ARMADA · COMPLETA UN RAÍL Y LA TOCAS · NO VALEN ALTAR NI ESCALERA"
 const P_ARMADA_UNO := "ARMADA · COMPLETA UN RAÍL Y LA TOCAS · NO VALE ALTAR"
 const P_ARMADA_POCOS := "ARMADA · COMPLETA UN RAÍL Y LA TOCAS · NO TODOS VALEN"
 ## (15) Las vistas de la C en las que el candelero tapaba la mesa.
@@ -1622,8 +1625,9 @@ func _correr() -> void:
 		"(13) la pista de lanzar se va cuando la bola sale del carril (salió %s, en pantalla %s)" % [
 		str(fuera_carril), str(_aviso_en_pantalla(P_LANZAR))])
 
-	# --- (14) la pista de ARMADA: con los números de hoy nombra los dos raíles que
-	# no la tocan; si la tocan todos, la de siempre; si no la toca ninguno, ninguna.
+	# --- (14) la pista de ARMADA: con los números de hoy nombra el raíl que no la
+	# toca (la ESCALERA; el ALTAR la toca desde el 10-dic); si la tocan todos, la
+	# de siempre; si no la toca ninguno, ninguna.
 	var hoy := Numeros.new()
 	var tocan_hoy := {}
 	if hoy.leer("res://cripta3d/una_noche/numeros.cfg"):
@@ -1638,7 +1642,7 @@ func _correr() -> void:
 	var armadas := {"hoy": _armada_con(tocan_hoy), "todos": _armada_con(_todos_los_railes(true)),
 		"ninguno": _armada_con(_todos_los_railes(false)), "uno": _armada_con(tocan_uno), "tres": _armada_con(tocan_tres)}
 	_dato("(14) la pista de ARMADA: %s" % str(armadas))
-	_ok(armadas["hoy"] == P_ARMADA_HOY, "(14) con los números de hoy nombra los dos que no la tocan: «%s»" % armadas["hoy"])
+	_ok(armadas["hoy"] == P_ARMADA_HOY, "(14) con los números de hoy nombra el que no la toca (la ESCALERA; el ALTAR sí, desde el 10-dic): «%s»" % armadas["hoy"])
 	_ok(armadas["todos"] == P_ARMADA_TODOS, "(14) si la tocan todos, la de siempre: «%s»" % armadas["todos"])
 	_ok(armadas["ninguno"] == "", "(14) si no la toca ninguno, ninguna pista: «%s»" % armadas["ninguno"])
 	_ok(armadas["uno"] == P_ARMADA_UNO and armadas["tres"] == P_ARMADA_POCOS,
@@ -1654,7 +1658,7 @@ func _correr() -> void:
 			break
 	await _cuadros(30)
 	await _capturar("pista_armada")
-	_ok(armada_en_pantalla == P_ARMADA_HOY, "(14) en pantalla, la pista de ARMADA nombra los dos que no la tocan: «%s»" % armada_en_pantalla)
+	_ok(armada_en_pantalla == P_ARMADA_ESCENA, "(14) en pantalla, con los números de la sonda, la pista de ARMADA nombra los dos que no la tocan: «%s»" % armada_en_pantalla)
 	inst.set_physics_process(true)
 	await _pulsar(KEY_P)
 	await _cuadros(1)

@@ -22,6 +22,12 @@
 # juego exactos y la captura sale igual aunque la tarjeta dibuje a 400 por
 # segundo. Sin esto, en el escritorio oculto no hay sincronía vertical y un
 # guion de diez segundos se acababa en uno. Con `--fps 0` va a tiempo real.
+#
+# Y VA MUDO (`--audio-driver Dummy`): una escena con ventana suena por los
+# altavoces de verdad aunque la ventana no se vea, y esto se lanza de noche y sin
+# nadie delante. El juego hace lo mismo de siempre (los sonidos «suenan» y
+# acaban a su hora); solo no sale nada. Para oírlo: `--con-sonido`, delante del
+# `--`. (`importar` y `guion` van con `--headless`, que ya era mudo.)
 import ctypes
 import msvcrt
 import os
@@ -202,12 +208,15 @@ def main():
     repo = raiz_del_repo()
     oculto, tiempo, lineas = True, 240.0, 60
     metodo, fotogramas, res, fps = None, None, None, "60"
+    mudo = True
     libres = []
     i = 0
     while i < len(resto):
         x = resto[i]
         if x == "--visible":
             oculto = False
+        elif x == "--con-sonido":
+            mudo = False
         elif x in ("--tiempo", "--lineas", "--metodo", "--fotogramas", "--res", "--repo", "--fps"):
             i += 1
             v = resto[i]
@@ -255,6 +264,11 @@ def main():
         raise SystemExit("orden desconocida: " + orden)
     if usuario:
         args += ["--"] + usuario
+    # Mudo salvo que se pida: va delante de todo, que es donde Godot espera sus
+    # propias opciones (lo de detrás de `--` es de la escena y no se toca).
+    antes_de_usuario = args[:args.index("--")] if "--" in args else args
+    if mudo and "--audio-driver" not in antes_de_usuario:
+        args = ["--audio-driver", "Dummy"] + args
     with Candado():
         codigo, _ = lanzar(args, oculto=oculto, tiempo=tiempo, lineas=lineas)
     return codigo
