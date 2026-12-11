@@ -7,11 +7,17 @@
 ; Cómo se escribe:
 ;   · cada línea es un párrafo, en su orden. Como mucho salen tres: lo que
 ;     pase de ahí no se enseña;
-;   · una línea muy larga se recorta con «…» para que el cartel no se salga
-;     de la pantalla (unas 180 letras como mucho);
-;   · escribe {hora} donde vaya la hora del alba: se cambia sola por «primera»,
-;     «segunda», «cuarta»… según el número horas_alba de numeros.cfg, así que
-;     si cambias ese número el texto sigue diciendo la verdad;
+;   · una línea muy larga se recorta con «…» (unas 180 letras como mucho). OJO:
+;     el recorte cuenta letras, no sitio. Tres líneas largas, con las mejores
+;     noches debajo, se salen del cartel por abajo, y una palabra larguísima
+;     sin espacios se sale por la derecha. Mejor frases cortas, como la de
+;     serie, y mirar la portada después de cambiarla;
+;   · escribe {hora} donde vaya la hora del alba, tal cual: en minúsculas y sin
+;     espacios dentro. Se cambia sola por «primera», «segunda», «cuarta»… según
+;     el número horas_alba de numeros.cfg, así que si cambias ese número el
+;     texto sigue diciendo la verdad;
+;   · guárdalo como UTF-8, que es como guarda el Bloc de notas si no se le
+;     dice otra cosa: con otra codificación las tildes salen rotas;
 ;   · las líneas que empiezan por punto y coma (como esta) son notas: no salen
 ;     en el juego, y las líneas en blanco tampoco.
 ;

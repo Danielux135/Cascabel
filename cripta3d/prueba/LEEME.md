@@ -94,6 +94,11 @@ propósito). Un fichero `.csv` por sesión:
 
 `RESULTADOS.html` y `RESULTADOS.md` se escriben en esa misma carpeta.
 
+**Eso vale para lo que se juega con las manos** (el `.bat`, o Godot abierto a
+mano). Lo que lanza `godot3d.py` (comprobaciones y capturas) graba en una carpeta
+de paso del sistema (la variable `CASCABEL_REGISTRO_AUTOMATICO`), no en la de las
+partidas de verdad; con `--registro=` se elige otra.
+
 ## Qué dice la hoja
 
 Para cada persona, con un color y con qué se haría en cada caso:

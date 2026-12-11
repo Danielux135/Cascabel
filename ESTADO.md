@@ -13,6 +13,11 @@ pasa de una pantalla, sobra algo.
 
 Lo mínimo que hay que saber si esta conversación empieza de cero.
 
+**LO ÚLTIMO NO ES LO DE ABAJO.** Lo último es **UNA NOCHE (11-dic)**, el apartado
+de más abajo (la demo 3D, en `C:\dev\tilt-os-3d`, rama `prueba-3d`). Lo que sigue
+en este bloque es del juego 2D de agosto: sus órdenes y rutas son de
+`C:\dev\tilt-os`, no de la demo.
+
 **Dónde estamos.** La mesa tiene **dos plantas, y las dos son mesas de pinball
 de verdad**. Se sube por el **umbral** y se baja por el **regreso**, los dos por
 las franjas de 20 px de fuera de las bandas.
@@ -73,6 +78,63 @@ veces por run y no se puede juzgar.
 **El diseño está en `CAZA.md`** (tanda 0i-diseño, 17-ago), con el sistema de
 CAPTURA entero. La geometría de §3 ya está construida; lo que queda de esa nota
 son las fases de la captura (§2) y las nueve criaturas.
+
+## UNA NOCHE (11-dic) — el paso 0, la campana en el suelo y el sonido de la campana y de la mesa: HECHO SIN JUGAR
+
+Lo dejó encargado Daniel el 10-dic y se hizo del 10 al 11 sin nadie delante.
+**Nadie lo ha jugado ni oído.** Manual al día: `cripta3d/una_noche/LEEME.md`.
+
+- **Qué se hizo.** El ALTAR toca la campana y paga 1500, la ESCALINATA ya no toca,
+  la hora sigue en 180 y hay `VER_EL_ALBA.bat`. La portada dice el gesto y la meta
+  (`portada.txt`); se quitan las pistas de la campana, el letrero y los «+N s». La
+  campana baja al suelo: un disco de luz en cada piso, y su oro corre a la vela;
+  arden las flechas de entrada de los raíles que la tocan. Sonido de la campana: 7
+  claves y 15 sonidos nuevos; sonido de la mesa: 6 claves y 26 sonidos nuevos. Todo
+  con interruptor, menos la flecha del ALTAR.
+- **Commits** (`prueba-3d`, locales): `8d3ddb9` paso 0 (altar, `VER_EL_ALBA.bat`,
+  `godot3d.py` mudo); `1edb564` portada y campana en el suelo; `f3b6ce9` lo que
+  lanza `godot3d.py` no graba en las partidas de verdad; `4c10dc5` arreglos del
+  disco tras los repasos y la medida; `47e8b50` sonido, paso 2: lo que enseña la
+  campana; `fcf461a` sonido, paso 4: los golpes de la mesa; `63114fc` lo que salió
+  de su repaso (dos comprobaciones nuevas); y el de estos manuales.
+- **Sonido, paso 4 (los golpes de la mesa).** Con `[sonido] mesa_cripta` (necesita
+  `cripta = true`) cada pieza suena a lo suyo (braseros, incensarios, lápidas,
+  escudos, exvotos, bancos, sarcófago, relicario, gomas, postes, torno, lanzador,
+  bola nueva, raíles, pala) y de fondo, el aire de la sala y la llama. Completar un
+  raíl que paga no suena; lo del 2D se calla. Una pieza no repite antes de 70 ms y
+  en una décima no empiezan más de `tope_rafaga` (3) golpes; campana, vela y raíles
+  no se saltan. Con `mesa_cripta = false` suena como antes. Calculado con el
+  automático, no oído: peor segundo de 40 sonidos a 14; pico sumado de +3,85 a
+  +0,33 dBFS (ese resto es la hora, que se dejó como el 7-dic). Abierto: preguntas 29 a 39 del LEEME.
+- **Cómo se abre:** doble clic en `cripta3d\una_noche\JUGAR_UNA_NOCHE.bat`, o en
+  `VER_EL_ALBA.bat` para ver amanecer en la primera hora.
+- **Que miren Daniel y Fátima** (39 preguntas en el LEEME): si el círculo del
+  suelo se lee como la campana y como lista; el latido, el oro que se llena y el
+  que corre a la vela; si la bola se lee encima del disco; si las flechas dicen
+  por dónde entrar; la frase de la portada; si con el ALTAR la noche se hace fácil
+  (el automático bueno ve el alba el 97 %, antes el 13 %); y los sonidos nuevos,
+  los de la campana y los de la mesa, que nadie ha oído.
+- **Examen con fotos** (seis agentes, fotos fijas; `examen\COMPROBACION.md`):
+  ninguno dice que el círculo sea la campana; «lista» se ve comparando dos fotos,
+  no con una; cinco de seis ligan la flecha encendida con por dónde entrar; «da
+  vela» no lo entiende ninguno. No dice qué haría una persona ni nada de lo que se
+  mueve. Fotos listas para tres personas: `examen\para_ensenar\`.
+- **A propósito no se hizo:** la cripta se paró tras la portada y el disco (ni las
+  mejoras ni los tres sitios). No se publicó nada en danielux.es.
+- **No comprobado:** lo que se mueve; los sonidos nuevos (sin oír, sin probar en la
+  web, y sin saber si se nota el empalme del aire); cómo juega una persona. Las
+  mesas de siempre se ven igual en foto fija (`cripta\despues\RESULTADO.md`;
+  cambian 26 puntos un nivel de 255, sin causa hallada). Con `63114fc`: reglas 800.287 / 0,
+  sonido 313 / 0, escena 463 / 0 (con su «1 con ERROR»), batería 647 / 647,
+  disco 71 / 0, bocas 160 / 0.
+- **Las 19 grabaciones:** guiones de captura lanzaron la demo sin `--registro=` y
+  dejaron 19 «noches» de un segundo en `C:\dev\cascabel-prueba\`; se sacaron (las
+  5 de verdad, intactas). Ahora lo que lanza `godot3d.py` graba en una carpeta de
+  paso (`CASCABEL_REGISTRO_AUTOMATICO`).
+- **Detalle:** `C:\dev\cascabel-rumbo\noche_11dic\` (`bitacora.md`, informes,
+  `examen\`). Páginas: «La cripta, lo siguiente»
+  (`una_noche\despues_de_jugar\pagina\`) y «La cripta, de oído»
+  (`sonido\pagina\`).
 
 ## UNA NOCHE (7-dic) — la primera demo del rumbo, etapa 1: JUGADA (7-dic) y PREGUNTADA (8-dic)
 

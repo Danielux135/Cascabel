@@ -13,7 +13,7 @@ if not exist "%GODOT_EXE%" echo No encuentro Godot en "%GODOT_EXE%". Pon su ruta
 if not exist "%GODOT_EXE%" pause
 if not exist "%GODOT_EXE%" exit /b 1
 echo.
-echo   CASCABEL - UNA NOCHE - QUE NO SE APAGUE LA VELA
+echo   CASCABEL - UNA NOCHE
 echo   Para salir del juego: Alt+F4. Lo jugado queda guardado.
 echo.
 rem Sin esperar al juego: esta ventana negra se cierra en cuanto el juego se abre.
