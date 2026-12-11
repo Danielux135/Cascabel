@@ -52,7 +52,7 @@ const TOPE_HORAS_TOQUE := 100
 ## mismo que ella); `aplicar()` lo pone a `TOPE_HORAS_TOQUE`.
 var tope_horas_toque := 0
 ## Lo que viene de `numeros.cfg` y no son reglas de la noche ([vela] baja,
-## [sonido], [fin], [ayuda]): solo para `cabecera()`. Lo usan la sala, el sonido
+## [sonido], [fin], [ayuda], [pantalla], [sala]): solo para `cabecera()`. Lo usan la sala, el sonido
 ## y la escena, que lo leen ellos del mismo `Numeros`.
 var _otros: Dictionary = {}
 
@@ -90,7 +90,7 @@ func aplicar(n: Numeros) -> void:
 	piezas.erase("relicario_aparte")
 	valor = _numeros(piezas)
 	_otros = {}
-	for s: String in ["sonido", "fin", "ayuda"]:
+	for s: String in ["sonido", "fin", "ayuda", "pantalla", "sala"]:
 		var tabla := n.tabla(s)
 		for k: String in tabla:
 			_otros["%s.%s" % [s, k]] = tabla[k]

@@ -1,0 +1,22 @@
+; EL TEXTO DE LA PORTADA DE «UNA NOCHE»
+;
+; Lo que pone aquí es lo primero que se lee al abrir el juego, encima de las
+; mejores noches. Se puede cambiar con el Bloc de notas y vale al volver a la
+; portada (se relee junto con numeros.cfg); no hace falta cerrar el juego.
+;
+; Cómo se escribe:
+;   · cada línea es un párrafo, en su orden. Como mucho salen tres: lo que
+;     pase de ahí no se enseña;
+;   · una línea muy larga se recorta con «…» para que el cartel no se salga
+;     de la pantalla (unas 180 letras como mucho);
+;   · escribe {hora} donde vaya la hora del alba: se cambia sola por «primera»,
+;     «segunda», «cuarta»… según el número horas_alba de numeros.cfg, así que
+;     si cambias ese número el texto sigue diciendo la verdad;
+;   · las líneas que empiezan por punto y coma (como esta) son notas: no salen
+;     en el juego, y las líneas en blanco tampoco.
+;
+; Si este fichero falta, está vacío o no se puede leer, sale la frase de
+; abajo (la misma que lleva el juego dentro): nunca se queda la portada sin
+; texto.
+
+Mete la bola por los raíles. Cada campanada da vela. A la {hora} hora, amanece.

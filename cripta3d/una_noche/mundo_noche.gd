@@ -51,9 +51,19 @@ extends "res://cripta3d/grande/mundo_grande.gd"
 
 const Noche := preload("res://cripta3d/prueba/noche.gd")
 const RUTA_CANDELERO := "res://cripta3d/una_noche/mundo/candelero.gd"
+## LOS MÓDULOS DE LA DEMO. Un módulo de aquí con el MISMO nombre que uno de
+## siempre lo sustituye solo en la demo (se mira antes que en la mesa grande y
+## que en la cripta de siempre). Lo normal es que herede del de siempre y cambie
+## solo lo suyo, con un interruptor de `numeros.cfg` que, apagado, deja todo
+## como estaba.
+const RUTA_NOCHE := "res://cripta3d/una_noche/mundo/%s.gd"
 
 ## La noche que se enseña (vale una ReglasNoche); null = sala quieta.
 var noche: Noche = null
+## El lector de `numeros.cfg` (un `Numeros`), para que los módulos pregunten sus
+## interruptores con `interruptor()`. null = sin números: cada uno, su valor por
+## defecto.
+var numeros: Object = null
 ## s; por debajo, vela baja.
 var umbral_baja := 20.0
 
@@ -91,6 +101,7 @@ const _ALBA := 3
 const _APAGADA := 4
 
 var _candelero: Object = null
+var _disco: Object = null
 ## Si se ve el candelero (lo esconde la escena con `vela_2d`).
 var _candelero_visto := true
 ## La base, guardada al montar.
@@ -113,6 +124,25 @@ var _desde_apagado := 0.0
 var _t := 0.0
 var _dura := 1.0
 
+func _cargar_modulo(nombre: String, ruta: String = "") -> void:
+	if ruta == "" and ResourceLoader.exists(RUTA_NOCHE % nombre):
+		ruta = RUTA_NOCHE % nombre
+	super._cargar_modulo(nombre, ruta)
+
+## La escena le da al mundo sus reglas y sus números (una línea, en
+## `una_noche.gd::_nuevo_mundo`). Se puede llamar más de una vez.
+func enchufar_noche(la_noche: Noche, los_numeros: Object) -> void:
+	noche = la_noche
+	numeros = los_numeros
+
+## Lo que diga `numeros.cfg` en [apartado] clave, si hay números enchufados y
+## traen esa clave; si no, `por_defecto`. Los módulos lo preguntan en cada
+## cuadro: los números se releen al empezar cada noche.
+func interruptor(apartado: String, clave: String, por_defecto: bool) -> bool:
+	if numeros == null or not numeros.has_method("dame"):
+		return por_defecto
+	return bool(numeros.call("dame", apartado, clave, por_defecto))
+
 func montar(la_mesa: MesaCripta) -> void:
 	super.montar(la_mesa)
 	_guardar_base()
@@ -120,12 +150,17 @@ func montar(la_mesa: MesaCripta) -> void:
 	_candelero = modulos.get("candelero")
 	if _candelero != null and not _candelero_visto:
 		_candelero.call("ver", false)
+	# La campana del suelo (`mundo/disco.gd`): un módulo que solo tiene la demo.
+	_cargar_modulo("disco")
+	_disco = modulos.get("disco")
 	if noche != null:
 		reiniciar_noche()
 
 func actualizar(delta: float) -> void:
 	super.actualizar(delta)
 	_llevar_luz(delta)
+	if _disco != null:
+		_disco.call("actualizar", delta)
 	if _candelero != null:
 		_pasar_al_candelero()
 		_candelero.call("actualizar", delta)
@@ -134,6 +169,14 @@ func poner_calidad(n: int) -> void:
 	super.poner_calidad(n)
 	if _candelero != null and _candelero.has_method("calidad"):
 		_candelero.call("calidad", calidad)
+	if _disco != null and _disco.has_method("calidad"):
+		_disco.call("calidad", calidad)
+
+## Por cuánto multiplica su luz lo que no debe oscurecerse con la sala (el
+## candelero, el disco): lo contrario de lo que la sala baja la exposición, y
+## menos con la noche terminada.
+func luz_compensada() -> float:
+	return 1.0 / maxf(_luz, 0.05) * lerpf(1.0, BRILLO_APAGADO, _apagado)
 
 # ------------------------------------------------------------------ los sucesos
 
@@ -142,9 +185,14 @@ func encender() -> void:
 	if _candelero != null:
 		_candelero.call("encender")
 
-## Jirón de la campana al cirio, la esquila voltea.
+## La campana suena: el disco se vacía, y un jirón va del disco de la planta de la
+## bola (con `[sala] disco = false`, de la campana grande o de la esquila) al
+## cirio; la esquila voltea.
 func toque(segundos: float) -> void:
+	if _disco != null:
+		_disco.call("toque")
 	if _candelero != null:
+		_pasar_al_candelero()
 		_candelero.call("toque", segundos)
 
 ## Chispas que caen de la esquila.
@@ -175,6 +223,8 @@ func apagar() -> void:
 
 ## Todo como al empezar: cirio sin llama, penumbra (sin noche, la luz de base).
 func reiniciar_noche() -> void:
+	if _disco != null:
+		_disco.call("reiniciar")
 	if _candelero != null:
 		_pasar_al_candelero()
 		_candelero.call("reiniciar")
@@ -341,6 +391,12 @@ func _pasar_al_candelero() -> void:
 	var c := _candelero
 	c.set("compensa", 1.0 / maxf(_luz, 0.05))
 	c.set("brillo", lerpf(1.0, BRILLO_APAGADO, _apagado))
+	# La campanilla colgada junto al cirio, y de dónde sale el jirón del toque.
+	c.set("campanilla", interruptor("sala", "campanilla", false))
+	var del_disco := _disco != null and int(_disco.call("visibles")) > 0
+	c.set("disco", del_disco)
+	if del_disco:
+		c.set("origen_jiron", _disco.call("punto_jiron"))
 	if noche == null:
 		c.set("alto", 1.0)
 		c.set("carga", 0.0)

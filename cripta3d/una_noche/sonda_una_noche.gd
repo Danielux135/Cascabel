@@ -43,6 +43,14 @@ extends SceneTree
 ## apagado, su caja, la campanilla y las velitas) y (20) que lo que se vigila de
 ## «nunca pasa» se ha llegado a mirar, y la noche sin manos con tope.
 ##
+## Y las del 11-dic, los interruptores nuevos: (a) la portada que sale de
+## `portada.txt` (con un texto de la sonda en su propio fichero, para que no se ponga
+## roja el día que se cambie la frase de verdad), (6) «la primera hora» del cartel de
+## fin, (11) el acceso VER_EL_ALBA.bat y (22) cada interruptor de [ayuda], [pantalla]
+## y [sala] con el valor de hoy (el de `numeros.cfg`) y con el contrario (el de
+## `BASE`, que es la demo del 7-dic y lo que miran todos los bloques de arriba): que
+## llega a la escena y que hace lo que dice.
+##
 ## Y (21) EL AVISO DEL FICHERO ESTROPEADO: si el fichero de números se deja mal
 ## escrito con el juego abierto, la primera ENTER del cartel de fin (o la primera
 ## D, F, O o ENTER de la portada) no empieza la noche, sino que enseña el error. El
@@ -96,11 +104,25 @@ const P_ANIMA := "CADA LLAMA AZUL ES UN ÁNIMA · CON SEIS SE CUMPLE UNA HORA"
 const P_LANZAR := "MANTÉN ESPACIO PARA LANZAR LA BOLA"
 const P_ALBA := "SI CUMPLES LA PRÓXIMA HORA, AMANECE"
 const PIE_ERROR := "Corrige el fichero de números y vuelve a elegir quién juega."
+## (11) El acceso para ver el alba (la copia de numeros.cfg con `horas_alba = 1`).
+const BAT_ALBA := "res://cripta3d/una_noche/VER_EL_ALBA.bat"
+const NUMEROS_REAL := "res://cripta3d/una_noche/numeros.cfg"
+## (a) y (22) El texto de portada de la sonda, en SU fichero (dentro de `SOLO_AQUI`):
+## con `horas_alba` = 3 de `BASE`, `{hora}` sale «tercera». Nada de lo de aquí es de
+## `portada.txt`: la frase de verdad se puede cambiar sin que la sonda se entere.
+const PORTADA_SONDA := "C:/dev/cascabel-rumbo/una_noche/sonda/portada_sonda.txt"
+const PORTADA_NO_EXISTE := "C:/dev/cascabel-rumbo/una_noche/sonda/portada_que_no_existe.txt"
+const P_SONDA_1 := "SONDA: mete la bola por los raíles."
+const P_SONDA_2_BRUTO := "A la {hora} hora amanece, y {hora} es {hora}."
+const P_SONDA_2 := "A la tercera hora amanece, y tercera es tercera."
+## La frase de serie de la portada (la del encargo del 11-dic), con la hora que falte.
+const PORTADA_SERIE := "Mete la bola por los raíles. Cada campanada da vela. A la %s hora, amanece."
 ## La explicación de debajo de «ESC · DEJAR LA NOCHE» (el cartel la parte por « — »).
 const PAUSA_EXPLICA := "Si la dejas, vuelves a la portada y esta noche no cuenta para tu mejor noche."
-## (14) La pista de ARMADA: la de siempre (la tocan todos) y las que dicen cuáles no.
+## (14) La pista de ARMADA: la de siempre (la tocan todos) y las que dicen cuáles no
+## (la de hoy sale de numeros.cfg: no la tocan la ESCALERA ni, desde el 11-dic, la ESCALINATA).
 const P_ARMADA_TODOS := "ARMADA · EL PRÓXIMO RAÍL QUE COMPLETES LA TOCA"
-const P_ARMADA_HOY := "ARMADA · COMPLETA UN RAÍL Y LA TOCAS · NO VALE ESCALERA"
+const P_ARMADA_HOY := "ARMADA · COMPLETA UN RAÍL Y LA TOCAS · NO VALEN ESCALERA NI ESCALINATA"
 ## La de la escena de la sonda: sus números (`BASE`) solo dejan tocar a cinco raíles,
 ## así que ahí no la tocan ni el ALTAR ni la ESCALERA, diga lo que diga numeros.cfg.
 const P_ARMADA_ESCENA := "ARMADA · COMPLETA UN RAÍL Y LA TOCAS · NO VALEN ALTAR NI ESCALERA"
@@ -141,7 +163,11 @@ const BASE := [
 	["sonido", "toque_mediano_s", "8.0"], ["sonido", "toque_grande_s", "20.0"],
 	["sonido", "campanas_db", "0.0"], ["sonido", "esquila_db", "0.0"], ["sonido", "vela_db", "0.0"],
 	["fin", "apagado", "1.0"], ["fin", "espera", "0.5"],
-	["ayuda", "pistas_noches", "3"], ["ayuda", "vela_2d", "false"],
+	["ayuda", "pistas_noches", "3"], ["ayuda", "pistas_campana", "true"], ["ayuda", "vela_2d", "false"],
+	# Los interruptores del 11-dic, AL REVÉS de numeros.cfg: la demo del 7-dic, que es lo
+	# que miran todos los bloques de esta sonda. El bloque (22) prueba los de hoy.
+	["pantalla", "letrero_campana", "true"], ["pantalla", "segundos_vela", "true"],
+	["sala", "disco", "false"], ["sala", "bocas_arden", "false"], ["sala", "campanilla", "true"],
 ]
 
 var inst: UnaNoche = null
@@ -201,6 +227,11 @@ var _vela_casos: Dictionary = {}
 ## caja del candelero].
 var _trazar := false
 var _traza: Array = []
+## (22) Mientras `_mirar_destellos`, los textos de los destellos que había en la pantalla
+## de la prueba justo antes de dibujar: lo que se ve de verdad, no lo que nace entre dos
+## fotogramas y se quita antes de dibujarse.
+var _mirar_destellos := false
+var _destellos_dibujados: Dictionary = {}
 
 func _initialize() -> void:
 	_correr()
@@ -423,6 +454,9 @@ func _vigilar() -> void:
 func _al_dibujar() -> void:
 	if inst == null or not is_instance_valid(inst) or inst._cargando or inst._vista == null:
 		return
+	if _mirar_destellos:
+		for dd: Dictionary in inst._vista._destellos:
+			_destellos_dibujados[str(dd["texto"])] = true
 	if inst._mundo_n == null or inst._mundo_n._candelero == null or inst._camara_grande == null:
 		return
 	var estado: int = inst._estado
@@ -736,11 +770,16 @@ func _camara_arriba() -> void:
 ## Los textos del cartel de fin de una noche inventada: `h` horas, `parte` de las
 ## ánimas de la hora, sin alba, 10 s de noche, y `previo` como récord de quien juega
 ## (`persona`).
-func _frases_fin(h: int, parte: float, previo: Dictionary, persona: String = "SONDA") -> PackedStringArray:
+func _frases_fin(h: int, parte: float, previo: Dictionary, persona: String = "SONDA", alba_en: int = 0) -> PackedStringArray:
 	var r := inst._reglas
+	var alba_antes: int = r.horas_alba
 	r.horas_cumplidas = h
 	r.animas = parte * r.animas_por_hora
 	r.alba = false
+	# Con `alba_en`, una noche que amaneció en esa hora.
+	if alba_en > 0:
+		r.horas_alba = alba_en
+		r.alba = true
 	r.reloj = 10.0
 	r.toques = 0
 	var personas := {}
@@ -749,6 +788,8 @@ func _frases_fin(h: int, parte: float, previo: Dictionary, persona: String = "SO
 	inst._records = {"personas": personas, "ultima": "", "tres_horas": false}
 	inst._persona = persona
 	inst._preparar_fin()
+	r.horas_alba = alba_antes
+	r.alba = false
 	return inst._fin_parrafos.duplicate()
 
 ## La cabecera y los renglones de una grabación.
@@ -869,6 +910,152 @@ func _foto_cartel() -> String:
 		str(Prueba.Estado.find_key(inst._estado)), str(inst._vista.hay_cartel()), str(inst._fin_cartel),
 		str(inst._fin_corre), inst._vista._titulo, str(_parrafos()), inst._vista._pie, str(inst._vista._opciones)]
 
+## (a) y (22) Escribe el texto de portada de la sonda, en su propio fichero.
+func _escribir_portada(texto: String) -> void:
+	var f := FileAccess.open(PORTADA_SONDA, FileAccess.WRITE)
+	f.store_string(texto)
+	f.close()
+
+## (22) Lo que dice un interruptor de numeros.cfg a través del mundo de la demo (que es
+## por donde lo preguntan los módulos de la sala). null si el mundo no sabe contestar.
+func _interruptor(apartado: String, clave: String, por_defecto: bool) -> Variant:
+	if inst == null or inst._mundo_n == null or not inst._mundo_n.has_method("interruptor"):
+		return null
+	return inst._mundo_n.call("interruptor", apartado, clave, por_defecto)
+
+## (22) ¿Se está pintando la penumbra del bloque «CAMPANA MAYOR» (abajo a la izquierda)?
+## Es la única que lleva su rectángulo, y la dibuja `_dibujar_campana`.
+func _bloque_campana_pintado() -> bool:
+	var m := inst.marcador
+	var lienzo: Vector2 = m.size
+	var x0: float = Marcador.MARGEN
+	var y0: float = lienzo.y - Marcador.ABAJO - 19.0 - 9.0
+	var w: float = m._ancho_esquina(lienzo)
+	for v: Vector4 in m._cajas:
+		if absf(v.x - x0) < 0.5 and absf(v.y - y0) < 0.5 and absf(v.z - w) < 0.5 and absf(v.w - 30.0) < 0.5:
+			return true
+	return false
+
+## (a) y (22) Lo que mide el cartel que se pinta ahora, como lo cuenta `_dibujar_cartel`
+## (copiado de su cuenta: si cambia, esto se tiene que parecer). Se compara con el alto
+## del lienzo: pasado, el cartel se sale por abajo.
+func _alto_del_cartel() -> float:
+	var v := inst._vista
+	var titulos: PackedStringArray = v._renglones(v._letra_titulo, v.TITULO, v._titulo, v.ANCHO_TEXTO)
+	var alto: float = v.RELLENO + 26.0 * float(titulos.size()) + 6.0
+	for pa in v._parrafos:
+		var ls: PackedStringArray = v._renglones(v._letra_texto, v.MED, pa, v.ANCHO_TEXTO)
+		alto += v.RENGLON * float(ls.size()) + 7.0
+	var tecla_ancho := 0.0
+	for op in v._opciones:
+		tecla_ancho = maxf(tecla_ancho, v._ancho(v._letra_nombre, v.PEQ + 1, op[0]))
+	var x_op := maxf(tecla_ancho + 14.0, 24.0) + 12.0
+	if not v._opciones.is_empty():
+		alto += 14.0
+		for op in v._opciones:
+			var cab: PackedStringArray = v._renglones(v._letra_nombre, v.MED, op[1], v.ANCHO_TEXTO - x_op)
+			var expl := PackedStringArray()
+			if op[2] != "":
+				expl = v._renglones(v._letra_texto, v.DESC, op[2], v.ANCHO_TEXTO - x_op)
+			alto += 18.0 * float(cab.size()) + v.RENGLON_DESC * float(expl.size()) + 9.0
+	if v._pie != "":
+		alto += 22.0
+	return alto + v.RELLENO - 9.0
+
+## (a) y (22) La portada con `texto` en el fichero de la sonda, con los números de `BASE`:
+## los párrafos que enseña.
+func _portada_con_texto(texto: String) -> PackedStringArray:
+	_escribir_portada(texto)
+	inst._ruta_portada = PORTADA_SONDA
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(3)
+	return _parrafos().duplicate()
+
+## (22) Una noche de INVITADO con los interruptores de HOY (`hoy`: los de numeros.cfg) o
+## con los del 7-dic (los de `BASE`), y lo que hace cada uno. Acaba en la portada.
+func _interruptores(hoy: bool, cambios: Dictionary) -> void:
+	var que := "de hoy" if hoy else "del 7-dic"
+	var al_reves := not hoy
+	_escribir_cfg(cambios)
+	inst._ruta_portada = UnaNoche.RUTA_PORTADA
+	inst._ir_a_quien()
+	await _cuadros(3)
+	await _pulsar(KEY_O)
+	await _cuadros(3)
+	_ok(_jugando() and inst._persona == "INVITADO" and inst._con_pistas,
+		"(22) con los interruptores %s, la O empieza una noche de INVITADO, con pistas (%s, %s)" % [que, inst._persona, str(inst._con_pistas)])
+	# --- llegan a la escena
+	_ok(inst._pistas_campana == al_reves and inst._letrero_campana == al_reves and inst._segundos_vela == al_reves,
+		"(22) %s: pistas_campana, letrero_campana y segundos_vela llegan a la escena: se esperaba %s en los tres y salió %s, %s, %s" % [
+		que, str(al_reves), str(inst._pistas_campana), str(inst._letrero_campana), str(inst._segundos_vela)])
+	_ok(inst.marcador.con_campana == al_reves,
+		"(22) %s: el marcador sabe si lleva el bloque de la campana: se esperaba %s y salió %s" % [que, str(al_reves), str(inst.marcador.con_campana)])
+	# --- las pistas: con pistas_campana en false solo salen la de lanzar y el aviso del alba
+	inst._pistas_dadas.clear()
+	inst._pistas_cola.clear()
+	for tx: String in [UnaNoche.PISTA_CARGA, UnaNoche.PISTA_ARMADA, UnaNoche.PISTA_TOQUE, UnaNoche.PISTA_BOLA,
+			UnaNoche.PISTA_ANIMA, P_LANZAR]:
+		inst._pista(tx)
+	inst._pista(UnaNoche.AVISO_ALBA, true)
+	var dadas := PackedStringArray()
+	for k in inst._pistas_dadas:
+		dadas.append(str(k))
+	_dato("(22) %s: pistas que entran de las siete: %s" % [que, str(dadas)])
+	if hoy:
+		_ok(dadas.size() == 2 and dadas.has(P_LANZAR) and dadas.has(P_ALBA),
+			"(22) con pistas_campana = false solo entran la de lanzar y el aviso del alba; entraron %s" % str(dadas))
+	else:
+		_ok(dadas.size() == 7 and dadas.has(UnaNoche.PISTA_CARGA) and dadas.has(UnaNoche.PISTA_ARMADA)
+			and dadas.has(UnaNoche.PISTA_TOQUE) and dadas.has(UnaNoche.PISTA_BOLA) and dadas.has(UnaNoche.PISTA_ANIMA),
+			"(22) con pistas_campana = true entran las siete (las cinco de la campaña, la de lanzar y el aviso del alba); entraron %s" % str(dadas))
+	inst._quitar_pistas()
+	inst._pistas_dadas.clear()
+	# --- el bloque de la campana, abajo a la izquierda
+	inst.marcador.queue_redraw()
+	await _cuadros(3)
+	_ok(_bloque_campana_pintado() == al_reves,
+		"(22) %s: el bloque «CAMPANA MAYOR» %s: se esperaba %s y salió %s" % [
+		que, "se pinta" if al_reves else "no se pinta", str(al_reves), str(_bloque_campana_pintado())])
+	# --- los «+N s» y «−N s» de la vela; «HORA n CUMPLIDA» y «ALBA» se quedan
+	_destellos_dibujados.clear()
+	_mirar_destellos = true
+	inst._vista.destello("+16 s", Color.WHITE)
+	inst._noche.vela_golpe.emit(-3.0)
+	inst._vista.destello("HORA 1 CUMPLIDA", Color.WHITE)
+	inst._vista.destello("ALBA", Color.WHITE)
+	await _cuadros(6)
+	_mirar_destellos = false
+	_dato("(22) %s: destellos que se llegaron a dibujar: %s" % [que, str(_destellos_dibujados.keys())])
+	_ok(_destellos_dibujados.has("HORA 1 CUMPLIDA") and _destellos_dibujados.has("ALBA"),
+		"(22) %s: «HORA 1 CUMPLIDA» y «ALBA» se dibujan siempre: %s" % [que, str(_destellos_dibujados.keys())])
+	_ok(_destellos_dibujados.has("+16 s") == al_reves and _destellos_dibujados.has("−3 s") == al_reves,
+		"(22) %s: «+16 s» y «−3 s» %s: salió %s" % [que, "se dibujan" if al_reves else "no se dibujan", str(_destellos_dibujados.keys())])
+	# --- la campanilla del candelero, y lo que dicen los módulos de la sala
+	var cand: Object = inst._mundo_n._candelero
+	_ok(cand != null and bool(cand.get("campanilla")) == al_reves,
+		"(22) %s: [sala] campanilla llega al candelero: se esperaba %s" % [que, str(al_reves)])
+	if cand != null and cand.has_method("esquila_a_la_vista"):
+		var a_la_vista: bool = bool(cand.call("esquila_a_la_vista"))
+		if hoy:
+			_ok(not a_la_vista, "(22) con campanilla = false la campanilla no está a la vista (esquila_a_la_vista() = %s)" % str(a_la_vista))
+		elif _candelero_se_ve():
+			_ok(a_la_vista, "(22) con campanilla = true, y el candelero a la vista, la campanilla está a la vista (esquila_a_la_vista() = %s)" % str(a_la_vista))
+		else:
+			_dato("(22) NO COMPROBADO: con campanilla = true el candelero no se ve en esta vista, así que no se puede pedir que la campanilla esté a la vista")
+	else:
+		_ok(false, "(22) %s: falta `candelero.esquila_a_la_vista()` (la escribe DISCO): sin ella no se comprueba que la campanilla se esconde" % que)
+	var v_disco: Variant = _interruptor("sala", "disco", al_reves)
+	var v_bocas: Variant = _interruptor("sala", "bocas_arden", al_reves)
+	var v_camp: Variant = _interruptor("sala", "campanilla", hoy)
+	_ok(v_disco != null and v_disco == hoy and v_bocas == hoy and v_camp == al_reves,
+		"(22) %s: el mundo contesta lo que dice numeros.cfg en [sala]: disco %s, bocas_arden %s y campanilla %s; se esperaba %s, %s y %s" % [
+		que, str(v_disco), str(v_bocas), str(v_camp), str(hoy), str(hoy), str(al_reves)])
+	# --- cómo se ve, con la mesa jugando un rato
+	await _segundos(1.5)
+	await _capturar("interruptores_hoy" if hoy else "interruptores_7dic")
+	await _a_la_portada()
+
 func _ultimo_parrafo() -> String:
 	var p := _parrafos()
 	return p[p.size() - 1] if p.size() > 0 else ""
@@ -921,6 +1108,33 @@ func _correr() -> void:
 	var bat := FileAccess.get_file_as_string(BAT)
 	_ok(bat != "" and bat.find("/wait") < 0, "(11) JUGAR_UNA_NOCHE.bat abre el juego sin /wait")
 	_ok(bat.find("No encuentro Godot") >= 0, "(11) el .bat sigue diciendo si no encuentra Godot")
+	# VER_EL_ALBA.bat: existe, abre la escena de la demo, le pasa `--numeros=` con la COPIA
+	# (no el fichero de verdad), no se queda esperando al juego y la copia que saca lleva el
+	# alba en la primera hora. Se ensaya su cambio con el numeros.cfg de hoy.
+	var alba_bat := FileAccess.get_file_as_string(BAT_ALBA)
+	_ok(alba_bat != "", "(11) VER_EL_ALBA.bat existe y se puede leer")
+	_ok(alba_bat.find("res://cripta3d/una_noche/una_noche.tscn") >= 0,
+		"(11) VER_EL_ALBA.bat abre la escena de la demo (una_noche.tscn)")
+	_ok(alba_bat.find("\"--numeros=%ALBA_COPIA%\"") >= 0 and alba_bat.find("set \"ALBA_COPIA=%TEMP%") >= 0,
+		"(11) VER_EL_ALBA.bat le pasa --numeros= con la copia de la carpeta temporal")
+	_ok(alba_bat.find("--numeros=%ALBA_ORIGINAL%") < 0 and alba_bat.find("WriteAllText($env:ALBA_ORIGINAL") < 0,
+		"(11) VER_EL_ALBA.bat no escribe ni apunta el juego al numeros.cfg de verdad")
+	_ok(alba_bat.find("/wait") < 0 and alba_bat.find("No encuentro Godot") >= 0 and alba_bat.find("horas_alba = 1") >= 0,
+		"(11) VER_EL_ALBA.bat no espera al juego, dice si no encuentra Godot y pone horas_alba = 1")
+	var real_txt := FileAccess.get_file_as_string(NUMEROS_REAL)
+	var cambio := RegEx.create_from_string("(?m)^horas_alba[ \\t]*=[^\\r\\n]*")
+	_ok(cambio.search_all(real_txt).size() == 1,
+		"(11) numeros.cfg tiene UNA línea que empieza por horas_alba (la que cambia el .bat): %d" % cambio.search_all(real_txt).size())
+	var copia_alba := cambio.sub(real_txt, "horas_alba = 1", true)
+	var ruta_copia := SOLO_AQUI.path_join("numeros_alba_de_prueba.cfg")
+	var fc := FileAccess.open(ruta_copia, FileAccess.WRITE)
+	fc.store_string(copia_alba)
+	fc.close()
+	var n_alba := Numeros.new()
+	var copia_bien := n_alba.leer(ruta_copia)
+	_ok(copia_bien and int(n_alba.dame("horas", "horas_alba", 0)) == 1 and copia_alba != real_txt,
+		"(11) la copia que saca VER_EL_ALBA.bat se lee bien y lleva horas_alba = 1 (error «%s»)" % n_alba.error)
+	DirAccess.remove_absolute(ruta_copia)
 
 	# --- (b) con el fichero de números roto
 	_escribir_cfg({}, "vela.baja")
@@ -997,8 +1211,70 @@ func _correr() -> void:
 	await _cuadros(30)
 	await _capturar("portada")
 	_ok(inst._estado == Prueba.Estado.QUIEN and inst._vista.hay_cartel(), "(a) portada con cartel")
-	var par := _parrafos()
-	_ok(par.size() > 0 and par[0] == "Que no se apague la vela.", "(a) primera línea de la portada: %s" % str(par))
+	# El texto de VERDAD (portada.txt): solo su forma, no sus palabras (se puede cambiar
+	# sin que esto se ponga rojo). Que se lee, que la hora se ha cambiado y que ni el
+	# párrafo de antes ni el de «si cumples la…» salen.
+	var par_real := _parrafos().duplicate()
+	_ok(inst._ruta_portada == UnaNoche.RUTA_PORTADA and FileAccess.file_exists(UnaNoche.RUTA_PORTADA),
+		"(a) sin --portada=, la portada lee portada.txt (%s)" % inst._ruta_portada)
+	_ok(par_real.size() > 0 and par_real[0].strip_edges() != "" and not _hay_parrafo("{hora}")
+		and not par_real[0].begins_with(";") and not _hay_parrafo("Si cumples la") and not _hay_parrafo("Que no se apague la vela."),
+		"(a) la portada de verdad abre con el texto de portada.txt, con la hora ya cambiada y sin lo de antes: %s" % str(par_real))
+	_dato("(a) la portada de verdad dice: %s" % str(par_real))
+	# Desde aquí, el texto de la sonda en su fichero: lo primero que se lee es lo suyo, en
+	# su orden, con {hora} cambiada por «tercera» (BASE: horas_alba = 3), y sin notas.
+	var par := await _portada_con_texto("; una nota\n\n" + P_SONDA_1 + "\r\n   \n; otra nota\n" + P_SONDA_2_BRUTO + "\n")
+	await _capturar("portada_de_la_sonda")
+	_ok(par.size() > 2 and par[0] == P_SONDA_1 and par[1] == P_SONDA_2,
+		"(a) lo primero de la portada es el texto del fichero, en su orden y con la hora cambiada: %s" % str(par))
+	_ok(not _hay_parrafo("Que no se apague la vela.") and not _hay_parrafo("Si cumples la") and not _hay_parrafo("{hora}"),
+		"(a) ni el párrafo de antes ni el de «si cumples la…» ni {hora} sin cambiar: %s" % str(par))
+	par = await _portada_con_texto("\uFEFF" + P_SONDA_1)
+	_ok(par.size() > 0 and par[0] == P_SONDA_1, "(a) una marca de orden de bytes al principio del fichero no se cuela en el texto: «%s»" % (par[0] if par.size() > 0 else ""))
+	# Los casos que acaban en la frase de serie: sin fichero, vacío y solo notas.
+	var serie := PORTADA_SERIE % "tercera"
+	inst._ruta_portada = PORTADA_NO_EXISTE
+	inst._ir_a_quien()
+	await _cuadros(3)
+	await _capturar("portada_de_serie")
+	var par_serie := _parrafos().duplicate()
+	_ok(par_serie.size() > 0 and par_serie[0] == serie,
+		"(a) con un --portada= que no existe sale la frase de serie, con la hora cambiada: «%s»" % (par_serie[0] if par_serie.size() > 0 else ""))
+	var alto_serie := _alto_del_cartel()
+	_dato("(a) la portada de serie mide %.0f px de alto en un lienzo de %s" % [alto_serie, str(inst._vista.size)])
+	_ok(alto_serie <= minf(inst._vista.size.y, 1080.0) - 12.0,
+		"(a) la portada de serie cabe entera en 1920x1080 (mide %.0f px, con 12 de margen sobre %.0f)" % [alto_serie, minf(inst._vista.size.y, 1080.0)])
+	par = await _portada_con_texto("")
+	_ok(par.size() > 0 and par[0] == serie, "(a) un fichero vacío cae en la frase de serie: «%s»" % (par[0] if par.size() > 0 else ""))
+	par = await _portada_con_texto("; solo notas\n; y más notas\n")
+	_ok(par.size() > 0 and par[0] == serie, "(a) un fichero de solo notas cae en la frase de serie: «%s»" % (par[0] if par.size() > 0 else ""))
+	# Como mucho tres líneas, y una línea larguísima se recorta con «…».
+	par = await _portada_con_texto("uno\ndos\ntres\ncuatro\ncinco\n")
+	_ok(par.size() > 2 and par[0] == "uno" and par[1] == "dos" and par[2] == "tres" and not _hay_parrafo("cuatro"),
+		"(a) como mucho tres líneas del fichero: %s" % str(par))
+	par = await _portada_con_texto("palabra ".repeat(60).strip_edges())
+	_ok(par.size() > 0 and par[0].length() <= UnaNoche.PORTADA_LETRAS and par[0].ends_with("…"),
+		"(a) una línea larguísima se recorta a %d letras con «…»: %d letras, acaba en «%s»" % [
+		UnaNoche.PORTADA_LETRAS, par[0].length() if par.size() > 0 else -1, par[0].right(3) if par.size() > 0 else ""])
+	# El peor caso: tres líneas de las más largas que dejan pasar. Tiene que caber entero.
+	var larga := "campanada ".repeat(30).substr(0, UnaNoche.PORTADA_LETRAS - 1).strip_edges()
+	par = await _portada_con_texto(larga + "\n" + larga + "\n" + larga + "\n")
+	await _capturar("portada_tres_largas")
+	var alto_3 := _alto_del_cartel()
+	_dato("(a) la portada con tres líneas de %d letras mide %.0f px de alto" % [larga.length(), alto_3])
+	_ok(par.size() > 2 and alto_3 <= minf(inst._vista.size.y, 1080.0) - 12.0,
+		"(a) el peor caso (tres líneas largas) cabe entero en 1920x1080: %d párrafos, %.0f px" % [par.size(), alto_3])
+	DirAccess.remove_absolute(PORTADA_SONDA)
+	# --portada=RUTA: lo que vale cada forma de pasarla.
+	_ok(inst._ruta_portada_de(PackedStringArray(["--numeros=C:/x/n.cfg", "--registro=C:/x"])) == UnaNoche.RUTA_PORTADA
+		and inst._ruta_portada_de(PackedStringArray(["--numeros=C:/x/n.cfg", "--portada=C:/x/otra.txt"])) == "C:/x/otra.txt"
+		and inst._ruta_portada_de(PackedStringArray(["--portada="])) == UnaNoche.RUTA_PORTADA,
+		"(a) --portada=RUTA cambia el fichero de la portada; sin ella, o vacía, vale portada.txt")
+	# Y se vuelve al de verdad para el resto de la sonda.
+	inst._ruta_portada = UnaNoche.RUTA_PORTADA
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(30)
 	_ok(_hay_parrafo(UnaNoche.INSTRUCCIONES), "(a) la portada lleva las instrucciones")
 	_ok(not _hay_parrafo("error"), "(a) con números buenos la portada no habla de errores")
 	_ok(_opcion("D") == "DANIEL" and _opcion("F") == "FÁTIMA", "(a) opciones D y F: %s" % str(inst._vista._opciones))
@@ -1642,7 +1918,7 @@ func _correr() -> void:
 	var armadas := {"hoy": _armada_con(tocan_hoy), "todos": _armada_con(_todos_los_railes(true)),
 		"ninguno": _armada_con(_todos_los_railes(false)), "uno": _armada_con(tocan_uno), "tres": _armada_con(tocan_tres)}
 	_dato("(14) la pista de ARMADA: %s" % str(armadas))
-	_ok(armadas["hoy"] == P_ARMADA_HOY, "(14) con los números de hoy nombra el que no la toca (la ESCALERA; el ALTAR sí, desde el 10-dic): «%s»" % armadas["hoy"])
+	_ok(armadas["hoy"] == P_ARMADA_HOY, "(14) con los números de hoy nombra los que no la tocan (la ESCALERA y, desde el 11-dic, la ESCALINATA; el ALTAR sí, desde el 10-dic): «%s»" % armadas["hoy"])
 	_ok(armadas["todos"] == P_ARMADA_TODOS, "(14) si la tocan todos, la de siempre: «%s»" % armadas["todos"])
 	_ok(armadas["ninguno"] == "", "(14) si no la toca ninguno, ninguna pista: «%s»" % armadas["ninguno"])
 	_ok(armadas["uno"] == P_ARMADA_UNO and armadas["tres"] == P_ARMADA_POCOS,
@@ -1728,6 +2004,20 @@ func _correr() -> void:
 		"(6) 2 horas, falta 1: «%s»" % (h2_1[1] if h2_1.size() > 1 else ""))
 	var h2_0 := _frases_fin(2, 0.0, {})
 	_ok(h2_0.size() > 1 and h2_0[1] == "Cumpliste 2 horas.", "(6) 2 horas sin ánimas: «%s»" % (h2_0[1] if h2_0.size() > 1 else ""))
+	# Con el alba: «las 3 horas», pero con el alba en la primera «la primera hora», no «las 1 horas».
+	var alba_1 := _frases_fin(1, 0.0, {}, "SONDA", 1)
+	var alba_1_mas := _frases_fin(3, 0.0, {}, "SONDA", 1)
+	var alba_3 := _frases_fin(3, 0.0, {}, "SONDA", 3)
+	var alba_3_mas := _frases_fin(5, 0.0, {}, "SONDA", 3)
+	var alba_2 := _frases_fin(2, 0.0, {}, "SONDA", 2)
+	_ok(alba_1.size() > 1 and alba_1[1] == "Cumpliste la primera hora.",
+		"(6) con el alba en la primera hora: «%s»" % (alba_1[1] if alba_1.size() > 1 else ""))
+	_ok(alba_1_mas.size() > 1 and alba_1_mas[1] == "Cumpliste la primera hora y 2 más.",
+		"(6) con el alba en la primera hora y 2 de más: «%s»" % (alba_1_mas[1] if alba_1_mas.size() > 1 else ""))
+	_ok(alba_3.size() > 1 and alba_3[1] == "Cumpliste las 3 horas." and alba_2.size() > 1 and alba_2[1] == "Cumpliste las 2 horas.",
+		"(6) con otras cifras, como siempre: «%s» y «%s»" % [(alba_3[1] if alba_3.size() > 1 else ""), (alba_2[1] if alba_2.size() > 1 else "")])
+	_ok(alba_3_mas.size() > 1 and alba_3_mas[1] == "Cumpliste las 3 horas y 2 más.",
+		"(6) con el alba en la tercera y 2 de más: «%s»" % (alba_3_mas[1] if alba_3_mas.size() > 1 else ""))
 	var mejor := _frases_fin(0, 0.0, {"noches": 1, "mejor_horas": 0, "mejor_segundos": 80.0, "alba": false})
 	_ok("Tu mejor noche: ninguna hora, 1:20." in mejor, "(6) la mejor noche sin horas: %s" % str(mejor))
 	# (18) El INVITADO puede ser cada vez otra persona: su mejor noche es «de un
@@ -2046,6 +2336,36 @@ func _correr() -> void:
 	inst._tope_noche = 0.0
 	inst._auto_cartel = 0.4
 	inst._persona = ""
+	inst._ir_a_quien()
+	await _cuadros(2)
+
+	# --- (22) LOS INTERRUPTORES DEL 11-DIC. Seis interruptores nuevos de numeros.cfg
+	# ([ayuda] pistas_campana, [pantalla] letrero_campana y segundos_vela, [sala] disco,
+	# bocas_arden y campanilla). `BASE` lleva los del 7-dic, que es lo que miran todos los
+	# bloques de arriba; aquí se prueba una noche con los de HOY (los de numeros.cfg) y otra
+	# con los del 7-dic: que llegan a la escena y que cada uno hace lo que dice. Las
+	# grabaciones de estas dos noches se borran al acabar (lo de abajo cuenta las suyas).
+	var csv_antes_22 := _csvs()
+	var hoy_22 := {"ayuda.pistas_campana": "false", "pantalla.letrero_campana": "false",
+		"pantalla.segundos_vela": "false", "sala.disco": "true", "sala.bocas_arden": "true",
+		"sala.campanilla": "false"}
+	# La portada de verdad con los de hoy, en la captura.
+	_escribir_cfg(hoy_22)
+	inst._ruta_portada = UnaNoche.RUTA_PORTADA
+	inst._ir_a_quien()
+	await _cuadros(30)
+	await _capturar("portada_de_hoy")
+	var alto_hoy := _alto_del_cartel()
+	_dato("(22) la portada de hoy, con portada.txt: %s · %.0f px de alto" % [str(_parrafos()), alto_hoy])
+	_ok(alto_hoy <= minf(inst._vista.size.y, 1080.0) - 12.0,
+		"(22) la portada de verdad (portada.txt) cabe entera en 1920x1080: %.0f px" % alto_hoy)
+	await _interruptores(true, hoy_22)
+	await _interruptores(false, {})
+	for f in _csvs():
+		if not (f in csv_antes_22):
+			DirAccess.remove_absolute(f)
+	_ok(_csvs() == csv_antes_22, "(22) las grabaciones del bloque se han borrado: quedan %s" % str(_csvs()))
+	_escribir_cfg()
 	inst._ir_a_quien()
 	await _cuadros(2)
 

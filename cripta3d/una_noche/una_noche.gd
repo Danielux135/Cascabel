@@ -18,12 +18,18 @@ extends "res://cripta3d/grande/prueba_grande.gd"
 ##     se esconde entero y los destellos vuelven a su sitio de siempre. En la
 ##     portada y en el fin, en esas vistas sale el candelero (apagado en el fin).
 ##   · EL SONIDO de `sonido_noche.gd`: campanadas, horas, alba, cera y vela.
-##   · LA PORTADA (con las mejores noches de cada uno, de `records.gd`), LAS PISTAS
-##     de las primeras noches y EL CARTEL DE FIN. La portada es para otra persona:
-##     la cámara vuelve a SEGUIMIENTO y el marcador, a cero. OTRA NOCHE conserva
-##     la cámara; el marcador también empieza a cero.
-##   · Del marcador de siempre quedan la campana (con sus pies sacados de la tabla
-##     `tocan`) y la cifra grande, que aquí es el REPIQUE. Sin caza ni «BOLA n».
+##   · LA PORTADA (el texto de `portada.txt`, y debajo las mejores noches de cada
+##     uno, de `records.gd`), LAS PISTAS de las primeras noches y EL CARTEL DE FIN.
+##     La portada es para otra persona: la cámara vuelve a SEGUIMIENTO y el
+##     marcador, a cero. OTRA NOCHE conserva la cámara; el marcador también empieza
+##     a cero.
+##   · Del marcador de siempre queda la cifra grande, que aquí es el REPIQUE, sin
+##     caza ni «BOLA n». El bloque de la campana (con sus pies sacados de la tabla
+##     `tocan`), los «+N s» / «−N s» de la vela y las cinco pistas de la campana
+##     (carga, armada, toque, bola perdida y ánimas) ya NO salen de serie: cada uno
+##     vuelve con su interruptor de `numeros.cfg` (`[pantalla] letrero_campana`,
+##     `[pantalla] segundos_vela`, `[ayuda] pistas_campana`), todos a `true` es la
+##     demo del 7-dic. Salen siempre la pista de lanzar y el aviso del alba.
 ##
 ##     Godot --path <repo> res://cripta3d/una_noche/una_noche.tscn
 ##     (o `cripta3d/una_noche/JUGAR_UNA_NOCHE.bat`)
@@ -41,6 +47,7 @@ extends "res://cripta3d/grande/prueba_grande.gd"
 ## hace falta `--registro=`: sin él no juega sola (grabaría en las partidas de
 ## verdad) y se queda en la portada.
 ##   --numeros=RUTA       otro fichero de números (por defecto, `numeros.cfg`)
+##   --portada=RUTA       otro texto de portada (por defecto, `portada.txt`)
 ##   --tope-noche=S       solo con `--auto`: cada noche se apaga a los S s
 ##   --sin-pausa-foco     no pausar al perder el foco la ventana
 ##
@@ -103,6 +110,16 @@ const PIE_ERROR_FIN := "Corrige el fichero de números y pulsa ENTER."
 ## mismo en la portada y en el cartel de fin.
 const ERROR_CON_BUENOS := "El fichero de números tiene un error y se juega con los últimos buenos: %s"
 const INSTRUCCIONES :="A y D (o las flechas) mueven las palas. ESPACIO, mantenido, lanza la bola. P es la pausa. Para salir: Alt + F4."
+## EL TEXTO DE LA PORTADA, lo primero del cartel. Vive en `portada.txt` (una línea,
+## un párrafo; `{hora}` se cambia por «primera», «cuarta»…). Si el fichero falta, está
+## vacío o no se puede leer, sale esta frase, que es la de serie del fichero.
+const RUTA_PORTADA := "res://cripta3d/una_noche/portada.txt"
+const PORTADA_DE_SERIE := "Mete la bola por los raíles. Cada campanada da vela. A la {hora} hora, amanece."
+## Lo más que sale del fichero: tres párrafos, y cada uno de hasta `PORTADA_LETRAS`
+## letras (el cartel parte los renglones a 470 px, unas 65 letras cada uno: tres
+## renglones). Lo que pase se recorta con «…» para que el cartel no se salga.
+const PORTADA_LINEAS := 3
+const PORTADA_LETRAS := 180
 
 var _reglas: ReglasNoche = ReglasNoche.new()
 var _num: Numeros = Numeros.new()
@@ -111,6 +128,7 @@ var _son: SonidoNoche = null
 
 # --- opciones
 var _ruta_numeros := Numeros.RUTA_POR_DEFECTO
+var _ruta_portada := RUTA_PORTADA
 var _tope_noche := 0.0
 var _sin_pausa_foco := false
 
@@ -120,7 +138,18 @@ var _baja := 20.0
 var _fin_apagado := 1.0
 var _fin_espera := 0.5
 var _pistas_noches := 3
+## `[ayuda] pistas_campana`: las cinco pistas de la campana. `false`: solo salen la de
+## lanzar y el aviso del alba.
+var _pistas_campana := false
+## `[pantalla] letrero_campana` y `segundos_vela`: el bloque «CAMPANA MAYOR» y los
+## «+N s» / «−N s» de la vela.
+var _letrero_campana := false
+var _segundos_vela := false
 var _vela_2d := false
+## El texto de la portada, ya leído de `portada.txt` (sin las notas ni las líneas en
+## blanco, con `{hora}` todavía sin cambiar). Nunca vacío: si el fichero no vale,
+## lleva la frase de serie.
+var _portada: PackedStringArray = PackedStringArray([PORTADA_DE_SERIE])
 ## La huella de los números con los que se abrió el fichero que se está grabando.
 var _huella_sesion := ""
 ## El error del fichero de números que enseña el último cartel de portada o de fin
@@ -204,6 +233,7 @@ func _ready() -> void:
 			_tope_noche = maxf(float(arg.trim_prefix("--tope-noche=")), 0.0)
 		elif arg == "--sin-pausa-foco":
 			_sin_pausa_foco = true
+	_ruta_portada = _ruta_portada_de(OS.get_cmdline_user_args())
 	_auto_sin_registro = _falta_registro(OS.get_cmdline_user_args())
 	if _auto_sin_registro:
 		print("UNA NOCHE: en automático hace falta --registro=CARPETA (no se graba en las partidas de verdad)")
@@ -226,6 +256,15 @@ func _falta_registro(args: PackedStringArray) -> bool:
 			registro = true
 	return auto and not registro
 
+## La ruta del texto de la portada que piden las opciones (`--portada=RUTA`), o la de
+## serie (`portada.txt`) si no piden ninguna o la piden vacía.
+func _ruta_portada_de(args: PackedStringArray) -> String:
+	var ruta := RUTA_PORTADA
+	for arg in args:
+		if arg.begins_with("--portada=") and arg.trim_prefix("--portada=") != "":
+			ruta = arg.trim_prefix("--portada=")
+	return ruta
+
 ## El sitio de los dones (etapa 2): se llama en cada hora cumplida.
 func _al_cumplir_hora(_n: int) -> void:
 	pass
@@ -240,6 +279,7 @@ func _al_cumplir_hora(_n: int) -> void:
 ## lectura buena lo olvida: si lo olvidara también la que falla, cada tecla volvería
 ## a encontrar el error sin decir, y nadie podría empezar a sabiendas.
 func _releer() -> bool:
+	_leer_portada()
 	var ok := _num.leer(_ruta_numeros)
 	_error_cfg = "" if ok else _num.error
 	if ok:
@@ -248,6 +288,40 @@ func _releer() -> bool:
 
 func _hay_numeros() -> bool:
 	return not _num.valores.is_empty()
+
+## Lee el texto de la portada (se llama cada vez que se relee `numeros.cfg`): una
+## línea útil por párrafo, sin las notas (las que empiezan por «;») ni las líneas en
+## blanco, hasta `PORTADA_LINEAS`. Si el fichero falta, está vacío o no se puede leer,
+## se queda con la frase de serie: la portada nunca va sin texto.
+func _leer_portada() -> void:
+	var lineas := PackedStringArray()
+	if _ruta_portada != "" and FileAccess.file_exists(_ruta_portada):
+		var fa := FileAccess.open(_ruta_portada, FileAccess.READ)
+		if fa != null:
+			# Sin la marca que el Bloc de notas pone delante al guardar en UTF-8.
+			var texto := fa.get_as_text().trim_prefix(char(0xFEFF))
+			fa.close()
+			for l in texto.split("\n"):
+				var t := l.strip_edges()
+				if t == "" or t.begins_with(";"):
+					continue
+				lineas.append(t)
+				if lineas.size() >= PORTADA_LINEAS:
+					break
+	if lineas.is_empty():
+		lineas.append(PORTADA_DE_SERIE)
+	_portada = lineas
+
+## Los párrafos de arriba de la portada: las líneas de `portada.txt` con la hora del
+## alba en su sitio (`{hora}`), cada una recortada con «…» si pasa de `PORTADA_LETRAS`.
+func _portada_parrafos(horas_alba: int) -> PackedStringArray:
+	var salida := PackedStringArray()
+	for l in _portada:
+		var t := l.replace("{hora}", _ordinal(horas_alba))
+		if t.length() > PORTADA_LETRAS:
+			t = t.substr(0, PORTADA_LETRAS - 1).strip_edges() + "…"
+		salida.append(t)
+	return salida
 
 ## ¿Hay que enseñar el error del fichero antes de empezar la noche? Sí si lo hay y
 ## el cartel de delante no lo está enseñando (enseña otro, o ninguno). Sin manos,
@@ -320,7 +394,12 @@ func _aplicar_numeros() -> void:
 	_fin_apagado = float(_num.dame("fin", "apagado", _fin_apagado))
 	_fin_espera = float(_num.dame("fin", "espera", _fin_espera))
 	_pistas_noches = int(_num.dame("ayuda", "pistas_noches", _pistas_noches))
+	_pistas_campana = bool(_num.dame("ayuda", "pistas_campana", _pistas_campana))
 	_vela_2d = bool(_num.dame("ayuda", "vela_2d", _vela_2d))
+	_letrero_campana = bool(_num.dame("pantalla", "letrero_campana", _letrero_campana))
+	_segundos_vela = bool(_num.dame("pantalla", "segundos_vela", _segundos_vela))
+	if marcador != null:
+		marcador.con_campana = _letrero_campana
 	if _mundo_n != null:
 		_mundo_n.umbral_baja = _baja
 	if _son != null:
@@ -339,6 +418,7 @@ func _nuevo_mundo() -> MundoCripta:
 	_mundo_n = MundoNoche.new()
 	_mundo_n.noche = _noche
 	_mundo_n.umbral_baja = _baja
+	_mundo_n.enchufar_noche(_noche, _num)
 	return _mundo_n
 
 ## Aquí la escena de siempre ya ha montado su sonido, su marcador y su mundo, y la
@@ -365,6 +445,7 @@ func _conectar_prueba() -> void:
 		marcador.con_sello = false
 		marcador.con_teclas = false
 		marcador.con_cuentas = false
+		marcador.con_campana = _letrero_campana
 	super._conectar_prueba()
 	# Después de la prueba: en cada suceso habla ella primero y la demo después.
 	_noche.campana_cambiada.connect(_al_cambiar_campana)
@@ -677,9 +758,11 @@ func _physics_process(delta: float) -> void:
 			and _noche.reloj >= _tope_noche:
 		_reglas.apagar_ya()
 	super._physics_process(delta)
+	_quitar_segundos_de_vela()
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_quitar_segundos_de_vela()
 	# La espera del aviso (la del cartel que retuvo o la de la portada que avisó al
 	# llegar) corre con el reloj del juego.
 	if _espera_en >= 0:
@@ -778,6 +861,21 @@ func _process(delta: float) -> void:
 		if _t_fin >= _fin_apagado + _fin_espera:
 			_fin_corre = false
 
+## Sin `[pantalla] segundos_vela` no salen los «+N s» ni los «−N s» junto a la vela
+## (la prueba de manos los saca sola y no tiene interruptor: aquí se quitan nada más
+## nacer, al final de cada paso, antes de que se dibuje ninguno). «HORA n CUMPLIDA» y
+## «ALBA» se quedan.
+func _quitar_segundos_de_vela() -> void:
+	if _segundos_vela or _vista == null or _vista._destellos.is_empty():
+		return
+	var quedan: Array[Dictionary] = []
+	for dd: Dictionary in _vista._destellos:
+		var texto := str(dd["texto"])
+		if not (texto.begins_with("+") or texto.begins_with("−") or texto.begins_with("-")):
+			quedan.append(dd)
+	if quedan.size() != _vista._destellos.size():
+		_vista._destellos = quedan
+
 ## Dónde empiezan los destellos de la vela, en el lienzo (el principio del texto y
 ## su línea base): a la derecha de la llama y con el texto entero por encima de la
 ## caja del candelero, que no cambia con la vela. `_dibujar_destellos` los hace
@@ -810,6 +908,9 @@ func _pista(texto: String, siempre: bool = false) -> void:
 	if _pistas_dadas.has(texto):
 		return
 	if not siempre and not _con_pistas:
+		return
+	# Sin `[ayuda] pistas_campana` solo salen la de lanzar y el aviso del alba.
+	if not _pistas_campana and texto != PISTA_LANZAR and texto != AVISO_ALBA:
 		return
 	_pistas_dadas[texto] = true
 	_pistas_cola.append(texto)
@@ -879,7 +980,9 @@ func _ir_a_quien() -> void:
 		_t_espera = espera
 
 func _mostrar_portada() -> void:
-	var parrafos := PackedStringArray(["Que no se apague la vela."])
+	var horas_alba := int(_num.dame("horas", "horas_alba", float(_noche.horas_alba)))
+	# Lo primero, el texto de `portada.txt` (el gesto y la meta, con la hora del alba).
+	var parrafos := _portada_parrafos(horas_alba)
 	var personas: Dictionary = _records.get("personas", {})
 	var orden: Array[String] = []
 	for n in _nombres:
@@ -890,16 +993,10 @@ func _mostrar_portada() -> void:
 	for n: String in otras:
 		if n not in orden:
 			orden.append(n)
-	var horas_alba := int(_num.dame("horas", "horas_alba", float(_noche.horas_alba)))
-	var cerca_del_alba := false
 	for n in orden:
 		var p: Dictionary = personas[n]
 		var h := int(p.get("mejor_horas", 0))
 		parrafos.append("%s · %s · %s" % [n, _horas_rotulo(h), _duracion(float(p.get("mejor_segundos", 0.0)))])
-		if horas_alba >= 2 and h >= horas_alba - 1:
-			cerca_del_alba = true
-	if cerca_del_alba:
-		parrafos.append("Si cumples la %s hora, amanece." % _ordinal(horas_alba))
 	# El error se dice UNA vez, en su párrafo; el pie dice qué hacer.
 	var pie := ""
 	if not _hay_numeros():
@@ -1014,10 +1111,13 @@ func _preparar_fin() -> void:
 	var p := PackedStringArray(["La noche duró %s." % _duracion(segundos)])
 	if _noche.alba:
 		var de_mas := h - _noche.horas_alba
+		# Con el alba en la primera hora, «las 1 horas» no se dice: «la primera hora».
+		var cumplidas := "la primera hora" if _noche.horas_alba == 1 \
+			else "las %d horas" % _noche.horas_alba
 		if de_mas > 0:
-			p.append("Cumpliste las %d horas y %d más." % [_noche.horas_alba, de_mas])
+			p.append("Cumpliste %s y %d más." % [cumplidas, de_mas])
 		else:
-			p.append("Cumpliste las %d horas." % _noche.horas_alba)
+			p.append("Cumpliste %s." % cumplidas)
 	else:
 		# Las ánimas que faltaban, solo si llegó a encender alguna (con las seis
 		# por encender, decir «te faltaron 6 de 6» no dice nada).

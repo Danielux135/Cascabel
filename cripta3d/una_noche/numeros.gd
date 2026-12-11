@@ -7,7 +7,8 @@ extends RefCounted
 ## obligatorias y de su tipo, y una clave que falta, sobra o es de otro tipo es
 ## un error. Así ningún número sale de un valor escondido en el código.
 ##
-##   · Secciones CERRADAS: vela, horas, campana, piezas, sonido, fin, ayuda.
+##   · Secciones CERRADAS: vela, horas, campana, piezas, sonido, fin, ayuda, pantalla,
+##     sala.
 ##   · Secciones de RAÍLES: carga, pagan, tocan. Sus claves son nombres de raíl
 ##     de la mesa grande (`MesaGrande.new().rampas`); un nombre que no es de un
 ##     raíl es un error, para cazar erratas. Lo que no aparece: carga ×1, no
@@ -68,13 +69,15 @@ const CERRADAS := {
 	"sonido": {"toque_mediano_s": NUMERO, "toque_grande_s": NUMERO, "campanas_db": NUMERO,
 		"esquila_db": NUMERO, "vela_db": NUMERO},
 	"fin": {"apagado": NUMERO, "espera": NUMERO},
-	"ayuda": {"pistas_noches": NUMERO, "vela_2d": SI_NO},
+	"ayuda": {"pistas_noches": NUMERO, "pistas_campana": SI_NO, "vela_2d": SI_NO},
+	"pantalla": {"letrero_campana": SI_NO, "segundos_vela": SI_NO},
+	"sala": {"disco": SI_NO, "bocas_arden": SI_NO, "campanilla": SI_NO},
 }
 ## Las secciones de raíles y el tipo de sus valores.
 const DE_RAILES := {"carga": NUMERO, "pagan": NUMERO, "tocan": SI_NO}
 ## El orden en que se nombran las secciones en los errores.
 const ORDEN := ["vela", "horas", "campana", "carga", "pagan", "tocan", "piezas", "sonido",
-	"fin", "ayuda"]
+	"fin", "ayuda", "pantalla", "sala"]
 
 ## Cómo se escribe cada línea, para el «por ejemplo» de un error. El juego NUNCA
 ## los usa, pero quien lee el error puede copiarlos tal cual: son los valores que
@@ -93,7 +96,9 @@ const EJEMPLOS := {
 	"sonido.toque_mediano_s": "17.0", "sonido.toque_grande_s": "31.0",
 	"sonido.campanas_db": "0.0", "sonido.esquila_db": "0.0", "sonido.vela_db": "0.0",
 	"fin.apagado": "1.0", "fin.espera": "0.5",
-	"ayuda.pistas_noches": "3", "ayuda.vela_2d": "false",
+	"ayuda.pistas_noches": "3", "ayuda.pistas_campana": "false", "ayuda.vela_2d": "false",
+	"pantalla.letrero_campana": "false", "pantalla.segundos_vela": "false",
+	"sala.disco": "true", "sala.bocas_arden": "true", "sala.campanilla": "false",
 	"carga": "1.0", "pagan": "1500", "tocan": "true",
 }
 

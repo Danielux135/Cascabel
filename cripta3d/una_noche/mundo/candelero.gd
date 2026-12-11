@@ -45,7 +45,8 @@ extends RefCounted
 ##   · LA HORCA de la derecha con LA ESQUILA: se inclina con la carga (0 a 25°) y
 ##     se enciende con ella (llena, dorada); ARMADA tiembla (±3°, 8 Hz) y se pone
 ##     clara y brillante, y suelta una chispa cada `CHISPA_ARMADA_CADA`; al tocar
-##     voltea 360° en 0,6 s.
+##     voltea 360° en 0,6 s. Desde el 11-dic solo con `[sala] campanilla = true`
+##     (`campanilla`); de serie no está: la campana se lee en el suelo (el disco).
 ##
 ## LA LUZ. Nada de esto se oscurece con la sala (`mundo_noche.gd` baja la
 ## exposición): la llama, las ánimas, la cera y el humo se multiplican por
@@ -56,12 +57,13 @@ extends RefCounted
 ## LOS EFECTOS, en el propio candelero: la gota de cera cae del cirio al pie; el
 ## derrame suelta chispas de la esquila (llamitas del mismo MultiMesh de las
 ## llamas: sin malla nueva); el humo sube del pabilo; la velita de hora prende con
-## un fogonazo. EL JIRÓN DEL TOQUE baja de la campana grande de la sala, si se ve,
-## hasta el punto del mundo que cae detrás de la llama del cirio en la pantalla
-## (`JIRON_HONDO` por el rayo de la cámara): a 0,3 del ojo no se veía. Nace por
-## debajo de la franja de arriba de la pantalla (las pistas de texto salen ahí) y
-## se dibuja encima de todo. Si la campana no se ve (en el ábside se esconde), el
-## jirón va de la esquila a la llama.
+## un fogonazo. EL JIRÓN DEL TOQUE sale del disco del suelo de la planta donde
+## está la bola (`disco`, `origen_jiron`), o, sin disco, de la campana grande de
+## la sala si se ve, hasta el punto del mundo que cae detrás de la llama del cirio
+## en la pantalla (`JIRON_HONDO` por el rayo de la cámara): a 0,3 del ojo no se
+## veía. Nace por debajo de la franja de arriba de la pantalla (las pistas de
+## texto salen ahí) y se dibuja encima de todo. Si no hay de dónde (en el ábside
+## la campana se esconde), va de la esquila a la llama, y sin esquila no hay.
 ##
 ## EL PRESUPUESTO: ninguna luz; nada hace sombra; todo en `CAPA_SIN_REFLEJO` (el
 ## reflejo del suelo no lo ve); lo sólido sin sombreado; seis llamadas de dibujo
@@ -272,6 +274,14 @@ var horas := 0
 var horas_alba := 4
 var compensa := 1.0
 var brillo := 1.0
+## La campanilla (la esquila con su horca, su badajo y sus chispas): `[sala]
+## campanilla`. Escondida no se ve, no suelta chispas, no cuenta en la caja y el
+## jirón no sale de ella. Sus sonidos no son de aquí: no se tocan.
+var campanilla := false
+## Si el jirón del toque sale de la campana del suelo (`[sala] disco`) y de qué
+## punto del mundo (el disco de la planta donde está la bola).
+var disco := false
+var origen_jiron := Vector3.ZERO
 
 # ------------------------------------------------------------------ por dentro
 
@@ -320,6 +330,12 @@ var _aviva_velita: Array[float] = []
 var _jiron_t := -1.0
 var _jiron_vertices := 0
 var _jiron_de_campana := false
+## El punto del mundo de donde sale el jirón (la boca de la campana o el disco).
+var _jiron_origen := BOCA_CAMPANA
+## Lo que la campanilla enseña ahora (la horca va en la malla del hierro: se
+## rehace al cambiar).
+var _campanilla_vista := false
+var _mmi_esquila: MultiMeshInstance3D = null
 var _gotas: Array[Dictionary] = []
 var _humos: Array[Dictionary] = []
 var _humo_quedan := 0
@@ -501,6 +517,8 @@ func _contorno() -> Array[Vector3]:
 	var arriba := Y_PLATO + 0.004 + ALTO_CIRIO
 	pts.append(Vector3(-LLAMA_CIRIO.x * 0.5, arriba + LLAMA_CIRIO.y, 0.0))
 	pts.append(Vector3(LLAMA_CIRIO.x * 0.5, arriba + LLAMA_CIRIO.y, 0.0))
+	if not _campanilla_vista:
+		return pts
 	pts.append(Vector3(X_HORCA + 0.012, Y_HORCA + 0.016, 0.0))
 	pts.append(Vector3(X_HORCA + 0.008, Y_PLATO - 0.02, 0.0))
 	# La esquila: su campana (radio 0,035 y 0,062 de alto, por ESQUILA_ESCALA).
@@ -555,8 +573,20 @@ static func _triangulos(m: Mesh) -> int:
 func toque(segundos: float) -> void:
 	_vuelta = 0.0
 	_aviva = clampf(0.5 + segundos / 20.0, 0.5, 1.4)
-	_jiron_de_campana = _campana_a_la_vista()
 	_jiron_t = 0.0
+	# De dónde sale el jirón: del disco del suelo si lo hay y cae en el plano; si
+	# no, de la campana grande si se ve; si no, de la esquila si está puesta; y
+	# si no, no hay jirón.
+	if disco and _anclado() and _cam.is_position_in_frustum(origen_jiron):
+		_jiron_de_campana = true
+		_jiron_origen = origen_jiron
+	elif _campana_a_la_vista():
+		_jiron_de_campana = true
+		_jiron_origen = BOCA_CAMPANA
+	elif campanilla:
+		_jiron_de_campana = false
+	else:
+		_jiron_t = -1.0
 
 ## Cae una gota de cera del cirio (como mucho dos a la vez).
 func gota() -> void:
@@ -569,6 +599,8 @@ func gota() -> void:
 
 ## Se derrama repique: la esquila da un respingo y le caen chispas.
 func derrame() -> void:
+	if not campanilla:
+		return
 	_patada = 1.0
 	for c in _chispas:
 		_soltar_chispa(c, _azar.randf_range(0.0, 0.12), 1.0)
@@ -633,6 +665,7 @@ func actualizar(delta: float) -> void:
 	elif _mundo.get_viewport().get_camera_3d() != _cam:
 		_buscar_camara()
 	_colocar()
+	_poner_campanilla()
 	var t := _mundo.tiempo
 	if encendida and not _encendida_vista:
 		encender()
@@ -818,7 +851,7 @@ func _poner_llama(i: int, donde: Vector3, tam: Vector2, aviva: float, apagada: f
 
 ## Las chispas del derrame: llamitas que saltan de la boca de la esquila y caen.
 func _mover_chispas(delta: float) -> void:
-	if armada and _vuelta < 0.0:
+	if armada and _vuelta < 0.0 and campanilla:
 		_reloj_chispa -= delta
 		if _reloj_chispa <= 0.0:
 			_reloj_chispa += CHISPA_ARMADA_CADA
@@ -879,8 +912,8 @@ func _dibujar_jiron() -> void:
 	var curva: float
 	var punta := _xf[0] * _punta_local()
 	if _jiron_de_campana:
-		# De un poco por debajo de la boca de la campana...
-		a = _cam.global_transform.affine_inverse() * BOCA_CAMPANA
+		# De la boca de la campana (o del disco del suelo)...
+		a = _cam.global_transform.affine_inverse() * _jiron_origen
 		var p := _pantalla()
 		var hondo := maxf(-a.z, 0.01)
 		var y_max := (0.5 - JIRON_Y_MIN) * 2.0 * hondo * p.z
@@ -891,6 +924,8 @@ func _dibujar_jiron() -> void:
 		ancho = JIRON_ANCHO * clampf(dist / 1.5, 0.6, 2.2)
 		arriba = Vector3.UP
 		curva = dist * 0.18 + 0.04
+	elif not _campanilla_vista:
+		return
 	else:
 		a = _xf[0] * _boca_esquila(_inclina)
 		b = punta
@@ -1023,6 +1058,7 @@ func _repetir(malla: Mesh, material: Material, cuantas: int) -> MultiMesh:
 	return mm
 
 func _montar_solidos() -> void:
+	_campanilla_vista = campanilla
 	_mat_hierro = _solido(Color(1.0, 0.55, 0.2))
 	_mat_cera = _solido(Color(1.0, 0.62, 0.30))
 	_mat_esquila = _solido(Color(1.0, 0.66, 0.22))
@@ -1030,6 +1066,30 @@ func _montar_solidos() -> void:
 	_mm_hierro.set_instance_transform(0, Transform3D.IDENTITY)
 	_mm_cera = _repetir(_malla_cera(), _mat_cera, CERA_N)
 	_mm_esquila = _repetir(_malla_esquila(), _mat_esquila, 1)
+	_mmi_esquila = _mios[_mios.size() - 1] as MultiMeshInstance3D
+	_campanilla_vista = campanilla
+	_mm_esquila.visible_instance_count = -1 if campanilla else 0
+
+## La campanilla se enseña o se esconde entera (la esquila, la horca y lo que
+## cuelga de ella) cuando cambia `campanilla`. Las chispas que estén en el aire
+## se apagan.
+func _poner_campanilla() -> void:
+	if campanilla == _campanilla_vista:
+		return
+	_campanilla_vista = campanilla
+	_mm_esquila.visible_instance_count = -1 if campanilla else 0
+	_mm_hierro.mesh = _malla_hierro()
+	if not campanilla:
+		for c in _chispas:
+			c["t"] = -1.0
+		if _jiron_t >= 0.0 and not _jiron_de_campana:
+			_jiron_t = -1.0
+
+## Si la campanilla está a la vista: puesta, el candelero visible y colgado de
+## una cámara.
+func esquila_a_la_vista() -> bool:
+	return _campanilla_vista and _anclado() and _mmi_esquila != null \
+		and _mmi_esquila.visible and _mm_esquila.visible_instance_count != 0
 
 ## La llama del atrezzo, de pie con la vertical del candelero.
 func _llama_derecha() -> Shader:
@@ -1259,13 +1319,15 @@ func _malla_hierro() -> ArrayMesh:
 	var mx := (ESTANTE_X1 - ESTANTE_X0) * 0.5 + 0.012
 	_caja(st, Vector3(cx, ESTANTE_Y - 0.004, 0.0), Vector3(mx, 0.007, 0.024), h)
 	_caja(st, Vector3(cx, ESTANTE_Y - 0.002, 0.024), Vector3(mx + 0.002, 0.009, 0.003), f)
-	# La horca de la esquila: sale del plato, sube y cuelga.
-	_tubo(st, Vector3(0.03, Y_PLATO - 0.012, 0.0), Vector3(X_HORCA, Y_PLATO - 0.012, 0.0), 0.006, 6, h)
-	_tubo(st, Vector3(X_HORCA, Y_PLATO - 0.018, 0.0), Vector3(X_HORCA, Y_HORCA, 0.0), 0.006, 6, h)
-	_tubo(st, Vector3(X_HORCA + 0.004, Y_HORCA, 0.0), Vector3(ESQUILA_EJE.x - 0.006, Y_HORCA, 0.0), 0.0055, 6, h)
-	_tubo(st, Vector3(ESQUILA_EJE.x, Y_HORCA, 0.0), ESQUILA_EJE + Vector3(0.0, 0.002, 0.0), 0.0035, 5, f)
-	var remate: Array[Vector3] = [Vector3(0.0, -0.010, 1.0), Vector3(0.010, 0.0, 2.0), Vector3(0.0, 0.010, 1.0)]
-	_torno(st, Vector3(X_HORCA, Y_HORCA + 0.004, 0.0), remate, 8, h, f)
+	# La horca de la esquila: sale del plato, sube y cuelga. Solo con la
+	# campanilla puesta (`[sala] campanilla`): sin ella no cuelga nada.
+	if _campanilla_vista:
+		_tubo(st, Vector3(0.03, Y_PLATO - 0.012, 0.0), Vector3(X_HORCA, Y_PLATO - 0.012, 0.0), 0.006, 6, h)
+		_tubo(st, Vector3(X_HORCA, Y_PLATO - 0.018, 0.0), Vector3(X_HORCA, Y_HORCA, 0.0), 0.006, 6, h)
+		_tubo(st, Vector3(X_HORCA + 0.004, Y_HORCA, 0.0), Vector3(ESQUILA_EJE.x - 0.006, Y_HORCA, 0.0), 0.0055, 6, h)
+		_tubo(st, Vector3(ESQUILA_EJE.x, Y_HORCA, 0.0), ESQUILA_EJE + Vector3(0.0, 0.002, 0.0), 0.0035, 5, f)
+		var remate: Array[Vector3] = [Vector3(0.0, -0.010, 1.0), Vector3(0.010, 0.0, 2.0), Vector3(0.0, 0.010, 1.0)]
+		_torno(st, Vector3(X_HORCA, Y_HORCA + 0.004, 0.0), remate, 8, h, f)
 	return st.commit()
 
 ## LA CERA: un cilindro de radio 1 y alto 1 con la boca hundida y el labio

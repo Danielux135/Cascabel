@@ -1,0 +1,264 @@
+extends RefCounted
+
+## UNA NOCHE · MÓDULO «disco» · LA CAMPANA DEL SUELO.
+##
+## La campana mayor, vista desde abajo, pintada con luz en el suelo delante de las
+## palas: UNA en la nave y OTRA en el ábside, las dos con el mismo estado. No es
+## un objeto: la bola pasa por encima y nada nuevo choca. Es el resplandor dorado
+## que había bajo la campana grande, mudado a donde se mira (con `[sala] disco =
+## true` aquel ya no se enciende: lo apaga `una_noche/mundo/atrezzo.gd`).
+##
+## LA VERDAD es la noche (`mundo.noche`, las reglas): carga, armada y sonando. Sin
+## noche, o con `[sala] disco = false`, no se ve nada.
+##
+##   vacía     el dibujo en bronce apagado: tres aros y el badajo
+##   cargando  el oro avanza por los aros con la carga, sin saltos (`AVANCE`), con
+##             un destello en cada entrada a un raíl
+##   llena     los tres aros de oro
+##   armada    más clara, late a `LATIDO_HZ` y echa lenguas por el borde
+##   al sonar  una onda propia se lleva el oro (`ONDA_S`) y queda un rescoldo que
+##             se apaga mientras suena. El jirón del candelero sale del disco de
+##             la planta donde está la bola (`punto_jiron()`).
+##
+## Un plano por planta con UN material (el mismo estado), aditivo y sin luz:
+## dos llamadas de dibujo, ninguna luz de Godot. Va en `CAPA_SIN_REFLEJO` (se
+## cuelga después de montar el mundo y no pasa por `_aligerar_reflejo`). No se
+## oscurece con la sala: su luz se multiplica por lo que la sala baja la
+## exposición, como el candelero (hasta `TOPE_LUZ`).
+##
+## LO QUE SE LE PREGUNTA: `punto_jiron()`, `visibles()` (cuántos discos se ven),
+## `estado()` (lo que enseña ahora) y `contar()`.
+
+const Nucleo := preload("res://cripta3d/mundo_cripta.gd")
+const SOMBREADOR: Shader = preload("res://cripta3d/una_noche/mundo/disco.gdshader")
+const RUIDO: Texture2D = preload("res://cripta3d/texturas/ruido_manchas.png")
+
+## ---- LOS NÚMEROS DE TACTO (se preguntarán) ----
+## DÓNDE Y CUÁNTO MIDE, en px de mesa. La nave: entre los dos tirachinas, delante
+## de las palas; con 66 px de radio no toca los tirachinas ni las paredes de los
+## carriles y pasa por debajo de las puntas de las palas levantadas (y = 1182);
+## acaba justo debajo de la rosa del suelo (y ≈ 1060).
+const CENTRO_NAVE := Vector2(200.0, 1128.0)
+const RADIO_NAVE := 66.0
+## El ábside: delante de sus palas (ejes en y = 500), entre las guías. Más chico:
+## arriba el hueco es más estrecho y la boca del altar y el final de la escalinata
+## están cerca.
+const CENTRO_ABSIDE := Vector2(200.0, 440.0)
+const RADIO_ABSIDE := 46.0
+## Sobre el suelo (las incrustaciones van a ras; con menos se pelean).
+const ALTO_SUELO := 0.015
+## Dónde nace el jirón: un poco por encima del centro del disco.
+const ALTO_JIRON := 0.05
+
+## LOS TIEMPOS. Lo que tarda el oro en recorrer la carga entera (1/s: con 1,2,
+## una entrada de 0,48 se pinta en 0,4 s); el destello de una entrada; lo que
+## tarda en entrar y salir «armada»; el latido (por segundo); la onda al sonar.
+const AVANCE := 1.2
+const DESTELLO_S := 0.45
+const ARMA_S := 0.35
+const LATIDO_HZ := 1.2
+const ONDA_S := 0.9
+## Sin `sonando` en la noche (un toque forzado a mano), lo que dura el rescoldo.
+const RESCOLDO_S := 4.0
+
+## LOS BRILLOS (multiplican el color de la paleta; el dibujo vacío, apagado).
+const BRILLO_DIBUJO := 0.40
+const BRILLO_RELLENO := 0.75
+const BRILLO_ARMADA := 1.6
+const BRILLO_LENGUAS := 1.3
+const BRILLO_ONDA := 1.8
+const BRILLO_RESCOLDO := 0.9
+## Lo más que se compensa la sala a oscuras. Con la vela a 8 s la sala baja a
+## 0,64 y compensarlo entero (×1,56) dejaba el disco armado en una mancha blanca
+## sin dibujo (visto en captura); con 1,25 sigue siendo lo que más luce del suelo.
+const TOPE_LUZ := 1.25
+
+var _mundo: Nucleo
+var _calidad := 0
+var _mat: ShaderMaterial
+var _nave: MeshInstance3D
+var _abside: MeshInstance3D
+var _mios: Array[MeshInstance3D] = []
+var _encendido := false
+
+## Lo que se ve ahora.
+var _carga_vista := 0.0
+var _armada_vista := 0.0
+var _destello := 0.0
+var _vacia := -1.0
+var _rescoldo_propio := 0.0
+var _rescoldo := 0.0
+## Lo que dijo la noche el cuadro anterior (para ver lo que cambia).
+var _carga_antes := 0.0
+var _sonando_antes := 0.0
+## Cuándo empezó la última onda (s de `mundo.tiempo`), para no darla dos veces.
+var _onda_en := -100.0
+
+func montar(mundo: Node3D) -> void:
+	_mundo = mundo as Nucleo
+	_mat = ShaderMaterial.new()
+	_mat.shader = SOMBREADOR
+	_mat.set_shader_parameter("tex_ruido", RUIDO)
+	_mat.set_shader_parameter("bronce", Paleta.ORO_OSCURO)
+	_mat.set_shader_parameter("oro", Paleta.ORO)
+	_mat.set_shader_parameter("oro_claro", Paleta.ORO_CLARO)
+	_mat.set_shader_parameter("ascua", Paleta.NARANJA)
+	_mat.set_shader_parameter("brillo_dibujo", BRILLO_DIBUJO)
+	_mat.set_shader_parameter("brillo_relleno", BRILLO_RELLENO)
+	_mat.set_shader_parameter("brillo_armada", BRILLO_ARMADA)
+	_mat.set_shader_parameter("brillo_lenguas", BRILLO_LENGUAS)
+	_mat.set_shader_parameter("brillo_onda", BRILLO_ONDA)
+	_mat.set_shader_parameter("brillo_rescoldo", BRILLO_RESCOLDO)
+	_nave = _plano("DiscoNave", CENTRO_NAVE, RADIO_NAVE)
+	_abside = _plano("DiscoAbside", CENTRO_ABSIDE, RADIO_ABSIDE)
+	actualizar(0.0)
+
+func _plano(nombre: String, centro: Vector2, radio: float) -> MeshInstance3D:
+	var plano := PlaneMesh.new()
+	# El borde del disco va a 1/1,25 del plano: el resto es para las lenguas.
+	plano.size = Vector2.ONE * radio * 2.0 * 1.25 * Nucleo.E
+	var mi := MeshInstance3D.new()
+	mi.name = nombre
+	mi.mesh = plano
+	mi.material_override = _mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = Nucleo.CAPA_SIN_REFLEJO
+	mi.position = Vector3(centro.x * Nucleo.E, _mundo.altura_en(centro) + ALTO_SUELO, centro.y * Nucleo.E)
+	mi.visible = false
+	_mundo.add_child(mi)
+	_mios.append(mi)
+	return mi
+
+func calidad(n: int) -> void:
+	_calidad = clampi(n, 0, 2)
+
+# ------------------------------------------------------------------ sucesos
+
+## Suena la campana: la onda se lleva el oro. Lo llama `mundo_noche.toque()`, y
+## también se da solo cuando la noche empieza a sonar (lo que llegue primero).
+func toque() -> void:
+	if _mundo == null or _mundo.tiempo - _onda_en < ONDA_S * 0.5:
+		return
+	_onda_en = _mundo.tiempo
+	_vacia = 0.0
+	_carga_vista = 0.0
+	_armada_vista = 0.0
+	_rescoldo_propio = 1.0
+
+## Todo como al empezar (otra noche).
+func reiniciar() -> void:
+	_carga_vista = _carga_de_la_noche()
+	_carga_antes = _carga_vista
+	_armada_vista = 0.0
+	_destello = 0.0
+	_vacia = -1.0
+	_rescoldo_propio = 0.0
+	_rescoldo = 0.0
+	_sonando_antes = 0.0
+
+# ----------------------------------------------------------------- preguntas
+
+## El punto del mundo de donde sale el jirón del toque: el centro del disco de la
+## planta donde está la bola (sin bola o sin plantas, la nave).
+func punto_jiron() -> Vector3:
+	var centro := CENTRO_NAVE
+	if _planta_de_la_bola() == "abside":
+		centro = CENTRO_ABSIDE
+	return Vector3(centro.x * Nucleo.E, _mundo.altura_en(centro) + ALTO_JIRON, centro.y * Nucleo.E)
+
+## «nave» o «abside».
+func _planta_de_la_bola() -> String:
+	if _mundo == null or _mundo.mesa == null or not _mundo.mesa.has_method("zona_de"):
+		return "nave"
+	var b: Variant = _mundo.mesa.bola_en_peligro()
+	if b == null:
+		return "nave"
+	return "abside" if String(_mundo.mesa.call("zona_de", (b as Object).get("pos"))) == "abside" else "nave"
+
+## Cuántos discos se ven (0 o 2).
+func visibles() -> int:
+	var n := 0
+	for mi in _mios:
+		if is_instance_valid(mi) and mi.visible:
+			n += 1
+	return n
+
+## Lo que enseña ahora, para las comprobaciones.
+func estado() -> Dictionary:
+	return {"carga": _carga_vista, "armada": _armada_vista, "destello": _destello,
+		"vacia": _vacia, "rescoldo": _rescoldo, "visibles": visibles(),
+		"nave": _nave.position if _nave != null else Vector3.ZERO,
+		"abside": _abside.position if _abside != null else Vector3.ZERO}
+
+func contar() -> Dictionary:
+	var n := visibles()
+	return {"mallas": n, "triangulos": n * 2, "llamadas": n}
+
+# ------------------------------------------------------------------ cada cuadro
+
+func _noche() -> Object:
+	return _mundo.get("noche") as Object if _mundo != null else null
+
+func _carga_de_la_noche() -> float:
+	var n := _noche()
+	return clampf(float(n.get("carga")), 0.0, 1.0) if n != null else 0.0
+
+func _interruptor() -> bool:
+	if not _mundo.has_method("interruptor"):
+		return true
+	return bool(_mundo.call("interruptor", "sala", "disco", true))
+
+func actualizar(delta: float) -> void:
+	if _mundo == null:
+		return
+	var n := _noche()
+	var si := n != null and _interruptor()
+	if si != _encendido:
+		_encendido = si
+		for mi in _mios:
+			mi.visible = si
+		if si:
+			reiniciar()
+	if not si:
+		return
+	var carga := _carga_de_la_noche()
+	var armada := bool(n.get("armada"))
+	var sonando := maxf(float(n.get("sonando")), 0.0)
+	var sonando_t := maxf(float(n.get("sonando_tiempo")), 0.1)
+	# Una entrada a un raíl sube la carga: destello.
+	if carga > _carga_antes + 0.001:
+		_destello = 1.0
+	_carga_antes = carga
+	# Empieza a sonar: la onda (si no la ha dado ya `toque()`).
+	if sonando > _sonando_antes + 0.01:
+		toque()
+	_sonando_antes = sonando
+
+	_destello = maxf(_destello - delta / DESTELLO_S, 0.0)
+	if _vacia >= 0.0:
+		_vacia += delta / ONDA_S
+		if _vacia >= 1.0:
+			_vacia = -1.0
+		_carga_vista = 0.0
+		_armada_vista = 0.0
+	else:
+		_carga_vista = move_toward(_carga_vista, carga, delta * AVANCE)
+		_armada_vista = move_toward(_armada_vista, 1.0 if armada else 0.0, delta / ARMA_S)
+	_rescoldo_propio = maxf(_rescoldo_propio - delta / RESCOLDO_S, 0.0)
+	var suena := sonando / sonando_t if sonando > 0.0 else _rescoldo_propio
+	# El rescoldo asoma cuando la onda ya ha pasado del centro.
+	var asoma := 1.0 if _vacia < 0.0 else smoothstep(0.15, 0.5, _vacia)
+	_rescoldo = clampf(suena, 0.0, 1.0) * asoma
+
+	var t := _mundo.tiempo
+	_mat.set_shader_parameter("carga", _carga_vista)
+	_mat.set_shader_parameter("armada", _armada_vista)
+	_mat.set_shader_parameter("latido", 0.5 + 0.5 * sin(TAU * LATIDO_HZ * t))
+	_mat.set_shader_parameter("destello", _destello)
+	_mat.set_shader_parameter("vacia", _vacia)
+	_mat.set_shader_parameter("rescoldo", _rescoldo)
+	_mat.set_shader_parameter("reloj", t)
+	var luz := 1.0
+	if _mundo.has_method("luz_compensada"):
+		luz = float(_mundo.call("luz_compensada"))
+	_mat.set_shader_parameter("luz", minf(luz, TOPE_LUZ))

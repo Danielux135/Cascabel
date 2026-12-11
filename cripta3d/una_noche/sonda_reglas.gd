@@ -86,7 +86,9 @@ const PARTIDA := {
 	"sonido.toque_mediano_s": 8.0, "sonido.toque_grande_s": 20.0, "sonido.campanas_db": 0.0,
 	"sonido.esquila_db": 0.0, "sonido.vela_db": 0.0,
 	"fin.apagado": 1.0, "fin.espera": 0.5,
-	"ayuda.pistas_noches": 3.0, "ayuda.vela_2d": false,
+	"ayuda.pistas_noches": 3.0, "ayuda.pistas_campana": false, "ayuda.vela_2d": false,
+	"pantalla.letrero_campana": false, "pantalla.segundos_vela": false,
+	"sala.disco": true, "sala.bocas_arden": true, "sala.campanilla": false,
 }
 
 var _n := 0
@@ -447,7 +449,7 @@ func _comprobar_aplicar(n: Numeros, r: ReglasNoche, cual: String) -> void:
 		efectivo["tocan." + k] = r.tocan[k]
 	for k: String in r.valor:
 		efectivo["piezas." + k] = r.valor[k]
-	# [vela] baja, [sonido], [fin] y [ayuda] no son reglas: se guardan para la cabecera.
+	# [vela] baja, [sonido], [fin], [ayuda], [pantalla] y [sala] no son reglas: se guardan para la cabecera.
 	for k: String in r._otros:
 		efectivo[k] = r._otros[k]
 	var mal := PackedStringArray()
@@ -989,6 +991,25 @@ func _casos_errores() -> void:
 	_error_es("pistas_noches con decimales",
 		_variante("pistas_partidas", [["ayuda", "pistas_noches", 2.5]]),
 		["en [ayuda], pistas_noches tiene que ser un número entero"])
+	# Los interruptores nuevos: cada uno es un sí/no, y si falta se dice con su ejemplo.
+	_error_es("pistas_campana con un número en vez de true o false",
+		_variante("pistas_campana_1", [["ayuda", "pistas_campana", 1]]),
+		["en [ayuda], pistas_campana tiene que ser true (sí) o false (no), y pone «1». Por ejemplo: pistas_campana = false."])
+	_error_es("segundos_vela con una palabra",
+		_variante("segundos_vela_si", [["pantalla", "segundos_vela", "si"]]),
+		["en [pantalla], segundos_vela tiene que ser true (sí) o false (no)"])
+	_error_es("letrero_campana que falta",
+		_variante("sin_letrero", [["pantalla", "letrero_campana", null]]),
+		["falta la línea «letrero_campana» en [pantalla]. Añádela, por ejemplo: letrero_campana = false."])
+	_error_es("disco que falta",
+		_variante("sin_disco", [["sala", "disco", null]]),
+		["falta la línea «disco» en [sala]. Añádela, por ejemplo: disco = true."])
+	_error_es("bocas_arden con un número",
+		_variante("bocas_1", [["sala", "bocas_arden", 0]]),
+		["en [sala], bocas_arden tiene que ser true (sí) o false (no)"])
+	_error_es("campanilla que sobra con otro nombre",
+		_variante("campanilla_sobra", [["sala", "campanillas", true]]),
+		["en [sala], la línea «campanillas» sobra", "Las que valen: disco, bocas_arden, campanilla."])
 	# Los bordes que sí valen.
 	_admite("los máximos justos", _variante("maximos", [["vela", "tope", 3600.0],
 		["vela", "inicial", 3600.0], ["vela", "encendido_solo", 3600.0], ["fin", "apagado", 10.0],
@@ -1333,8 +1354,9 @@ func _casos_ejemplos_y_maximos() -> void:
 ## Cada número distinto del de serie de `noche.gd` / `reglas_noche.gd` y del que
 ## trae `numeros.cfg`: si `aplicar()` deja de pasar uno, la noche se queda con el
 ## de serie y aquí se ve. Los sí/no solo pueden ser distintos del de serie
-## (`relicario_aparte` y `[tocan] escalinata` son false de serie y true en
-## numeros.cfg).
+## (`relicario_aparte` es false de serie y true en numeros.cfg; `[tocan] escalinata`
+## es false de serie y desde el 11-dic también en numeros.cfg; los seis interruptores
+## nuevos de [ayuda], [pantalla] y [sala] van al REVÉS del valor que trae numeros.cfg).
 const TODO_DISTINTO := {
 	"vela.inicial": 150.5, "vela.tope": 230.0, "vela.por_drenaje": 5.5,
 	"vela.encendido_solo": 25.0, "vela.regalo_hora": 17.0, "vela.baja": 15.0,
@@ -1353,7 +1375,9 @@ const TODO_DISTINTO := {
 	"sonido.toque_mediano_s": 12.0, "sonido.toque_grande_s": 26.0, "sonido.campanas_db": -3.0,
 	"sonido.esquila_db": 2.0, "sonido.vela_db": -1.5,
 	"fin.apagado": 2.0, "fin.espera": 0.8,
-	"ayuda.pistas_noches": 2.0, "ayuda.vela_2d": true,
+	"ayuda.pistas_noches": 2.0, "ayuda.pistas_campana": true, "ayuda.vela_2d": true,
+	"pantalla.letrero_campana": true, "pantalla.segundos_vela": true,
+	"sala.disco": false, "sala.bocas_arden": false, "sala.campanilla": true,
 }
 
 ## Lo que tiene la noche de serie (sin aplicar), con las mismas claves que el
@@ -1432,7 +1456,7 @@ func _casos_todo_distinto() -> void:
 		mal.append("[piezas] = %s (el fichero dice %s)" % [r.valor, piezas])
 	var otros := {}
 	for k: String in TODO_DISTINTO:
-		if k.get_slice(".", 0) in ["sonido", "fin", "ayuda"] or k == "vela.baja":
+		if k.get_slice(".", 0) in ["sonido", "fin", "ayuda", "pantalla", "sala"] or k == "vela.baja":
 			otros[k] = TODO_DISTINTO[k]
 	if r._otros != otros:
 		mal.append("lo que no son reglas = %s (el fichero dice %s)" % [r._otros, otros])

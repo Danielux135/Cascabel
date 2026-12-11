@@ -135,6 +135,10 @@ var con_sello := true
 var con_teclas := true
 ## Las cuentas del panel de ayuda (H). Una escena en la que no dicen nada las quita.
 var con_cuentas := true
+## El bloque de la campana (el rótulo, la barra, la palabra de estado y la línea de
+## debajo), abajo a la izquierda. Una escena que enseña la campana de otra manera
+## (la demo UNA NOCHE, con `[pantalla] letrero_campana`) lo quita.
+var con_campana := true
 ## Dónde cae la bola en peligro, en coordenadas del lienzo (x < 0: no se sabe).
 ## Cuando corre por el raíl del campanario pasa por detrás de la franja del
 ## aviso, y el aviso se aparta para no taparla.
@@ -636,6 +640,8 @@ func _partir(texto: String) -> PackedStringArray:
 ## entera en oro y latiendo; tocando, se vacía con los segundos que le quedan.
 ## La línea de debajo dice siempre qué hacer con ella.
 func _dibujar_campana(lienzo: Vector2) -> void:
+	if not con_campana:
+		return
 	var x0 := MARGEN
 	var x1 := MARGEN + _ancho_esquina(lienzo)
 	var y_alto := lienzo.y - ABAJO - 19.0
