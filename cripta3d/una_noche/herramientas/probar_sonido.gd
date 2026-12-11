@@ -987,3 +987,22 @@ func _mesa() -> void:
 	await _mesa_como_el_7dic("mesa_cripta vuelta a false")
 	_s.cripta = false
 	await _como_el_7dic("todo vuelto a false")
+
+	# --- los nombres que pide la escena existen (repaso a la contra, 11-dic): `golpe_mesa`
+	# calla sin avisar un nombre que no conoce, así que una errata en `una_noche.gd`
+	# («tornoo») dejaría muda una pieza sin que nada falle. Se leen del código de la escena
+	# los nombres escritos tal cual en `_golpe_mesa("…"` y en `PIEZA_DE_BANCO`.
+	var codigo := FileAccess.get_file_as_string("res://cripta3d/una_noche/una_noche.gd")
+	var re := RegEx.new()
+	re.compile("_golpe_mesa\\(\"([a-z_0-9]+)\"|\"(?:targets|escudos|exvotos)\": \"([a-z_0-9]+)\"| else \"([a-z_0-9]+)\",")
+	var pedidos := PackedStringArray()
+	var desconocidos := PackedStringArray()
+	for m in re.search_all(codigo):
+		for g in range(1, 4):
+			var n := m.get_string(g)
+			if n != "":
+				pedidos.append(n)
+				if not (n in SonidoNoche.MESA_CRIPTA):
+					desconocidos.append(n)
+	_comprobar("los golpes que pide la escena por su nombre existen todos (%d pedidos, al menos 12)" % pedidos.size(),
+		pedidos.size() >= 12 and desconocidos.is_empty(), "desconocidos %s · pedidos %s" % [str(desconocidos), str(pedidos)])

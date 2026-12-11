@@ -89,6 +89,7 @@ const MesaGrande := preload("res://cripta3d/grande/mesa_grande.gd")
 const Marcador := preload("res://cripta3d/marcador.gd")
 const Noche := preload("res://cripta3d/prueba/noche.gd")
 const Numeros := preload("res://cripta3d/una_noche/numeros.gd")
+const Telemetria := preload("res://cripta3d/prueba/telemetria.gd")
 const ESCENA := "res://cripta3d/una_noche/una_noche.tscn"
 const BAT := "res://cripta3d/una_noche/JUGAR_UNA_NOCHE.bat"
 const SOLO_AQUI := "C:/dev/cascabel-rumbo/una_noche/sonda"
@@ -2266,6 +2267,25 @@ func _correr() -> void:
 		inst.set("_auto_sin_registro", false)
 	else:
 		_ok(false, "(10) la escena no sabe si falta --registro= con --auto=")
+	# --- (10) el seguro del 11-dic (commit f3b6ce9): lo que lanza godot3d.py lleva la
+	# variable CASCABEL_REGISTRO_AUTOMATICO y, con ella, la carpeta de grabar por defecto
+	# es esa, no la de las partidas de verdad. Solo se pregunta la ruta: no se crea ni se
+	# escribe nada en ninguna de las dos. La variable se deja como estaba.
+	var var_paso := "CASCABEL_REGISTRO_AUTOMATICO"
+	var paso_antes := OS.get_environment(var_paso)
+	var paso_prueba := SOLO_AQUI.path_join("paso_que_no_se_crea")
+	OS.set_environment(var_paso, paso_prueba)
+	var con_var := Telemetria.carpeta_por_defecto()
+	OS.unset_environment(var_paso)
+	var sin_var := Telemetria.carpeta_por_defecto().replace("\\", "/")
+	if paso_antes != "":
+		OS.set_environment(var_paso, paso_antes)
+	_ok(con_var == paso_prueba and not DirAccess.dir_exists_absolute(paso_prueba),
+		"(10) con CASCABEL_REGISTRO_AUTOMATICO puesta, la carpeta por defecto es la suya: «%s»" % con_var)
+	_ok(sin_var.ends_with("/cascabel-prueba") and sin_var != con_var,
+		"(10) sin la variable, la carpeta por defecto es la de siempre: «%s»" % sin_var)
+	_ok(OS.get_environment(var_paso) == paso_antes,
+		"(10) y la variable queda como estaba («%s»)" % OS.get_environment(var_paso))
 
 	# --- (6) las frases del cartel de fin
 	var guarda_persona := inst._persona

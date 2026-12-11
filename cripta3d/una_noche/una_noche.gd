@@ -604,7 +604,7 @@ func _cercano(puntos: Array[Vector2], q: Vector2) -> int:
 	return mejor
 
 func _golpe(tipo: String, dato: Variant, donde: Vector2 = Vector2.INF) -> void:
-	_reglas.pieza =ReglasNoche.clave_de(tipo, dato, donde)
+	_reglas.pieza = ReglasNoche.clave_de(tipo, dato, donde)
 	var sumado := _reglas.repique_sumado
 	super._golpe(tipo, dato, donde)
 	_reglas.pieza = ""
