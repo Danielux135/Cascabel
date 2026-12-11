@@ -84,6 +84,44 @@ son las fases de la captura (§2) y las nueve criaturas.
 Lo dejó encargado Daniel el 10-dic y se hizo del 10 al 11 sin nadie delante.
 **Nadie lo ha jugado ni oído.** Manual al día: `cripta3d/una_noche/LEEME.md`.
 
+**LA MAÑANA DEL 11-DIC: hecho sin jugar, en una copia aparte.**
+- **Dónde está.** El trabajo de la mañana no se hizo en la carpeta de jugar
+  (`C:\dev\tilt-os-3d`): se hizo en la copia
+  `C:\dev\cascabel-rumbo\manana_11dic\arbol` y de ahí sale un parche,
+  en `C:\dev\cascabel-rumbo\manana_11dic\entrega\` (`manana_11dic.patch`; las
+  órdenes para ponerlo y quitarlo, ensayadas, en `entrega\LEEME.md`; la lista de
+  ficheros, en `entrega\ficheros.txt`). Daniel dijo el 11-dic por la tarde que se
+  pasara a la carpeta de jugar y se guardara, sin subir. Cuando leas
+  esto dentro de la carpeta de jugar, el parche ya está aplicado; si además
+  `git status` sale limpio, también está guardado.
+- **Qué hay.** Defectos pequeños arreglados (la campana grande que se quedaba
+  volteando en el cartel del final, el chorro con la vela apagada, el candelero de
+  la portada con números viejos, un chorro cortado, el aviso de error con
+  `VER_EL_ALBA.bat`, dos consejos del fichero de números que no valían). El
+  fichero ya no admite `tope_rafaga = 1` ni volúmenes de más de +12. Dos opciones
+  nuevas en `[sala]`, de serie como estaba: `campana_grande` (2 entera, 1
+  apagada, 0 fuera) y `rotulo_campana`, con cuatro arreglos del repaso a la contra.
+  Comentarios de `numeros.cfg`, `VER_EL_ALBA.bat` y una línea de
+  `export_presets.cfg`. Además, tres medidas sin tocar el juego: si se puede
+  apuntar, la frase de la portada con 96 lectores (Daniel eligió la M2 y ya está
+  puesta en `portada.txt`) y un examen con fotos de la campana grande de cuatro
+  maneras. Todo en el LEEME («Lo que cambió la mañana del
+  11-dic», preguntas 40 a 49).
+- **Una noche normal se juega y suena igual**: con todo de serie, seis noches del
+  jugador automático salen igual campo a campo que anoche; solo cambia la huella
+  de los números. **Lo único que se ve distinto de serie es la frase de la
+  portada**: la M2, de tres renglones (la eligió Daniel; ninguna persona la ha
+  leído aún en el juego). Las seis comprobaciones, con 0 fallos (reglas 800.324,
+  sonido 318, escena 475, batería 647 de 647, disco 109, bocas 160).
+- **Bitácora de la mañana:** `C:\dev\cascabel-rumbo\manana_11dic\bitacora.md`.
+- **Nadie ha jugado ni oído nada** de la mañana.
+- **Pendiente:** tapar los cinco huecos de las pruebas del sonido
+  (`manana_11dic\revision\D6_veredictos.md`); cuatro opciones de diseño sin
+  preparar (la mesa que baja con la hora, el aire en el cartel del final, una
+  espera al volver a la portada tras dejar una noche, las mejores noches solo con
+  los números de ahora); la medida de dificultad, sin lanzar
+  (`manana_11dic\dificultad\`); y las preguntas del LEEME.
+
 - **Qué se hizo.** El ALTAR toca la campana y paga 1500, la ESCALINATA ya no toca,
   la hora sigue en 180 y hay `VER_EL_ALBA.bat`. La portada dice el gesto y la meta
   (`portada.txt`); se quitan las pistas de la campana, el letrero y los «+N s». La

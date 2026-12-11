@@ -111,6 +111,11 @@ const TECLAS_NOCHE := [["A / D", "PALAS (O LAS FLECHAS)"], ["ESPACIO", "LANZAR, 
 const ORDINALES := ["primera", "segunda", "tercera", "cuarta", "quinta", "sexta",
 	"séptima", "octava", "novena", "décima"]
 const PIE_ERROR := "Corrige el fichero de números y vuelve a elegir quién juega."
+## El pie de la portada con error cuando el juego lee la COPIA que saca
+## `VER_EL_ALBA.bat` (`COPIA_DEL_ALBA`): corregir y volver a elegir no sirve, porque
+## la copia no cambia; hay que cerrar y volver a abrir el acceso.
+const PIE_ERROR_COPIA := "Corrige numeros.cfg, cierra el juego (Alt + F4) y vuelve a abrir el acceso."
+const COPIA_DEL_ALBA := "numeros_alba_de_prueba.cfg"
 ## El pie del cartel de fin cuando, al pedir otra noche, se queda enseñando un error
 ## del fichero de números en vez de empezarla (`_fin_con_error`).
 const PIE_ERROR_FIN := "Corrige el fichero de números y pulsa ENTER."
@@ -295,6 +300,11 @@ func _releer() -> bool:
 	if ok:
 		_error_dicho = ""
 	return ok
+
+## El pie de la portada con un error del fichero de números: con la copia de
+## `VER_EL_ALBA.bat`, lo que sí funciona; con cualquier otro fichero, el de siempre.
+func _pie_error() -> String:
+	return PIE_ERROR_COPIA if _ruta_numeros.replace("\\", "/").get_file() == COPIA_DEL_ALBA else PIE_ERROR
 
 func _hay_numeros() -> bool:
 	return not _num.valores.is_empty()
@@ -506,6 +516,7 @@ func _conectar_prueba() -> void:
 			_mundo_n.apagar()
 		if _son != null:
 			_son.callar_campanadas()
+			_son.callar_chorro()
 		# Con la vela apagada ya no hay nada que aprender: la pista se va.
 		_quitar_pistas()
 		sonido.reproducir("vela_apagada"))
@@ -517,6 +528,7 @@ func _conectar_prueba() -> void:
 		_golpe_mesa("goma", "goma@izq" if q.x < MITAD_MESA_X else "goma@der"))
 	mesa.poste_golpeado.connect(func(q: Vector2, _f: float) -> void:
 		_golpe_mesa("poste", "poste@%d" % _cercano(mesa.postes, q)))
+	# Las dianas comparten la clave de los 70 ms con su banco entero (no cada una la suya).
 	mesa.target_abatido.connect(func(_q: Vector2, banco: int) -> void:
 		_golpe_mesa(PIEZA_DE_BANCO.get(_clave_banco(banco), "lapida"), "banco@%d" % banco))
 	mesa.girador_girado.connect(func(_q: Vector2, i: int, _f: float) -> void:
@@ -1080,6 +1092,9 @@ func _ir_a_quien() -> void:
 	_anular_fin()
 	_pistas_cola.clear()
 	_releer()
+	# Los números recién leídos, también a las reglas: el candelero de la portada y su
+	# texto (`{hora}`) dicen lo mismo. Con un error, los últimos buenos; sin ellos, nada.
+	_aplicar_numeros()
 	# Si la portada va a esperar se mira AQUÍ, recién releído el fichero y antes de
 	# pintarla: al pintarla, su error queda apuntado como dicho.
 	var espera := _espera_de_la_portada(espera_antes, t_antes)
@@ -1142,12 +1157,12 @@ func _mostrar_portada() -> void:
 	var pie := ""
 	if not _hay_numeros():
 		parrafos.append("No se puede jugar: el fichero de números tiene un error. %s" % _error_cfg)
-		pie = PIE_ERROR
+		pie = _pie_error()
 	else:
 		parrafos.append(INSTRUCCIONES)
 		if _error_cfg != "":
 			parrafos.append(ERROR_CON_BUENOS % _error_cfg)
-			pie = PIE_ERROR
+			pie = _pie_error()
 	_vista.mostrar_cartel("UNA NOCHE", parrafos, [["D", _nombres[0]], ["F", _nombres[1]],
 		["O", "INVITADO (OTRA PERSONA)"], ["ENTER", "JUGAR COMO %s" % _ultima_persona()]], pie)
 	# En sus dos formas (sin números buenos o con ellos), la portada enseña el error
@@ -1232,6 +1247,14 @@ func _preparar_mesa() -> void:
 
 func _acabar_tramo(motivo: String) -> void:
 	super._acabar_tramo(motivo)
+	# La campana grande voltea mientras le quede descarga, y en el cartel del final la
+	# mesa ya no avanza: sin esto se quedaría volteando para siempre. Se pone a 0 a pelo
+	# (no `cortar_descarga()`, que emite y apuntaría en la grabación) y el péndulo se
+	# amortigua solo. Va AQUÍ, después de apuntar n_fin y tramo_fin, y no al apagarse la
+	# vela: la última columna de esos dos renglones dice si la campana aún sonaba, y la
+	# grabación tiene que salir como anoche.
+	if motivo == "vela":
+		mesa.descarga_restante = 0.0
 	if motivo != "vela" or _estado != Estado.FIN:
 		return
 	# La sala a oscuras un momento; el cartel, después (`_process`).

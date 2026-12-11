@@ -30,8 +30,9 @@ set "ALBA_ORIGINAL=%~dp0numeros.cfg"
 set "ALBA_COPIA=%TEMP%\numeros_alba_de_prueba.cfg"
 if exist "%ALBA_COPIA%" del "%ALBA_COPIA%"
 rem La copia: UTF-8 sin marca de orden de bytes (el fichero lleva tildes y comillas
-rem angulares), y solo cambia la linea que EMPIEZA por horas_alba.
-powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; $u = New-Object Text.UTF8Encoding($false); $t = [IO.File]::ReadAllText($env:ALBA_ORIGINAL, $u); [IO.File]::WriteAllText($env:ALBA_COPIA, [regex]::Replace($t, '(?m)^horas_alba[ \t]*=[^\r\n]*', 'horas_alba = 1'), $u)"
+rem angulares), y solo cambia la linea de horas_alba (aunque lleve espacios delante,
+rem que el juego acepta; en la copia queda pegada al margen).
+powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; $u = New-Object Text.UTF8Encoding($false); $t = [IO.File]::ReadAllText($env:ALBA_ORIGINAL, $u); [IO.File]::WriteAllText($env:ALBA_COPIA, [regex]::Replace($t, '(?m)^[ \t]*horas_alba[ \t]*=[^\r\n]*', 'horas_alba = 1'), $u)"
 rem Si PowerShell ha fallado no se sigue, aunque quede una copia vieja de otro dia.
 if errorlevel 1 echo No he podido preparar la copia de los numeros en "%ALBA_COPIA%". No abro el juego.
 if errorlevel 1 pause
@@ -41,7 +42,8 @@ if not exist "%ALBA_COPIA%" pause
 if not exist "%ALBA_COPIA%" exit /b 1
 rem (findstr /b y no /x: con finales de linea de Unix, /x y el signo del final no encuentran nada.)
 findstr /b /c:"horas_alba = 1" "%ALBA_COPIA%" >nul
-if errorlevel 1 echo La copia de los numeros no lleva "horas_alba = 1". No abro el juego.
+if errorlevel 1 echo No encuentro la linea de horas_alba en numeros.cfg, y sin ella no puedo poner el alba en la primera hora. No abro el juego.
+if errorlevel 1 echo Mira que numeros.cfg tenga, en el apartado [horas], una linea como esta: horas_alba = 4
 if errorlevel 1 pause
 if errorlevel 1 exit /b 1
 echo.

@@ -32,6 +32,13 @@ extends SceneTree
 ##   8. LA SOMBRA DE LA BOLA: el sombreador sabe dónde está la bola (y que no hay
 ##      más), y en la pantalla la luz del disco alrededor de la bola baja con la
 ##      sombra puesta frente al cuadro de al lado sin ella.
+##   9. LA CAMPANA GRANDE Y EL RÓTULO (`[sala] campana_grande` y
+##      `rotulo_campana`): con 2 (o sin la clave) la campana grande se dibuja, se
+##      ladea armada y enciende sus cenefas, como siempre; con 1 sigue a la vista,
+##      quieta, oscura y sin luz; con 0 no se dibuja, y la viga se queda. Con 1 y
+##      con 0 el oro no sale de ella; con 1, mirando al ábside, tampoco quedan sus
+##      cenefas flotando. El rótulo, solo con true y con disco: dos, junto a sus
+##      discos y fuera de ellos, a ras de suelo; de serie, ni se crea.
 ##
 ## Los interruptores se fuerzan con unos números de mentira (no lee los valores
 ## de `numeros.cfg`, que se afinan jugando). Una línea por fallo y, al final,
@@ -180,6 +187,14 @@ func _correr() -> void:
 	_comprobar("(1) el mundo tiene la noche de la escena", mn.noche == r)
 	_comprobar("(1) el mundo tiene los números de la escena", mn.numeros == inst._num)
 	var buenos: Object = mn.numeros
+	# Las dos opciones de la campana llegan del numeros.cfg DE VERDAD a la escena, con
+	# su valor de serie escrito aquí a mano: si alguien prueba otro valor en el fichero y
+	# se olvida de devolverlo, esto lo avisa.
+	var grande_de_verdad: float = mn.numero("sala", "campana_grande", -1.0)
+	_comprobar("(1) numero() lee los de verdad: numeros.cfg trae campana_grande = 2", grande_de_verdad == 2.0,
+		"salió %.2f" % grande_de_verdad)
+	_comprobar("(1) interruptor() lee los de verdad: numeros.cfg trae rotulo_campana = false",
+		not mn.interruptor("sala", "rotulo_campana", true))
 	falsos.tabla = {"sala.disco": false, "sala.campanilla": true}
 	mn.numeros = falsos
 	_comprobar("(1) interruptor() dice lo que traen los números",
@@ -305,6 +320,17 @@ func _correr() -> void:
 	_campana(0.0, false, r.sonando_tiempo)
 	await _cuadros(2)
 	_comprobar("(3) suena sin toque(): también hay onda", float(_estado()["vacia"]) >= 0.0)
+	_campana(0.0, false)
+	await _segundos(1.5)
+	# La vela se apaga justo tras un toque: la noche TERMINADA ya no avanza y
+	# «sonando» se queda a medias. El rescoldo no puede quedarse encendido: se apaga solo.
+	_campana(0.0, false, r.sonando_tiempo * 0.99)
+	mn.toque(15.0)
+	r.terminada = true
+	await _segundos(6.0)
+	_comprobar("(3) con la noche terminada y «sonando» a medias, el rescoldo llega a 0",
+		float(_estado()["rescoldo"]) < 0.01, str(_estado()["rescoldo"]))
+	r.terminada = false
 	_campana(0.0, false)
 	await _segundos(1.5)
 
@@ -493,15 +519,195 @@ func _correr() -> void:
 	sitio = BOLA_NAVE
 	await _segundos(1.0)
 
+	# ---- 9. LA CAMPANA GRANDE Y EL RÓTULO
+	await _campana_grande_y_rotulo()
+
 	# ---- 7. SIN NOCHE
 	mn.noche = null
 	await _segundos(0.5)
 	_comprobar("(7) sin noche no se ve ningún disco", int(disco.call("visibles")) == 0)
+	var rot7: Object = mn.get("_rotulo")
+	falsos.tabla = {"sala.rotulo_campana": true}
+	await _cuadros(2)
+	_comprobar("(7) sin noche no se ve el rótulo, aunque esté puesto", rot7 != null and int(rot7.call("visibles")) == 0)
+	falsos.tabla = {}
 	mn.noche = r
 	await _segundos(0.5)
 	_comprobar("(7) con la noche de vuelta, los dos", int(disco.call("visibles")) == 2)
 	mn.numeros = buenos
 	_acabar()
+
+## (9) `[sala] campana_grande` (2 entera, 1 apagada, 0 fuera) y `[sala]
+## rotulo_campana`. Con la campana ARMADA, que es cuando la entera se ladea, tiembla
+## y enciende sus cenefas. Lo esperado va escrito a mano.
+const TINTE_APAGADA_ESPERADO := Color(0.32, 0.30, 0.28)
+## El tinte del bronce de la campana entera, escrito a mano: `mundo/atrezzo.gd` hace el
+## bronce sin tinte, y la biblioteca de materiales le pone el blanco (no lo cambia).
+const TINTE_ENTERA_ESPERADO := Color(1.0, 1.0, 1.0)
+const LADEO_ARMADA_ESPERADO := 0.30
+
+func _campana_grande_y_rotulo() -> void:
+	var at: Object = mn.modulo("atrezzo")
+	var rot: Object = mn.get("_rotulo")
+	_comprobar("(9) el atrezzo sabe enseñar la campana a tres niveles",
+		at != null and at.has_method("nivel_campana") and at.has_method("campana_luce"))
+	_comprobar("(9) hay módulo «rotulo»", rot != null and rot.has_method("visibles"))
+	if at == null or not at.has_method("nivel_campana") or rot == null:
+		return
+	var campana: Node3D = at.get("_campana")
+	var bronce: ShaderMaterial = at.get("_bronce")
+	var malla: MeshInstance3D = at.get("_bronce_malla")
+	var brasas: Array = at.get("_brasas_campana")
+	var viga: Node3D = (at.get("_piezas_campana") as Array)[0]
+	var tinte_serie: Variant = bronce.get_shader_parameter("tinte") if bronce != null else null
+	sitio = BOLA_NAVE
+	falsos.tabla = {}
+	_campana(1.0, true)
+	await _segundos(2.0)
+	# --- 2, lo de serie (sin la clave): como siempre
+	var energia2 := 0.0
+	for sm: ShaderMaterial in brasas:
+		energia2 = maxf(energia2, float(sm.get_shader_parameter("energia")))
+	_comprobar("(9) sin la clave, la campana grande está entera (nivel 2)", int(at.call("nivel_campana")) == 2
+		and bool(at.call("campana_luce")))
+	_comprobar("(9) entera: se dibuja (la campana y la viga, si la vista no las aparta)",
+		campana.visible and malla.is_visible_in_tree() == viga.visible and viga.visible != bool(at.get("_desde_arriba")))
+	_comprobar("(9) entera y armada: se ladea y enciende sus cenefas",
+		absf(campana.rotation.z - LADEO_ARMADA_ESPERADO) < 0.08 and energia2 > 0.4,
+		"ladeo %.3f · energía %.2f" % [campana.rotation.z, energia2])
+	_comprobar("(9) entera: el bronce lleva su tinte de siempre", bronce != null
+		and bronce.get_shader_parameter("tinte") == tinte_serie and tinte_serie == TINTE_ENTERA_ESPERADO
+		and tinte_serie != TINTE_APAGADA_ESPERADO, "tinte %s" % str(tinte_serie))
+	_comprobar("(9) con rotulo_campana sin poner, no se ve ningún rótulo", int(rot.call("visibles")) == 0)
+	# --- 1, apagada: sigue, quieta, sin luz
+	falsos.tabla = {"sala.campana_grande": 1.0}
+	await _segundos(1.0)
+	var energia1 := 0.0
+	for sm: ShaderMaterial in brasas:
+		energia1 = maxf(energia1, float(sm.get_shader_parameter("energia")))
+	_comprobar("(9) con 1, el atrezzo lo sabe", int(at.call("nivel_campana")) == 1 and not bool(at.call("campana_luce")))
+	_comprobar("(9) apagada: sigue en su sitio, a la vista", campana.visible and malla.is_visible_in_tree() == viga.visible)
+	_comprobar("(9) apagada y armada: quieta, a plomo (no se ladea ni tiembla)",
+		absf(campana.rotation.z) < 0.0001 and absf(campana.position.x) < 0.0001, "%.4f" % campana.rotation.z)
+	_comprobar("(9) apagada: las cenefas sin luz", energia1 < 0.0001, "%.3f" % energia1)
+	_comprobar("(9) apagada: el bronce oscuro y sin emisión", bronce.get_shader_parameter("tinte") == TINTE_APAGADA_ESPERADO
+		and float(bronce.get_shader_parameter("emision")) < 0.0001)
+	# Y al tocar, quieta igual (el péndulo sigue por dentro, pero no se ve).
+	_campana(0.0, false, r.sonando_tiempo)
+	await _segundos(0.6)
+	_comprobar("(9) apagada y tocando: no voltea", absf(campana.rotation.z) < 0.0001, "%.4f" % campana.rotation.z)
+	# El golpe del badajo, a mano: apagada no echa ni destello ni onda (el de siempre
+	# pone `_destello` lo primero); entera, sí.
+	for nivel_b: float in [1.0, 2.0]:
+		falsos.tabla = {"sala.campana_grande": nivel_b}
+		await _cuadros(1)
+		at.set("_destello", 0.0)
+		at.call("_golpe_badajo", 2.0)
+		var destello := float(at.get("_destello"))
+		_comprobar("(9) con %d, el golpe del badajo %s" % [int(nivel_b), "echa su destello" if nivel_b > 1.5 else "no echa destello ni onda"],
+			(destello > 0.1) == (nivel_b > 1.5), "%.2f" % destello)
+	falsos.tabla = {"sala.campana_grande": 1.0}
+	_campana(0.0, false)
+	await _segundos(0.5)
+	# --- 0, fuera: no se dibuja; la viga se queda
+	falsos.tabla = {"sala.campana_grande": 0.0}
+	_campana(1.0, true)
+	await _segundos(1.0)
+	_comprobar("(9) con 0, el atrezzo lo sabe", int(at.call("nivel_campana")) == 0 and not bool(at.call("campana_luce")))
+	_comprobar("(9) fuera: la campana no se dibuja (ni el bronce, ni las cenefas)",
+		not campana.visible and not malla.is_visible_in_tree()
+		and not (at.get("_cenefas") as Array)[0].is_visible_in_tree())
+	_comprobar("(9) fuera: la viga se queda (de ella cuelgan los tirantes)", viga.visible != bool(at.get("_desde_arriba")))
+	var res9: Object = _resplandor()
+	falsos.tabla = {"sala.campana_grande": 0.0, "sala.disco": false}
+	await _segundos(2.0)
+	_comprobar("(9) fuera y sin disco: el resplandor viejo tampoco se enciende",
+		res9 == null or not (res9 as GeometryInstance3D).visible)
+	# Sin disco, el oro que corre a la vela no sale de la campana grande si no luce.
+	var cand9: Object = mn.get("_candelero")
+	for nivel: float in [1.0, 0.0]:
+		falsos.tabla = {"sala.campana_grande": nivel, "sala.disco": false}
+		_campana(0.0, false, r.sonando_tiempo)
+		mn.toque(15.0)
+		await _cuadros(1)
+		var o9: Vector3 = cand9.get("_jiron_origen")
+		_comprobar("(9) con %d y sin disco, el oro no sale de la campana grande" % int(nivel),
+			float(cand9.get("_jiron_t")) < 0.0 or not bool(cand9.get("_jiron_de_campana"))
+			or o9.distance_to(BOCA_CAMPANA) > 0.001, str(o9))
+		_campana(0.0, false)
+		await _segundos(0.5)
+	# El tañido (el aro dorado que nace bajo la campana grande al tocar): con 1 y con
+	# 0 no sale; con 2, sí.
+	var ef: Object = mn.modulo("efectos")
+	for nivel_t: float in [1.0, 0.0, 2.0]:
+		falsos.tabla = {"sala.campana_grande": nivel_t}
+		await _segundos(0.5)
+		var antes_t := float(ef.get("_ultimo_tanido"))
+		ef.call("tanido")
+		var sale := float(ef.get("_ultimo_tanido")) != antes_t
+		_comprobar("(9) con %d, el tañido de la campana grande %s" % [int(nivel_t), "sale" if nivel_t > 1.5 else "no sale"],
+			sale == (nivel_t > 1.5), "salió %s" % str(sale))
+	# --- mirando al ábside (la bola arriba), la campana armada: el de siempre esconde
+	# la campana y deja las cenefas porque dicen algo. Con 2 se ven; con 1, apagadas,
+	# no: serían tres aros oscuros flotando sin campana.
+	sitio = BOLA_ABSIDE
+	var cenefas9: Array = at.get("_cenefas")
+	for nivel_a: float in [2.0, 1.0]:
+		falsos.tabla = {"sala.campana_grande": nivel_a}
+		_campana(1.0, true)
+		await _segundos(3.0)
+		var a_la_vista := 0
+		for cen: MeshInstance3D in cenefas9:
+			if cen.is_visible_in_tree():
+				a_la_vista += 1
+		var arriba9 := bool(at.get("_desde_arriba"))
+		if nivel_a > 1.5:
+			_comprobar("(9) con 2, mirando al ábside y armada, las tres cenefas se ven sin la campana",
+				arriba9 and a_la_vista == 3 and not malla.is_visible_in_tree(), "arriba %s · cenefas %d" % [str(arriba9), a_la_vista])
+		else:
+			_comprobar("(9) con 1, mirando al ábside y armada, no queda ninguna cenefa flotando",
+				arriba9 and a_la_vista == 0, "arriba %s · cenefas %d" % [str(arriba9), a_la_vista])
+	_campana(0.0, false)
+	sitio = BOLA_NAVE
+	falsos.tabla = {}
+	await _segundos(3.0)
+	# --- el rótulo
+	_comprobar("(9) de serie no se crea ningún letrero (ni se carga la letra)", int(rot.call("creados")) == 0,
+		"%d" % int(rot.call("creados")))
+	falsos.tabla = {"sala.rotulo_campana": true, "sala.disco": false}
+	await _cuadros(2)
+	_comprobar("(9) sin disco no hay rótulo, aunque esté puesto", int(rot.call("visibles")) == 0)
+	falsos.tabla = {"sala.rotulo_campana": true}
+	await _cuadros(2)
+	_comprobar("(9) con rotulo_campana = true se ven los dos rótulos", int(rot.call("visibles")) == 2
+		and int(rot.call("creados")) == 2)
+	var nave9: MeshInstance3D = disco.get("_nave")
+	var abside9: MeshInstance3D = disco.get("_abside")
+	var rn: Label3D = rot.get("_nave")
+	var ra: Label3D = rot.get("_abside")
+	_comprobar("(9) el rótulo dice CAMPANA, a ras de suelo, fuera del reflejo y por debajo del disco",
+		rn.text == "CAMPANA" and ra.text == "CAMPANA" and rn.layers == Nucleo.CAPA_SIN_REFLEJO
+		and ra.layers == Nucleo.CAPA_SIN_REFLEJO and rn.global_position.y < nave9.global_position.y
+		and ra.global_position.y < abside9.global_position.y and absf(rn.global_position.y) < 0.03)
+	# Junto a su disco y fuera de él: a menos de 1,4 unidades del centro, y más allá del radio.
+	var dn := Vector2(rn.global_position.x - nave9.global_position.x, rn.global_position.z - nave9.global_position.z).length()
+	var da := Vector2(ra.global_position.x - abside9.global_position.x, ra.global_position.z - abside9.global_position.z).length()
+	_comprobar("(9) cada rótulo, junto a su disco y fuera de él", dn > 0.66 and dn < 1.4 and da > 0.38 and da < 1.0,
+		"nave %.2f · ábside %.2f" % [dn, da])
+	_comprobar("(9) tumbado en el suelo, mirando arriba",
+		(rn.global_transform.basis.z).dot(Vector3.UP) > 0.99 and (ra.global_transform.basis.z).dot(Vector3.UP) > 0.99)
+	falsos.tabla = {}
+	_campana(1.0, true)
+	await _cuadros(2)
+	_comprobar("(9) al quitarlo, no se ve ningún rótulo", int(rot.call("visibles")) == 0)
+	await _segundos(2.0)
+	# Viene de tocar quieta: el péndulo, que seguía por dentro, aún no ha parado.
+	# Basta con que se vuelva a mover.
+	_comprobar("(9) y al volver a 2, la campana entera otra vez: se dibuja, se mueve y su tinte es el de siempre",
+		campana.visible and absf(campana.rotation.z) > 0.02
+		and bronce.get_shader_parameter("tinte") == tinte_serie, "%.3f" % campana.rotation.z)
+	_campana(0.0, false)
+	await _segundos(1.0)
 
 ## La luz del suelo dentro del disco de la nave con los dos discos a la vista (x)
 ## y, en el cuadro siguiente, escondidos a mano (y). Se dejan como estaban.

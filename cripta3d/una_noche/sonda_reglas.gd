@@ -94,6 +94,7 @@ const PARTIDA := {
 	"ayuda.pistas_noches": 3.0, "ayuda.pistas_campana": false, "ayuda.vela_2d": false,
 	"pantalla.letrero_campana": false, "pantalla.segundos_vela": false,
 	"sala.disco": true, "sala.bocas_arden": true, "sala.campanilla": false,
+	"sala.campana_grande": 2.0, "sala.rotulo_campana": false,
 }
 
 var _n := 0
@@ -984,7 +985,8 @@ func _casos_errores() -> void:
 	_error_es("horas_alba 0",
 		_variante("alba_cero", [["horas", "horas_alba", 0]]), ["en [horas], horas_alba tiene que ser 1 o más"])
 	_error_es("decibelios de más",
-		_variante("db_alto", [["sonido", "campanas_db", 25.0]]), ["en [sonido], campanas_db no puede pasar de 24"])
+		_variante("db_alto", [["sonido", "campanas_db", 12.5]]),
+		["en [sonido], campanas_db no puede pasar de 12, y pone 12.5: más fuerte, el sonido se rompe."])
 	_error_es("decibelios de menos",
 		_variante("db_bajo", [["sonido", "vela_db", -61.0]]), ["en [sonido], vela_db no puede bajar de -60"])
 	_error_es("un repique de errata (más de un millón)",
@@ -1014,7 +1016,7 @@ func _casos_errores() -> void:
 		["en [sala], bocas_arden tiene que ser true (sí) o false (no)"])
 	_error_es("campanilla que sobra con otro nombre",
 		_variante("campanilla_sobra", [["sala", "campanillas", true]]),
-		["en [sala], la línea «campanillas» sobra", "Las que valen: disco, bocas_arden, campanilla."])
+		["en [sala], la línea «campanillas» sobra", "Las que valen: disco, bocas_arden, campanilla, campana_grande, rotulo_campana."])
 	# El sonido de cripta (11-dic): tres sí/no y cuatro números, de ellos tres en decibelios.
 	_error_es("cripta con un número",
 		_variante("cripta_1", [["sonido", "cripta", 1]]),
@@ -1029,7 +1031,7 @@ func _casos_errores() -> void:
 		_variante("llamada_negativa", [["sonido", "llamada_cada_s", -1.0]]),
 		["en [sonido], llamada_cada_s no puede ser negativo"])
 	_error_es("llamada_db de más",
-		_variante("llamada_alta", [["sonido", "llamada_db", 25.0]]), ["en [sonido], llamada_db no puede pasar de 24"])
+		_variante("llamada_alta", [["sonido", "llamada_db", 13.0]]), ["en [sonido], llamada_db no puede pasar de 12"])
 	_error_es("ensena_db de menos",
 		_variante("ensena_baja", [["sonido", "ensena_db", -61.0]]), ["en [sonido], ensena_db no puede bajar de -60"])
 	_error_es("agache_db de menos",
@@ -1045,9 +1047,9 @@ func _casos_errores() -> void:
 	_error_es("llamada_cada_s entre 0 y 1",
 		_variante("llamada_pisada", [["sonido", "llamada_cada_s", 0.5]]),
 		["en [sonido], llamada_cada_s tiene que ser 0 o 1 o más, y pone 0.5."])
-	_admite("el sonido de cripta en sus bordes (llamada 0, decibelios a -60 y a 24)",
+	_admite("el sonido de cripta en sus bordes (llamada 0, decibelios a -60 y a 12)",
 		_variante("cripta_bordes", [["sonido", "llamada_cada_s", 0.0], ["sonido", "llamada_db", -60.0],
-		["sonido", "ensena_db", 24.0], ["sonido", "agache_db", 0.0], ["sonido", "cripta", false]]))
+		["sonido", "ensena_db", 12.0], ["sonido", "agache_db", 0.0], ["sonido", "cripta", false]]))
 	_admite("la llamada a 1 s justo y el agache a -60", _variante("cripta_bordes_2",
 		[["sonido", "llamada_cada_s", 1.0], ["sonido", "agache_db", -60.0]]))
 	# La mesa de cripta (11-dic, paso 4): dos sí/no, tres decibelios y un entero desde 0.
@@ -1058,24 +1060,59 @@ func _casos_errores() -> void:
 		_variante("sin_afinados", [["sonido", "braseros_afinados", null]]),
 		["falta la línea «braseros_afinados» en [sonido]. Añádela, por ejemplo: braseros_afinados = false."])
 	_error_es("mesa_db de más",
-		_variante("mesa_alta", [["sonido", "mesa_db", 25.0]]), ["en [sonido], mesa_db no puede pasar de 24"])
+		_variante("mesa_alta", [["sonido", "mesa_db", 24.0]]), ["en [sonido], mesa_db no puede pasar de 12"])
 	_error_es("pala_db de menos",
 		_variante("pala_baja", [["sonido", "pala_db", -61.0]]), ["en [sonido], pala_db no puede bajar de -60"])
 	_error_es("sala_db de más",
-		_variante("sala_alta", [["sonido", "sala_db", 24.5]]), ["en [sonido], sala_db no puede pasar de 24"])
+		_variante("sala_alta", [["sonido", "sala_db", 12.5]]), ["en [sonido], sala_db no puede pasar de 12"])
+	_error_es("pala_db de más",
+		_variante("pala_alta", [["sonido", "pala_db", 13]]), ["en [sonido], pala_db no puede pasar de 12"])
+	_error_es("ensena_db de más (antes valía hasta 24)",
+		_variante("ensena_alta", [["sonido", "ensena_db", 24.0]]), ["en [sonido], ensena_db no puede pasar de 12"])
+	_error_es("tope_rafaga = 1 (el banco completo no sonaría nunca)",
+		_variante("tope_uno", [["sonido", "tope_rafaga", 1]]),
+		["en [sonido], tope_rafaga tiene que ser 0 o 2 o más, y pone 1: con 1, el banco completo no sonaría nunca (0 = sin tope)."])
+	_admite("tope_rafaga = 2 (el primero que vale después de 0)", _variante("tope_dos", [["sonido", "tope_rafaga", 2]]))
 	_error_es("tope_rafaga con decimales",
 		_variante("tope_medio", [["sonido", "tope_rafaga", 2.5]]), ["en [sonido], tope_rafaga"])
 	_error_es("tope_rafaga negativo",
 		_variante("tope_negativo", [["sonido", "tope_rafaga", -1]]), ["en [sonido], tope_rafaga"])
-	_admite("la mesa de cripta en sus bordes (tope 0, decibelios a -60 y a 24)",
+	_admite("la mesa de cripta en sus bordes (tope 0, decibelios a -60 y a 12)",
 		_variante("mesa_bordes", [["sonido", "tope_rafaga", 0], ["sonido", "mesa_db", -60.0],
-		["sonido", "pala_db", 24.0], ["sonido", "sala_db", -60.0], ["sonido", "mesa_cripta", false],
+		["sonido", "pala_db", 12.0], ["sonido", "sala_db", -60.0], ["sonido", "mesa_cripta", false],
 		["sonido", "braseros_afinados", true]]))
+	# La campana grande y el rótulo (12-dic): un entero de 0 a 2 y un sí/no.
+	_error_es("campana_grande de más",
+		_variante("campana_3", [["sala", "campana_grande", 3]]),
+		["en [sala], campana_grande no puede pasar de 2, y pone 3: 2 es la campana entera, 1 apagada y 0 fuera."])
+	_error_es("campana_grande con decimales",
+		_variante("campana_medio", [["sala", "campana_grande", 1.5]]),
+		["en [sala], campana_grande tiene que ser un número entero"])
+	_error_es("campana_grande negativa",
+		_variante("campana_negativa", [["sala", "campana_grande", -1]]), ["en [sala], campana_grande no puede ser negativo"])
+	_error_es("campana_grande que falta",
+		_variante("sin_campana_grande", [["sala", "campana_grande", null]]),
+		["falta la línea «campana_grande» en [sala]. Añádela, por ejemplo: campana_grande = 2."])
+	_error_es("rotulo_campana con un número",
+		_variante("rotulo_1", [["sala", "rotulo_campana", 1]]),
+		["en [sala], rotulo_campana tiene que ser true (sí) o false (no), y pone «1». Por ejemplo: rotulo_campana = false."])
+	_admite("la campana grande en sus tres valores y el rótulo puesto",
+		_variante("campana_0", [["sala", "campana_grande", 0], ["sala", "rotulo_campana", true]]))
+	_admite("la campana grande apagada (1)", _variante("campana_1", [["sala", "campana_grande", 1]]))
 	# Los bordes que sí valen.
 	_admite("los máximos justos", _variante("maximos", [["vela", "tope", 3600.0],
 		["vela", "inicial", 3600.0], ["vela", "encendido_solo", 3600.0], ["fin", "apagado", 10.0],
-		["fin", "espera", 10.0], ["horas", "horas_alba", 6], ["sonido", "campanas_db", 24.0],
+		["fin", "espera", 10.0], ["horas", "horas_alba", 6], ["sonido", "campanas_db", 12.0],
 		["sonido", "esquila_db", -60.0], ["pagan", "orbita", 1000000.0]]))
+	# Los ocho volúmenes que el 11-dic bajaron de +24 a +12, uno a uno: 12 vale, y 12,5
+	# no vale y dice por qué. El 12 va escrito aquí a mano, no leído de `MAXIMOS`: si
+	# alguien sube el máximo de uno, esto lo avisa. (agache_db, que no pasa de 0, tiene
+	# lo suyo más arriba: «agache_db que sube».)
+	for c: String in ["campanas_db", "esquila_db", "vela_db", "llamada_db", "ensena_db",
+			"mesa_db", "pala_db", "sala_db"]:
+		_admite("%s a 12 justos" % c, _variante("doce_" + c, [["sonido", c, 12.0]]))
+		_error_es("%s a 12,5" % c, _variante("doce_y_medio_" + c, [["sonido", c, 12.5]]),
+			["en [sonido], %s no puede pasar de 12, y pone 12.5: más fuerte, el sonido se rompe." % c])
 	_admite("los ceros que valen", _variante("ceros", [["vela", "inicial", 0.0],
 		["vela", "por_drenaje", 0.0], ["vela", "encendido_solo", 0.0], ["vela", "regalo_hora", 0.0],
 		["vela", "baja", 0.0], ["campana", "sonando", 0.0], ["campana", "derrame", 0.0],
@@ -1346,6 +1383,29 @@ func _casos_escritura() -> void:
 	_error_exacto("«horas_alba = +5» (número entero: se propone el 5, no el ejemplo)", "entero_mas_alba", t,
 		"la línea %d, «horas_alba = +5», no se entiende. Escríbelo así: horas_alba = 5." % _linea_de(t,
 		"horas_alba = +5"))
+	# Si el número arreglado se sale de lo que admite su línea, proponerlo sería el
+	# error siguiente: se dice el ejemplo de la línea.
+	t = p.replace("llamada_cada_s = 8.0\n", "llamada_cada_s = .5\n")
+	_error_exacto("«llamada_cada_s = .5» (0,5 no vale: 0 o desde 1)", "llamada_punto", t,
+		"la línea %d, «llamada_cada_s = .5», no se entiende. Escrito bien sería «llamada_cada_s = 0.5», y tampoco vale ahí. Por ejemplo: llamada_cada_s = 8.0." % _linea_de(t,
+		"llamada_cada_s = .5"))
+	t = p.replace("agache_db = -8.0\n", "agache_db = +3\n")
+	_error_exacto("«agache_db = +3» (no puede pasar de 0)", "agache_mas", t,
+		"la línea %d, «agache_db = +3», no se entiende. Escrito bien sería «agache_db = 3», y tampoco vale ahí. Por ejemplo: agache_db = -8.0." % _linea_de(t,
+		"agache_db = +3"))
+	t = p.replace("horas_alba = 4\n", "horas_alba = +7\n")
+	_error_exacto("«horas_alba = +7» (no puede pasar de 6)", "entero_mas_siete", t,
+		"la línea %d, «horas_alba = +7», no se entiende. Escrito bien sería «horas_alba = 7», y tampoco vale ahí. Por ejemplo: horas_alba = 4." % _linea_de(t,
+		"horas_alba = +7"))
+	# En [tocan] (sí/no), una línea mal escrita o sin valor propone un sí/no, no «1.0».
+	t = p.replace("orbita = true\n", "orbita = True\n")
+	_error_exacto("«orbita = True» en [tocan]", "tocan_mayuscula", t,
+		"la línea %d, «orbita = True», no se entiende. Ahí va un número (con punto en los decimales) o true / false. Por ejemplo: orbita = true." % _linea_de(t,
+		"orbita = True"))
+	t = p.replace("orbita = true\n", "orbita =\n")
+	_error_exacto("«orbita =» en [tocan]", "tocan_sin_valor", t,
+		"la línea %d, «orbita =», no se entiende. Le falta el valor detrás del «=». Por ejemplo: orbita = true." % _linea_de(t,
+		"orbita ="))
 	# Mayúsculas: un solo error que lo dice (antes, «falta tope» y «TOPE sobra»).
 	t = p.replace("tope = 200.0\n", "TOPE = 200.0\n")
 	_error_exacto("«TOPE» en mayúsculas", "tope_mayusculas", t,
@@ -1445,6 +1505,7 @@ const TODO_DISTINTO := {
 	"ayuda.pistas_noches": 2.0, "ayuda.pistas_campana": true, "ayuda.vela_2d": true,
 	"pantalla.letrero_campana": true, "pantalla.segundos_vela": true,
 	"sala.disco": false, "sala.bocas_arden": false, "sala.campanilla": true,
+	"sala.campana_grande": 0.0, "sala.rotulo_campana": true,
 }
 
 ## Lo que tiene la noche de serie (sin aplicar), con las mismas claves que el

@@ -10,8 +10,8 @@
 ;   · una línea muy larga se recorta con «…» (unas 180 letras como mucho). OJO:
 ;     el recorte cuenta letras, no sitio. Tres líneas largas, con las mejores
 ;     noches debajo, se salen del cartel por abajo, y una palabra larguísima
-;     sin espacios se sale por la derecha. Mejor frases cortas, como la de
-;     serie, y mirar la portada después de cambiarla;
+;     sin espacios se sale por la derecha. Mejor frases cortas, y mirar la
+;     portada después de cambiarla;
 ;   · escribe {hora} donde vaya la hora del alba, tal cual: en minúsculas y sin
 ;     espacios dentro. Se cambia sola por «primera», «segunda», «cuarta»… según
 ;     el número horas_alba de numeros.cfg, así que si cambias ese número el
@@ -21,8 +21,10 @@
 ;   · las líneas que empiezan por punto y coma (como esta) son notas: no salen
 ;     en el juego, y las líneas en blanco tampoco.
 ;
-; Si este fichero falta, está vacío o no se puede leer, sale la frase de
-; abajo (la misma que lleva el juego dentro): nunca se queda la portada sin
-; texto.
+; Si este fichero falta, está vacío o no se puede leer, sale una frase corta
+; que el juego lleva dentro («Mete la bola por los raíles. Cada campanada da
+; vela. A la … hora, amanece.»): nunca se queda la portada sin texto.
 
-Mete la bola por los raíles. Cada campanada da vela. A la {hora} hora, amanece.
+Mete la bola por los raíles para que suene la campana.
+Cada campanada alarga la vela, que se gasta sola: si se apaga, se acabó la noche.
+Hacen falta varias campanadas para cada hora. A la {hora} hora, amanece.

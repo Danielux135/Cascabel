@@ -295,7 +295,9 @@ func actualizar(delta: float) -> void:
 		return
 	var carga := _carga_de_la_noche()
 	var armada := bool(n.get("armada"))
-	var sonando := maxf(float(n.get("sonando")), 0.0)
+	# Con la noche terminada, `sonando` se queda congelado (la noche ya no avanza):
+	# el disco no lo lee y usa su rescoldo propio, que se apaga solo.
+	var sonando := 0.0 if n.get("terminada") == true else maxf(float(n.get("sonando")), 0.0)
 	var sonando_t := maxf(float(n.get("sonando_tiempo")), 0.1)
 	# Una entrada a un raíl sube la carga: destello.
 	if carga > _carga_antes + 0.001:

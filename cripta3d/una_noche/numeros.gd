@@ -75,7 +75,8 @@ const CERRADAS := {
 	"fin": {"apagado": NUMERO, "espera": NUMERO},
 	"ayuda": {"pistas_noches": NUMERO, "pistas_campana": SI_NO, "vela_2d": SI_NO},
 	"pantalla": {"letrero_campana": SI_NO, "segundos_vela": SI_NO},
-	"sala": {"disco": SI_NO, "bocas_arden": SI_NO, "campanilla": SI_NO},
+	"sala": {"disco": SI_NO, "bocas_arden": SI_NO, "campanilla": SI_NO,
+		"campana_grande": NUMERO, "rotulo_campana": SI_NO},
 }
 ## Las secciones de raíles y el tipo de sus valores.
 const DE_RAILES := {"carga": NUMERO, "pagan": NUMERO, "tocan": SI_NO}
@@ -108,6 +109,7 @@ const EJEMPLOS := {
 	"ayuda.pistas_noches": "3", "ayuda.pistas_campana": "false", "ayuda.vela_2d": "false",
 	"pantalla.letrero_campana": "false", "pantalla.segundos_vela": "false",
 	"sala.disco": "true", "sala.bocas_arden": "true", "sala.campanilla": "false",
+	"sala.campana_grande": "2", "sala.rotulo_campana": "false",
 	"carga": "1.0", "pagan": "1500", "tocan": "true",
 }
 
@@ -143,27 +145,43 @@ const POSITIVOS := ["vela.tope", "campana.carga_entradas"]
 ##     justas y con 6 se pisan unos 2 px (la del alba, unos 5) y se cuentan por
 ##     las llamas. `sonda_reglas.gd` comprueba que este máximo sigue siendo
 ##     `MAX_HORAS` + 1;
-##   · los decibelios: más de 24 satura el sonido;
+##   · los decibelios: más de 12 satura el sonido (antes se admitía hasta 24, y
+##     con eso el sonido se rompía);
 ##   · agache_db: es cuánto BAJA la mesa con la campanada. Con más de 0 la subiría
 ##     (con 24, un golpe de la mesa pasaría de 0 dB y saturaría).
 const MAXIMOS := {"vela.tope": 3600.0, "vela.encendido_solo": 3600.0, "fin.apagado": 10.0,
-	"fin.espera": 10.0, "horas.horas_alba": 6.0, "sonido.campanas_db": 24.0,
-	"sonido.esquila_db": 24.0, "sonido.vela_db": 24.0, "sonido.llamada_db": 24.0,
-	"sonido.ensena_db": 24.0, "sonido.agache_db": 0.0, "sonido.mesa_db": 24.0,
-	"sonido.pala_db": 24.0, "sonido.sala_db": 24.0}
+	"fin.espera": 10.0, "horas.horas_alba": 6.0, "sonido.campanas_db": 12.0,
+	"sonido.esquila_db": 12.0, "sonido.vela_db": 12.0, "sonido.llamada_db": 12.0,
+	"sonido.ensena_db": 12.0, "sonido.agache_db": 0.0, "sonido.mesa_db": 12.0,
+	"sonido.pala_db": 12.0, "sonido.sala_db": 12.0, "sala.campana_grande": 2.0}
 ## Por qué no se puede pasar del máximo, cuando no se ve solo: va detrás del error.
 const POR_QUE_MAXIMO := {
 	"horas.horas_alba": "el candelero solo tiene cinco velitas de hora y la del alba",
-	"sonido.agache_db": "el agache solo baja la mesa (0 = no baja)"}
+	"sonido.agache_db": "el agache solo baja la mesa (0 = no baja)",
+	"sonido.campanas_db": "más fuerte, el sonido se rompe",
+	"sonido.esquila_db": "más fuerte, el sonido se rompe",
+	"sonido.vela_db": "más fuerte, el sonido se rompe",
+	"sonido.llamada_db": "más fuerte, el sonido se rompe",
+	"sonido.ensena_db": "más fuerte, el sonido se rompe",
+	"sonido.mesa_db": "más fuerte, el sonido se rompe",
+	"sonido.pala_db": "más fuerte, el sonido se rompe",
+	"sonido.sala_db": "más fuerte, el sonido se rompe",
+	"sala.campana_grande": "2 es la campana entera, 1 apagada y 0 fuera"}
 ## O 0 o desde un mínimo (incluido). `llamada_cada_s`: 0 es «no repite»; entre 0 y 1 el
 ## tintín (0,8 s) se pisaría a sí mismo y, con muy poco, repetiría cada fotograma y les
-## quitaría la voz a las campanadas, que van en su misma rueda.
-const CERO_O_DESDE := {"sonido.llamada_cada_s": 1.0}
+## quitaría la voz a las campanadas, que van en su misma rueda. `tope_rafaga`: 0 es «sin
+## tope»; con 1, el banco completo no suena nunca (la diana que lo completa llega en el
+## mismo instante y se queda el único sitio), así que desde 2.
+const CERO_O_DESDE := {"sonido.llamada_cada_s": 1.0, "sonido.tope_rafaga": 2.0}
+## Por qué no vale lo de entre 0 y el mínimo, cuando no se ve solo: va detrás del error.
+const POR_QUE_CERO_O_DESDE := {
+	"sonido.tope_rafaga": "con 1, el banco completo no sonaría nunca (0 = sin tope)"}
 ## Ningún otro número pasa de aquí: más es una errata (un repique así desborda
 ## la cuenta de la campana).
 const TECHO := 1000000.0
 ## Lo que tiene que ser un número entero (vale `4` y vale `4.0`), y desde cuál.
-const ENTEROS := {"horas.horas_alba": 1, "ayuda.pistas_noches": 0, "sonido.tope_rafaga": 0}
+const ENTEROS := {"horas.horas_alba": 1, "ayuda.pistas_noches": 0, "sonido.tope_rafaga": 0,
+	"sala.campana_grande": 0}
 ## Lo que va de 0 a 1.
 const PARTES := ["campana.derrame"]
 ## Lo que puede ser negativo (son decibelios), y hasta dónde.
@@ -379,8 +397,9 @@ func _valor(s: String, k: String, v: Variant, tipo: int, f: String, lista: Packe
 		lista.append("%s tiene que ser mayor que 0, y pone %s." % [donde, _dicho(v)])
 		return
 	if CERO_O_DESDE.has(clave) and x > 0.0 and x < float(CERO_O_DESDE[clave]):
-		lista.append("%s tiene que ser 0 o %s o más, y pone %s." % [donde,
-			_numero(float(CERO_O_DESDE[clave])), _dicho(v)])
+		var por_que_cero := (": " + str(POR_QUE_CERO_O_DESDE[clave])) if POR_QUE_CERO_O_DESDE.has(clave) else ""
+		lista.append("%s tiene que ser 0 o %s o más, y pone %s%s." % [donde,
+			_numero(float(CERO_O_DESDE[clave])), _dicho(v), por_que_cero])
 		return
 	if x < bajo:
 		if bajo == 0.0:
@@ -485,7 +504,7 @@ func _linea_mala(texto: String) -> String:
 				"%s = %s" % [nombre, valor.substr(0, corte).strip_edges()])
 		if valor == "":
 			return que + "Le falta el valor detrás del «=». Por ejemplo: %s = %s." % [nombre,
-				_ejemplo_de(nombre)]
+				_ejemplo_en(apartado, nombre)]
 		if sin_cero.search(valor) != null:
 			# «+5», «.5», «-.5», «+.5»: es un número, escrito de una forma que no vale.
 			var bueno := valor.trim_prefix("+")
@@ -503,10 +522,30 @@ func _linea_mala(texto: String) -> String:
 			if debe != "" and not entero_bueno:
 				return que + "%s %s. Por ejemplo: %s = %s." % [nombre, debe, nombre,
 					_ejemplo_en(apartado, nombre)]
+			# Si el número arreglado se sale de lo que admite su línea («llamada_cada_s =
+			# .5» → 0.5, que tiene que ser 0 o desde 1; «agache_db = +3» → 3, que no puede
+			# pasar de 0), proponerlo sería el error siguiente: se dice su ejemplo.
+			if not _bueno_vale(apartado, nombre, bueno):
+				return que + "Escrito bien sería «%s = %s», y tampoco vale ahí. Por ejemplo: %s = %s." % [
+					nombre, bueno, nombre, _ejemplo_en(apartado, nombre)]
 			return que + "Escríbelo así: %s = %s." % [nombre, bueno]
 		return que + "Ahí va un número (con punto en los decimales) o true / false. Por ejemplo: %s = %s." % [
-			nombre, _ejemplo_de(nombre)]
+			nombre, _ejemplo_en(apartado, nombre)]
 	return ""
+
+## ¿El número `bueno` (ya arreglado) pasa las comprobaciones de la línea `nombre` de
+## `apartado`? Solo se mira en las líneas de número de los apartados cerrados; en las
+## demás (raíles, apartados que no se conocen) se da por bueno, como hasta ahora.
+func _bueno_vale(apartado: String, nombre: String, bueno: String) -> bool:
+	var s := apartado.to_lower()
+	var k := nombre.to_lower()
+	if not bueno.is_valid_float() or not CERRADAS.has(s) or not (CERRADAS[s] as Dictionary).has(k):
+		return true
+	if int((CERRADAS[s] as Dictionary)[k]) != NUMERO:
+		return true
+	var mal := PackedStringArray()
+	_valor(s, k, float(bueno), NUMERO, "", mal, {})
+	return mal.is_empty()
 
 ## Las líneas y los apartados REPETIDOS, uno por renglón y con sus dos números de
 ## línea: «tope» dos veces en [vela], o [vela] dos veces. `ConfigFile` los junta

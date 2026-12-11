@@ -105,6 +105,10 @@ const P_ANIMA := "CADA LLAMA AZUL ES UN ÁNIMA · CON SEIS SE CUMPLE UNA HORA"
 const P_LANZAR := "MANTÉN ESPACIO PARA LANZAR LA BOLA"
 const P_ALBA := "SI CUMPLES LA PRÓXIMA HORA, AMANECE"
 const PIE_ERROR := "Corrige el fichero de números y vuelve a elegir quién juega."
+## (8) El pie con la copia de VER_EL_ALBA.bat, escrito a mano (no leído del juego).
+const PIE_ERROR_COPIA := "Corrige numeros.cfg, cierra el juego (Alt + F4) y vuelve a abrir el acceso."
+## (11) La expresión con la que VER_EL_ALBA.bat cambia la línea de horas_alba, tal cual.
+const EXPR_ALBA := "(?m)^[ \\t]*horas_alba[ \\t]*=[^\\r\\n]*"
 ## (11) El acceso para ver el alba (la copia de numeros.cfg con `horas_alba = 1`).
 const BAT_ALBA := "res://cripta3d/una_noche/VER_EL_ALBA.bat"
 const NUMEROS_REAL := "res://cripta3d/una_noche/numeros.cfg"
@@ -178,6 +182,8 @@ const BASE := [
 	# que miran todos los bloques de esta sonda. El bloque (22) prueba los de hoy.
 	["pantalla", "letrero_campana", "true"], ["pantalla", "segundos_vela", "true"],
 	["sala", "disco", "false"], ["sala", "bocas_arden", "false"], ["sala", "campanilla", "true"],
+	# La campana grande y el rótulo (12-dic): como el 7-dic, que es también lo de serie.
+	["sala", "campana_grande", "2"], ["sala", "rotulo_campana", "false"],
 ]
 
 var inst: UnaNoche = null
@@ -1402,8 +1408,14 @@ func _correr() -> void:
 		"(11) VER_EL_ALBA.bat no escribe ni apunta el juego al numeros.cfg de verdad")
 	_ok(alba_bat.find("/wait") < 0 and alba_bat.find("No encuentro Godot") >= 0 and alba_bat.find("horas_alba = 1") >= 0,
 		"(11) VER_EL_ALBA.bat no espera al juego, dice si no encuentra Godot y pone horas_alba = 1")
+	# La copia se llama como la que el juego reconoce para cambiar el pie del error.
+	_ok(alba_bat.find("\\" + UnaNoche.COPIA_DEL_ALBA + "\"") >= 0,
+		"(11) VER_EL_ALBA.bat saca la copia con el nombre que reconoce el juego («%s»)" % UnaNoche.COPIA_DEL_ALBA)
+	# Lo que se ensaya abajo es LA MISMA expresión que lleva el .bat, tal cual.
+	_ok(alba_bat.find("'" + EXPR_ALBA + "'") >= 0,
+		"(11) VER_EL_ALBA.bat cambia la línea con la expresión que ensaya la sonda: %s" % EXPR_ALBA)
 	var real_txt := FileAccess.get_file_as_string(NUMEROS_REAL)
-	var cambio := RegEx.create_from_string("(?m)^horas_alba[ \\t]*=[^\\r\\n]*")
+	var cambio := RegEx.create_from_string(EXPR_ALBA)
 	_ok(cambio.search_all(real_txt).size() == 1,
 		"(11) numeros.cfg tiene UNA línea que empieza por horas_alba (la que cambia el .bat): %d" % cambio.search_all(real_txt).size())
 	var copia_alba := cambio.sub(real_txt, "horas_alba = 1", true)
@@ -1415,6 +1427,19 @@ func _correr() -> void:
 	var copia_bien := n_alba.leer(ruta_copia)
 	_ok(copia_bien and int(n_alba.dame("horas", "horas_alba", 0)) == 1 and copia_alba != real_txt,
 		"(11) la copia que saca VER_EL_ALBA.bat se lee bien y lleva horas_alba = 1 (error «%s»)" % n_alba.error)
+	# Otra pasada con la línea sangrada (espacios y un tabulador delante), que el juego
+	# acepta: el .bat la cambia igual, y en la copia queda pegada al margen.
+	var sangrado := real_txt.replace("\nhoras_alba", "\n \t horas_alba")
+	_ok(sangrado != real_txt and cambio.search_all(sangrado).size() == 1,
+		"(11) con la línea de horas_alba sangrada, la expresión del .bat la encuentra (una vez): %d" % cambio.search_all(sangrado).size())
+	var copia_sangrada := cambio.sub(sangrado, "horas_alba = 1", true)
+	fc = FileAccess.open(ruta_copia, FileAccess.WRITE)
+	fc.store_string(copia_sangrada)
+	fc.close()
+	var n_sangrada := Numeros.new()
+	var sangrada_bien := n_sangrada.leer(ruta_copia)
+	_ok(sangrada_bien and int(n_sangrada.dame("horas", "horas_alba", 0)) == 1 and copia_sangrada.find("\nhoras_alba = 1") >= 0,
+		"(11) con la línea sangrada, la copia se lee bien y lleva horas_alba = 1 al margen (error «%s»)" % n_sangrada.error)
 	DirAccess.remove_absolute(ruta_copia)
 
 	# --- (b) con el fichero de números roto
@@ -1588,6 +1613,19 @@ func _correr() -> void:
 	_ok(_hay_parrafo("se juega con los últimos buenos"), "(8) con números buenos de antes, la portada lo dice: %s" % str(_parrafos()))
 	_ok(inst._vista._pie == PIE_ERROR, "(8) pie con el error: «%s»" % inst._vista._pie)
 	_ok(_veces_en_cartel(inst._error_cfg) == 1, "(8) el error sale UNA vez (%d)" % _veces_en_cartel(inst._error_cfg))
+	# Con la copia de VER_EL_ALBA.bat, el pie dice lo que sí funciona (cerrar y volver a
+	# abrir el acceso). Solo se cambia el nombre del fichero que lee, y se deja como estaba.
+	var ruta_8: String = inst._ruta_numeros
+	inst._ruta_numeros = "C:\\Temp\\" + UnaNoche.COPIA_DEL_ALBA
+	inst._mostrar_portada()
+	await _cuadros(5)
+	await _capturar("portada_error_copia_del_alba")
+	var pie_copia: String = inst._vista._pie
+	inst._ruta_numeros = ruta_8
+	inst._mostrar_portada()
+	await _cuadros(2)
+	_ok(pie_copia == PIE_ERROR_COPIA and inst._vista._pie == PIE_ERROR,
+		"(8) con la copia del alba el pie manda cerrar y volver a abrir el acceso: «%s»; con el de la sonda, «%s»" % [pie_copia, inst._vista._pie])
 	_escribir_cfg()
 	inst._ir_a_quien()
 	await _cuadros(30)
@@ -2100,7 +2138,19 @@ func _correr() -> void:
 		if absf(inst.marcador._mostrado - 831.0) < 1.0:
 			break
 	_dato("(16) antes de la portada la cifra grande enseña %.0f" % inst.marcador._mostrado)
+	# Se cambia un número con el juego abierto y se vuelve a la portada: el candelero de
+	# la portada ya va con él (las reglas, no solo el texto). Luego se deja como estaba.
+	# Y la espera del cartel (`[fin] espera`), que se toma al volver a la portada.
+	_escribir_cfg({"horas.alba_termina": "true", "horas.horas_alba": "1", "vela.inicial": "120.0",
+		"fin.espera": "0.75"})
 	await _pulsar(KEY_ESCAPE)
+	var vela_portada: float = r.vela
+	var espera_portada: float = inst._fin_espera
+	_escribir_cfg({"horas.alba_termina": "true", "horas.horas_alba": "1"})
+	_ok(is_equal_approx(vela_portada, 120.0),
+		"(g) cambiado vela.inicial con el juego abierto, la portada ya lo enseña en el candelero: se esperaba 120 y salió %.1f" % vela_portada)
+	_ok(is_equal_approx(espera_portada, 0.75),
+		"(g) cambiado fin.espera con el juego abierto, la portada ya lo toma: se esperaba 0.75 y salió %.2f" % espera_portada)
 	var mostrado_portada := inst.marcador._mostrado
 	await _cuadro()
 	_ok(mostrado_portada == 0.0 and inst.marcador._mostrado == 0.0 and inst.marcador._brillo_puntos == 0.0,
@@ -2713,6 +2763,46 @@ func _correr() -> void:
 	_ok(inst._num.dame("sonido", "mesa_cripta", true) == false and not inst._son.bucle_suena("aire_sala_bucle"),
 		"(24) de vuelta en la portada con BASE: el fichero dice mesa_cripta = false y el aire calla")
 
+	# --- (25) LA GRABACIÓN DE SERIE, COMO ANOCHE. La última columna de cada renglón dice
+	# si la campana grande sigue sonando (`prueba.gd`: la descarga de la mesa, mayor que 0).
+	# Una noche cuya vela se consume justo tras un toque, con la campana aún sonando, deja
+	# sus dos renglones del final (n_fin y tramo_fin) con un 1, como anoche: la descarga se
+	# pone a 0 DESPUÉS de apuntarlos, no al apagarse la vela. La grabación se borra al acabar.
+	var csv_antes_25 := _csvs()
+	var juega25 := await _noche_bien()
+	var sale25 := -1.0
+	if juega25:
+		sale25 = await _lanzar_a_tope()
+	var r25 := inst._reglas
+	var ruta25 := inst._grab.ruta
+	if not r25.encendida:
+		r25._encender()
+	inst.mesa.descarga_restante = r25.sonando_tiempo
+	r25.vela = 0.05
+	for _i in 120:
+		await _cuadro()
+		if inst._estado == Prueba.Estado.FIN:
+			break
+	var filas25: Array[PackedStringArray] = _leer_csv(ruta25)["filas"]
+	var nf25 := _fila(filas25, "n_fin")
+	var tf25 := _fila(filas25, "tramo_fin")
+	_ok(juega25 and sale25 > 0.0 and inst._estado == Prueba.Estado.FIN and r25.terminada
+		and nf25.size() == 7 and tf25.size() == 7 and tf25[3] == "vela" and nf25[6] == "1" and tf25[6] == "1",
+		"(25) la vela se consume con la campana sonando: n_fin y tramo_fin acaban en 1, como anoche (jugó %s, salió %.2f, estado %s): n_fin %s, tramo_fin %s" % [
+		str(juega25), sale25, str(Prueba.Estado.find_key(inst._estado)), str(nf25), str(tf25)])
+	_ok(inst.mesa.descarga_restante == 0.0,
+		"(25) y en el cartel la campana grande no se queda volteando: se esperaba descarga 0 y quedó %.2f" % inst.mesa.descarga_restante)
+	# Se deja la sesión (cierra el fichero, como ESC en el cartel) para poder borrarlo.
+	inst._cerrar_sesion()
+	await _cuadros(2)
+	for f in _csvs():
+		if not (f in csv_antes_25):
+			DirAccess.remove_absolute(f)
+	_ok(_csvs() == csv_antes_25, "(25) la grabación del bloque se ha borrado: quedan %s" % str(_csvs()))
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+
 	# --- (21) EL AVISO DEL FICHERO ESTROPEADO. Quien afina números cambia el
 	# fichero con el juego abierto, y es fácil dejarlo mal escrito («subida = 1,35»,
 	# con coma). El juego sigue con los últimos números buenos, pero tiene que
@@ -2737,7 +2827,26 @@ func _correr() -> void:
 
 	# (a) El cartel de fin, el fichero bien; se estropea; ENTER: se queda en el fin y
 	# lo dice, con los párrafos de la noche intactos y sin abrir otra grabación.
+	# La vela se apaga justo tras un toque (la campana grande aún voltea): en el cartel
+	# la mesa ya no avanza, y la descarga tiene que quedar a 0 para que pare sola.
+	# Y el chorro de «la vela gana» que esperaba su medio segundo no suena después.
+	inst.mesa.descarga_restante = inst._reglas.sonando_tiempo
+	var cripta_21: bool = inst._son.cripta
+	inst._son.cripta = true
+	inst._son.chorro(10.0)
+	var chorro_21: String = inst._son.chorro_pendiente()
+	var oidos_21: int = inst._son.oidos.size()
 	var fin_a := await _fin_admitido()
+	await _segundos(0.6)
+	var chorros_21 := 0
+	for i in range(oidos_21, inst._son.oidos.size()):
+		if str(inst._son.oidos[i]).begins_with("chorro_"):
+			chorros_21 += 1
+	inst._son.cripta = cripta_21
+	_ok(inst.mesa.descarga_restante == 0.0,
+		"(21)(a) con la vela apagada justo tras un toque, la campana grande no se queda volteando: se esperaba descarga 0 y quedó %.2f" % inst.mesa.descarga_restante)
+	_ok(chorro_21 == "chorro_mediano" and chorros_21 == 0,
+		"(21)(a) con la vela apagada antes de su medio segundo, el chorro no suena: pendiente «%s», sonaron %d" % [chorro_21, chorros_21])
 	var titulo21 := inst._vista._titulo
 	var par21 := _parrafos().duplicate()
 	_ok(fin_a and not _hay_parrafo(SE_JUEGA_CON_BUENOS) and inst._vista._pie == "",

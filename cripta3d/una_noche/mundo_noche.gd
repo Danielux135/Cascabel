@@ -102,6 +102,7 @@ const _APAGADA := 4
 
 var _candelero: Object = null
 var _disco: Object = null
+var _rotulo: Object = null
 ## Si se ve el candelero (lo esconde la escena con `vela_2d`).
 var _candelero_visto := true
 ## La base, guardada al montar.
@@ -143,6 +144,13 @@ func interruptor(apartado: String, clave: String, por_defecto: bool) -> bool:
 		return por_defecto
 	return bool(numeros.call("dame", apartado, clave, por_defecto))
 
+## Lo mismo que `interruptor()`, para una clave que es un NÚMERO (como `[sala]
+## campana_grande`). Sin números o sin la clave, `por_defecto`.
+func numero(apartado: String, clave: String, por_defecto: float) -> float:
+	if numeros == null or not numeros.has_method("dame"):
+		return por_defecto
+	return float(numeros.call("dame", apartado, clave, por_defecto))
+
 func montar(la_mesa: MesaCripta) -> void:
 	super.montar(la_mesa)
 	_guardar_base()
@@ -153,6 +161,10 @@ func montar(la_mesa: MesaCripta) -> void:
 	# La campana del suelo (`mundo/disco.gd`): un módulo que solo tiene la demo.
 	_cargar_modulo("disco")
 	_disco = modulos.get("disco")
+	# La palabra CAMPANA grabada en el suelo junto a cada disco (`mundo/rotulo.gd`,
+	# con `[sala] rotulo_campana`; de serie no se ve).
+	_cargar_modulo("rotulo")
+	_rotulo = modulos.get("rotulo")
 	if noche != null:
 		reiniciar_noche()
 
@@ -161,6 +173,8 @@ func actualizar(delta: float) -> void:
 	_llevar_luz(delta)
 	if _disco != null:
 		_disco.call("actualizar", delta)
+	if _rotulo != null:
+		_rotulo.call("actualizar", delta)
 	if _candelero != null:
 		_pasar_al_candelero()
 		_candelero.call("actualizar", delta)

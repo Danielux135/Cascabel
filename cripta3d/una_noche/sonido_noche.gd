@@ -258,6 +258,11 @@ var _rueda_ensena: Array[AudioStreamPlayer] = []
 var _rueda_repique: Array[AudioStreamPlayer] = []
 var _sig_ensena := 0
 var _sig_repique := 0
+## Cuándo acaba (en `_reloj`) lo que suena en cada voz de la rueda de lo que enseña:
+## cuando empezó más lo que dura, corregido por su tono. Va con el reloj de este nodo
+## y no con `get_playback_position()`, que avanza a saltos de casi una décima y va
+## por detrás; como `_reloj`, se para con la pausa, igual que el sonido.
+var _fin_ensena: Array[float] = []
 ## El nombre de cada sonido de la mesa, por su flujo (para el agache).
 var _nombre_de_flujo: Dictionary = {}
 ## El reloj de este nodo (s, sin contar la pausa): lo usa el hueco del repique.
@@ -308,6 +313,7 @@ func _ready() -> void:
 		_rueda_vela.append(_nuevo_reproductor())
 	for _i in RUEDA_ENSENA:
 		_rueda_ensena.append(_nuevo_reproductor())
+		_fin_ensena.append(0.0)
 	for _i in RUEDA_REPIQUE:
 		_rueda_repique.append(_nuevo_reproductor())
 	# Lo de la mesa (paso 4), detrás de todo lo de antes: los reproductores de antes
@@ -373,23 +379,47 @@ func _sonar_cripta(nombre: String) -> void:
 	var ajuste: Dictionary = AJUSTES_CRIPTA[nombre]
 	var v: AudioStreamPlayer = null
 	var extra := 0.0
+	var i_ensena := -1
 	if String(ajuste["grupo"]) == "repique":
 		v = _rueda_repique[_sig_repique]
 		_sig_repique = (_sig_repique + 1) % _rueda_repique.size()
 	else:
-		v = _rueda_ensena[_sig_ensena]
-		_sig_ensena = (_sig_ensena + 1) % _rueda_ensena.size()
+		# Primero una voz libre de la rueda, empezando por la que toca. Si suenan
+		# todas, la que MENOS le queda por sonar (`_fin_ensena`); si empatan, la
+		# primera en orden desde la que toca. Así lo que enseña no corta un chorro
+		# largo mientras otra voz esté a punto de acabar.
+		var n_rueda := _rueda_ensena.size()
+		var elegida := -1
+		for k in n_rueda:
+			var i := (_sig_ensena + k) % n_rueda
+			if not _rueda_ensena[i].playing:
+				elegida = i
+				break
+		if elegida < 0:
+			elegida = _sig_ensena
+			for k in range(1, n_rueda):
+				var i := (_sig_ensena + k) % n_rueda
+				if _fin_ensena[i] < _fin_ensena[elegida] - 1.0e-6:
+					elegida = i
+		v = _rueda_ensena[elegida]
+		_sig_ensena = (elegida + 1) % n_rueda
 		extra = ensena_db
+		i_ensena = elegida
 	var tono := float(ajuste["tono"])
 	v.stream = stream
 	v.volume_db = float(ajuste["db"]) + extra
 	v.pitch_scale = 1.0 if tono <= 0.0 else _rng.randf_range(1.0 - tono, 1.0 + tono)
 	v.play()
+	if i_ensena >= 0:
+		_fin_ensena[i_ensena] = _reloj + stream.get_length() / v.pitch_scale
 	_apuntar(nombre)
 
 ## CRIPTA · LA MESA: el golpe de una pieza, pedido por quien sabe qué pieza es. `pieza`
-## es la clave de los 70 ms: la misma pieza (un brasero concreto, un poste concreto) no
-## repite antes; dos piezas distintas, sí. Vacía, la clave es el nombre del sonido.
+## es la clave de los 70 ms: lo que lleva la misma clave no repite antes; con claves
+## distintas, sí. Un brasero, un poste o un incensario tienen la suya; las dianas NO:
+## la escena les pone la de su BANCO («banco@N», `una_noche.gd`), así que dos dianas
+## distintas del mismo banco en menos de 70 ms suenan una sola vez. Vacía, la clave es
+## el nombre del sonido.
 func golpe_mesa(nombre: String, pieza: String = "") -> void:
 	if mudo or _pausado or not (cripta and mesa_cripta) or not (nombre in MESA_CRIPTA):
 		return
@@ -557,6 +587,12 @@ func chorro(segundos: float) -> void:
 ## El chorro que espera su medio segundo ("" ninguno).
 func chorro_pendiente() -> String:
 	return _chorro_pendiente
+
+## Quita el chorro que esperaba su medio segundo (lo que ya suena, se queda). Lo
+## llama la escena al apagarse la vela: «la vela gana» no suena con la vela apagada.
+## No va dentro de `callar_campanadas()`, que también la llama la hora.
+func callar_chorro() -> void:
+	_chorro_pendiente = ""
 
 ## CRIPTA · EL REPIQUE CRECE: los granos que lleva encima un golpe que suma, por el
 ## repique que se lleva ahora (`REPIQUE_CORTES`). Si los anteriores sonaron hace menos

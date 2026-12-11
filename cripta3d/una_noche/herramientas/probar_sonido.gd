@@ -23,6 +23,8 @@ extends SceneTree
 ##   * el agache baja los golpes de la mesa y vuelve;
 ##   * el chorro, a su medio segundo y en su talla; los granos, por sus cortes y su hueco;
 ##     el derrame, por sus tallas;
+##   * la rueda de lo que enseña: una voz libre si la hay y, con las cuatro sonando, la
+##     que menos le queda (no el chorro); si empatan, la que toca en orden;
 ##   * cada interruptor de `[sonido]` en los dos sentidos;
 ##   * y al volver a `cripta` en false, lo del 7-dic tal cual.
 ## Y LA MESA DE CRIPTA (paso 4; `_mesa()`):
@@ -370,6 +372,14 @@ func _voz_cripta(nombre: String) -> AudioStreamPlayer:
 		return _s._rueda_repique[(_s._sig_repique - 1 + _s._rueda_repique.size()) % _s._rueda_repique.size()]
 	return _s._rueda_ensena[(_s._sig_ensena - 1 + _s._rueda_ensena.size()) % _s._rueda_ensena.size()]
 
+## Cuántas voces de la rueda de lo que enseña están sonando.
+func _suenan_ensena() -> int:
+	var n := 0
+	for v: AudioStreamPlayer in _s._rueda_ensena:
+		if v.playing:
+			n += 1
+	return n
+
 ## `n` llamadas a `mirar_campana` con estos datos y `paso` de delta; las llamadas que dio.
 func _mirar(n: int, lista: bool, en_saque: bool, arriba: bool, paso: float = 0.1) -> int:
 	var antes: int = _s.llamadas
@@ -531,6 +541,17 @@ func _cripta() -> void:
 	_s.callar_todo()
 	await _esperar(0.8)
 	_comprobar("callar_todo se lleva el chorro que esperaba", _s.oidos.size() == 0 and _s.chorro_pendiente() == "", _oido())
+	# La vela se apaga antes del medio segundo: la escena llama a callar_campanadas y
+	# callar_chorro. El chorro no suena; callar_campanadas solo (la hora) no se lo lleva.
+	_vacio()
+	_s.chorro(10.0)
+	await _esperar(0.2)
+	_s.callar_campanadas()
+	var sigue: String = _s.chorro_pendiente()
+	_s.callar_chorro()
+	await _esperar(0.8)
+	_comprobar("callar_chorro se lleva el chorro que esperaba (y callar_campanadas no)",
+		sigue == "chorro_mediano" and _s.oidos.size() == 0 and _s.chorro_pendiente() == "", "%s · %s" % [sigue, _oido()])
 	_vacio()
 	_s.chorro(10.0)
 	await _esperar(0.2)
@@ -541,6 +562,78 @@ func _cripta() -> void:
 	var tras: Array = await _esperar(0.6, 0)
 	_comprobar("en pausa el chorro espera, y al seguir suena con lo que le faltaba (unos 0,3 s)",
 		en_pausa == 0 and tras.size() == 1 and absf(float(tras[0][0]) - 0.3) < 0.08, "%d · %s" % [en_pausa, str(tras)])
+	_s.callar_todo()
+	# La rueda de lo que enseña (4 voces) busca primero una voz libre: un chorro largo no
+	# lo corta lo que llega después mientras quede otra voz callada. Chorro y tres cargas
+	# llenan la rueda; una carga acaba (se para a mano) y la quinta va a esa, no al chorro.
+	_vacio()
+	_s.reproducir("chorro_grande")
+	var voz_chorro := _voz_cripta("chorro_grande")
+	for _k in 3:
+		_s.reproducir("carga")
+	var acabada := _voz_cripta("carga")
+	acabada.stop()
+	_s.reproducir("carga")
+	var chorro_sigue: bool = voz_chorro.playing and voz_chorro.stream == _s._cripta.get("chorro_grande")
+	_comprobar("la rueda de lo que enseña busca una voz libre: la quinta no corta el chorro",
+		chorro_sigue and _voz_cripta("carga") == acabada and acabada.playing,
+		"chorro sigue %s · %s" % [str(chorro_sigue), _oido()])
+	_s.callar_todo()
+	# El caso del hallazgo (revisión D3, punto 3), sin parar nada a mano: el chorro grande
+	# a su medio segundo, dos cargas, el pozo y, en el mismo instante, el derrame. Las
+	# cuatro voces suenan cuando llega el derrame, y el chorro tiene que seguir en la suya.
+	# (Los huecos van más juntos que en el hallazgo, para que ninguna carga acabe antes.)
+	_vacio()
+	_s.chorro(25.0)
+	await _esperar(0.6)
+	var voz_grande := _voz_cripta("chorro_grande")
+	_s.reproducir("carga")
+	await _esperar(0.5)
+	_s.reproducir("carga")
+	await _esperar(0.5)
+	_s.reproducir("pozo")
+	var llenas := _suenan_ensena()
+	_s.derrame(300.0)
+	var grande_sigue: bool = voz_grande.playing and voz_grande.stream == _s._cripta.get("chorro_grande")
+	_comprobar("con las cuatro voces sonando (chorro grande, dos cargas y el pozo), el derrame no corta el chorro",
+		llenas == 4 and _oido() == "chorro_grande,carga,carga,pozo,derrame_chico" and grande_sigue
+			and _voz_cripta("derrame_chico") != voz_grande,
+		"sonaban %d · chorro sigue %s · %s" % [llenas, str(grande_sigue), _oido()])
+	_s.callar_todo()
+	# Con las cuatro sonando, la quinta pisa la voz a la que MENOS le queda (lo que dura
+	# menos lo que lleva). El chorro grande y una carga empiezan juntos; 0,8 s después, la
+	# soga y el pozo. Al chorro le quedan unos 2 s, a la carga 0,75, a la soga 0,9 y al
+	# pozo 2,05: el derrame va a la voz de la carga. Con la regla vieja («la que toca»)
+	# pisaría el chorro; mirando solo lo que dura cada uno, la soga.
+	_vacio()
+	_s.reproducir("chorro_grande")
+	var voz_g := _voz_cripta("chorro_grande")
+	_s.reproducir("carga")
+	var voz_c := _voz_cripta("carga")
+	await _esperar(0.8)
+	_s.reproducir("soga_tensa")
+	var voz_s := _voz_cripta("soga_tensa")
+	_s.reproducir("pozo")
+	var cuatro := _suenan_ensena()
+	_s.reproducir("derrame_chico")
+	var voz_d := _voz_cripta("derrame_chico")
+	_comprobar("con las cuatro voces sonando, la quinta pisa la que menos le queda (la carga), no el chorro ni la soga",
+		cuatro == 4 and voz_d == voz_c and voz_g.playing and voz_g.stream == _s._cripta.get("chorro_grande")
+			and voz_s.playing and voz_s.stream == _s._cripta.get("soga_tensa"),
+		"sonaban %d · pisa %s · %s" % [cuatro,
+			"la carga" if voz_d == voz_c else ("el chorro" if voz_d == voz_g else ("la soga" if voz_d == voz_s else "otra")), _oido()])
+	_s.callar_todo()
+	# Cuatro iguales empezadas a la vez: empatan, y la quinta pisa la que toca en orden
+	# (la primera de las cuatro).
+	var toca: int = _s._sig_ensena
+	for _k in 4:
+		_s.reproducir("carga")
+	var iguales := _suenan_ensena()
+	_s.reproducir("carga")
+	_comprobar("con cuatro iguales empezadas a la vez, la quinta pisa la que toca en orden",
+		iguales == 4 and _voz_cripta("carga") == _s._rueda_ensena[toca]
+			and _s._sig_ensena == (toca + 1) % _s._rueda_ensena.size(),
+		"sonaban %d · tocaba %d · siguiente %d" % [iguales, toca, _s._sig_ensena])
 	_s.callar_todo()
 
 	# --- los granos: por sus cortes, y con su hueco

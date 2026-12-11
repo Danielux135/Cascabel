@@ -663,6 +663,9 @@ func _campana_a_la_vista() -> bool:
 	var atrezzo: Object = _mundo.modulo("atrezzo")
 	if atrezzo != null and bool(atrezzo.get("_desde_arriba")):
 		return false
+	# Apagada o fuera (`[sala] campana_grande` 1 o 0), de ella no sale nada.
+	if atrezzo != null and atrezzo.has_method("campana_luce") and not bool(atrezzo.call("campana_luce")):
+		return false
 	return _anclado() and _cam.is_position_in_frustum(BOCA_CAMPANA)
 
 # ------------------------------------------------------------------ cada cuadro
