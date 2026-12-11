@@ -25,6 +25,19 @@ extends SceneTree
 ##     el derrame, por sus tallas;
 ##   * cada interruptor de `[sonido]` en los dos sentidos;
 ##   * y al volver a `cripta` en false, lo del 7-dic tal cual.
+## Y LA MESA DE CRIPTA (paso 4; `_mesa()`):
+##   * los veintiséis wav de la mesa cargan, duran lo previsto y van a su nivel (escrito a
+##     mano); los dos bucles quedan importados como bucle y los demás no;
+##   * con `mesa_cripta` en false (con y sin `cripta`), los golpes de la mesa del 7-dic y
+##     nada nuevo; con `cripta` en false, aunque `mesa_cripta` esté en true, igual;
+##   * con los dos: los del 2D callados, la pala, la caída y el banco convertidos, cada
+##     golpe con su nombre y su volumen, el tono que varía y el que no;
+##   * el tope de ráfagas (70 ms por pieza y `tope_rafaga` por décima), que los raíles, la
+##     campana y la pala no cuentan ni se saltan, y el tope en los dos sentidos;
+##   * el agache también en los golpes nuevos, y no en los bucles;
+##   * los bucles: se preguntan cada fotograma, callan en mudo, en pausa y con
+##     `callar_todo`, y la llama solo con la vela;
+##   * `braseros_afinados`, `mesa_db`, `pala_db` y `sala_db` en los dos sentidos.
 ##
 ##     python cripta3d/herramientas/godot3d.py guion res://cripta3d/una_noche/herramientas/probar_sonido.gd --tiempo 300 --lineas 0
 ##
@@ -345,6 +358,7 @@ func _todo() -> void:
 	_comprobar("los 13 sonidos de siempre que no se callan suenan", _s.oidos.size() == 13, str(_s.oidos.size()))
 
 	await _cripta()
+	await _mesa()
 
 ## Lo oído desde el último `_vacio()`, como texto, para comparar.
 func _oido() -> String:
@@ -418,10 +432,10 @@ func _cripta() -> void:
 			en_disco.append(f.get_basename())
 	var sobran := PackedStringArray()
 	for f in en_disco:
-		if not (f in SonidoNoche.NUEVOS or f in SonidoNoche.CRIPTA):
+		if not (f in SonidoNoche.NUEVOS or f in SonidoNoche.CRIPTA or f in SonidoNoche.MESA_CRIPTA):
 			sobran.append(f)
 	var faltan := PackedStringArray()
-	for f in SonidoNoche.NUEVOS + SonidoNoche.CRIPTA:
+	for f in SonidoNoche.NUEVOS + SonidoNoche.CRIPTA + SonidoNoche.MESA_CRIPTA:
 		if not (f in en_disco):
 			faltan.append(f)
 	_comprobar("en sonido/ no sobra ningún wav ni falta ninguno (%d)" % en_disco.size(),
@@ -661,3 +675,315 @@ func _cripta() -> void:
 	# --- y al volver a false, el 7-dic tal cual
 	_s.cripta = false
 	await _como_el_7dic("cripta vuelta a false")
+
+# ======================================================================== LA MESA (paso 4)
+
+## Lo que duran los de la mesa (s), medido en lo que saca `sonidos_cripta.py`.
+const DURACIONES_MESA := {
+	"rail_entrar": 1.321, "saque": 1.800, "sumidero": 1.650, "brasero_sin_nota": 0.444,
+	"incensario_sin_nota": 0.376, "brasero_afinado_re4": 1.650, "brasero_afinado_la4": 1.650,
+	"brasero_afinado_fa4": 1.650, "incensario_afinado_sol5": 1.600, "incensario_afinado_re6": 1.600,
+	"incensario_afinado_do6": 1.600, "lapida": 1.400, "escudo": 1.550, "exvoto": 1.450,
+	"banco_completo": 1.840, "sarcofago": 2.310, "relicario": 1.800, "goma": 0.447, "poste": 0.313,
+	"torno": 0.520, "lanzador": 1.320, "bola_nueva": 1.600, "caida_rail": 1.281, "pala_pulsar": 0.070,
+	"aire_sala_bucle": 16.0, "llama_bucle": 10.0,
+}
+## Su nivel en el juego (dB), A MANO: el «pico del borrador» de la tabla de
+## `sonidos_cripta.py --tabla` más 3; en los bucles, lo que baja el fichero (22,9 y 22,6).
+const NIVELES_MESA := {
+	"rail_entrar": -11.0, "saque": -11.0, "sumidero": -10.2, "brasero_sin_nota": -8.0,
+	"incensario_sin_nota": -12.0, "brasero_afinado_re4": -7.5, "brasero_afinado_la4": -7.5,
+	"brasero_afinado_fa4": -7.5, "incensario_afinado_sol5": -10.2, "incensario_afinado_re6": -10.2,
+	"incensario_afinado_do6": -10.2, "lapida": -6.9, "escudo": -8.7, "exvoto": -11.9,
+	"banco_completo": -5.0, "sarcofago": -3.0, "relicario": -9.4, "goma": -12.0, "poste": -20.0,
+	"torno": -13.0, "lanzador": -10.2, "bola_nueva": -16.0, "caida_rail": -7.0, "pala_pulsar": -20.1,
+	"aire_sala_bucle": -22.9, "llama_bucle": -22.6,
+}
+## Y la cifra de tono de cada uno, también a mano (D2 donde la hay; si no, la del sonido de hoy
+## que sustituye; 0 en afinados, banco, sarcófago, relicario, lanzador y bola nueva).
+const TONOS_MESA := {
+	"rail_entrar": 0.07, "saque": 0.02, "sumidero": 0.02, "brasero_sin_nota": 0.07,
+	"incensario_sin_nota": 0.07, "brasero_afinado_re4": 0.0, "brasero_afinado_la4": 0.0,
+	"brasero_afinado_fa4": 0.0, "incensario_afinado_sol5": 0.0, "incensario_afinado_re6": 0.0,
+	"incensario_afinado_do6": 0.0, "lapida": 0.08, "escudo": 0.08, "exvoto": 0.08,
+	"banco_completo": 0.0, "sarcofago": 0.0, "relicario": 0.0, "goma": 0.07, "poste": 0.07,
+	"torno": 0.07, "lanzador": 0.0, "bola_nueva": 0.0, "caida_rail": 0.05, "pala_pulsar": 0.06,
+}
+## Los golpes de la mesa (cuentan en el tope) y los raíles (no cuentan).
+const GOLPES := ["brasero_sin_nota", "incensario_sin_nota", "brasero_afinado_re4",
+	"brasero_afinado_la4", "brasero_afinado_fa4", "incensario_afinado_sol5", "incensario_afinado_re6",
+	"incensario_afinado_do6", "lapida", "escudo", "exvoto", "banco_completo", "sarcofago", "relicario",
+	"goma", "poste", "torno", "lanzador", "bola_nueva", "caida_rail"]
+const RAILES := ["rail_entrar", "saque", "sumidero"]
+## Lo que el 2D pide y, con la mesa de cripta, se calla o se convierte.
+const DEL_2D := ["bumper", "target", "banco", "rampa_entrada", "rampa_fallada", "platillo",
+	"caida", "rampa_salida", "flipper"]
+
+## El reproductor de la mesa nueva que acaba de sonar.
+func _voz_mesa_nueva() -> AudioStreamPlayer:
+	return _s._rueda_mesa[(_s._sig_mesa - 1 + _s._rueda_mesa.size()) % _s._rueda_mesa.size()]
+
+## Deja pasar el tope (avanza el reloj del sonido medio segundo) y vacía lo oído.
+func _limpiar_tope() -> void:
+	_s._process(0.5)
+	_vacio()
+
+## Los golpes del 2D, con `mesa_cripta` en false: suenan con su nombre (y «drenaje», con
+## `cripta`, es el pozo); nada de lo nuevo suena, ni pedido ni por golpe_mesa, ni los bucles.
+func _mesa_como_el_7dic(cuando: String) -> void:
+	_limpiar_tope()
+	for nombre in DEL_2D:
+		_s.reproducir(nombre)
+	_comprobar("%s: los golpes del 2D suenan con su nombre" % cuando, _oido() == ",".join(PackedStringArray(DEL_2D)), _oido())
+	_limpiar_tope()
+	for nombre in SonidoNoche.MESA_CRIPTA:
+		_s.reproducir(nombre)
+		_s.golpe_mesa(nombre, nombre)
+	_s.mirar_sala(true, true)
+	_comprobar("%s: nada de la mesa nueva suena, ni los bucles" % cuando,
+		_s.oidos.size() == 0 and not _s.bucle_suena("aire_sala_bucle") and not _s.bucle_suena("llama_bucle"), _oido())
+	_s.callar_todo()
+
+func _mesa() -> void:
+	# --- los veintiséis cargan, duran lo previsto, van a su nivel; los bucles, bucle
+	_comprobar("hay veintiséis sonidos de la mesa", SonidoNoche.MESA_CRIPTA.size() == 26, str(SonidoNoche.MESA_CRIPTA.size()))
+	var niveles_mal := PackedStringArray()
+	for nombre in SonidoNoche.MESA_CRIPTA:
+		var st: AudioStream = _s._mesa.get(nombre)
+		_comprobar("carga %s" % nombre, st != null)
+		if st == null:
+			continue
+		var previsto: float = DURACIONES_MESA[nombre]
+		_comprobar("dura lo previsto %s" % nombre, absf(st.get_length() - previsto) <= previsto * 0.1,
+			"%.3f s, previsto %.3f" % [st.get_length(), previsto])
+		if not is_equal_approx(float((SonidoNoche.AJUSTES_MESA[nombre] as Dictionary)["db"]), float(NIVELES_MESA[nombre])):
+			niveles_mal.append(nombre)
+		var wav := st as AudioStreamWAV
+		var bucle := nombre.ends_with("_bucle")
+		_comprobar("%s %s" % [nombre, "queda importado como bucle hacia delante" if bucle else "no es bucle"],
+			wav != null and (wav.loop_mode == AudioStreamWAV.LOOP_FORWARD) == bucle,
+			"modo %s" % (wav.loop_mode if wav != null else -1))
+	_comprobar("cada golpe de la mesa a su nivel del borrador (escrito a mano)", niveles_mal.is_empty(), str(niveles_mal))
+	_comprobar("de serie, mesa_cripta = false, braseros sin nota, tope 3",
+		not _s.mesa_cripta and not _s.braseros_afinados and _s.tope_rafaga == 3)
+
+	# --- sin la mesa de cripta: el 7-dic (con cripta y sin ella), y con cripta en false
+	# aunque mesa_cripta esté en true, igual.
+	_s.cripta = true
+	await _mesa_como_el_7dic("cripta y mesa_cripta = false")
+	_s.cripta = false
+	_s.mesa_cripta = true
+	await _mesa_como_el_7dic("cripta = false y mesa_cripta = true")
+	await _como_el_7dic("cripta = false y mesa_cripta = true")
+
+	# --- con las dos: los del 2D callados o convertidos
+	_s.cripta = true
+	_limpiar_tope()
+	for nombre in DEL_2D:
+		_s.reproducir(nombre)
+		_s._process(0.2)
+	_comprobar("con la mesa de cripta, de los golpes del 2D solo suenan banco, caída y pala, convertidos",
+		_oido() == "banco_completo,caida_rail,pala_pulsar", _oido())
+	_limpiar_tope()
+	_s.reproducir("drenaje")
+	_s.reproducir("atrasar")
+	_s.reproducir("carga")
+	_comprobar("y lo de la campana sigue igual (pozo, tintín, carga)", _oido() == "pozo,esquila_armada,carga", _oido())
+
+	# --- cada golpe con su nombre, nada más, y su volumen
+	var mal := PackedStringArray()
+	for nombre in GOLPES + RAILES + ["pala_pulsar"]:
+		_limpiar_tope()
+		_s.golpe_mesa(nombre, "una")
+		var v := _voz_mesa_nueva()
+		if _oido() != nombre or v.stream != _s._mesa[nombre] or not is_equal_approx(v.volume_db, float(NIVELES_MESA[nombre])):
+			mal.append("%s → «%s» a %s dB" % [nombre, _oido(), v.volume_db])
+	_comprobar("cada golpe de la mesa suena con su nombre, una vez y a su nivel", mal.is_empty(), str(mal))
+	_limpiar_tope()
+	for nombre in ["aire_sala_bucle", "llama_bucle", "no_existe", "bumper"]:
+		_s.golpe_mesa(nombre, "x")
+	_comprobar("golpe_mesa no suena los bucles ni lo que no es de la mesa", _s.oidos.size() == 0, _oido())
+
+	# --- el tono: lo que lleva cifra varía dentro de ella; lo que no, clavado
+	var tono_mal := PackedStringArray()
+	for nombre in GOLPES + RAILES + ["pala_pulsar"]:
+		var tono := float(TONOS_MESA[nombre])
+		var distintos := {}
+		for k in 12:
+			_s._process(0.2)
+			_s.golpe_mesa(nombre, "t")
+			var p := _voz_mesa_nueva().pitch_scale
+			distintos[snappedf(p, 0.0001)] = true
+			if p < 1.0 - tono - 1.0e-6 or p > 1.0 + tono + 1.0e-6:
+				tono_mal.append("%s fuera: %s" % [nombre, p])
+		if tono <= 0.0 and distintos.size() != 1:
+			tono_mal.append("%s varía y no debe" % nombre)
+		if tono > 0.0 and distintos.size() < 3:
+			tono_mal.append("%s no varía (±%s)" % [nombre, tono])
+	_comprobar("el tono: los que llevan cifra varían dentro de ella; afinados, banco, sarcófago, relicario, lanzador y bola nueva, clavados",
+		tono_mal.is_empty(), str(tono_mal))
+
+	# --- EL TOPE: 70 ms por pieza
+	_limpiar_tope()
+	var s0: int = _s.saltados
+	_s.golpe_mesa("poste", "poste@1")
+	_s.golpe_mesa("poste", "poste@1")
+	_s._process(0.05)
+	_s.golpe_mesa("poste", "poste@1")
+	_comprobar("la misma pieza no repite antes de 70 ms (dos saltadas)", _oido() == "poste" and _s.saltados - s0 == 2,
+		"%s · saltados %d" % [_oido(), _s.saltados - s0])
+	_s._process(0.03)
+	_s.golpe_mesa("poste", "poste@1")
+	_comprobar("a los 80 ms, sí", _oido() == "poste,poste", _oido())
+	_limpiar_tope()
+	_s.golpe_mesa("poste", "poste@1")
+	_s.golpe_mesa("poste", "poste@2")
+	_comprobar("dos piezas distintas con el mismo sonido, a la vez, suenan las dos", _oido() == "poste,poste", _oido())
+	# --- EL TOPE: como mucho `tope_rafaga` golpes de mesa nuevos por décima
+	_limpiar_tope()
+	s0 = _s.saltados
+	for k in 5:
+		_s.golpe_mesa("brasero_sin_nota", "b%d" % k)
+	_comprobar("con tope 3, de cinco braseros a la vez suenan 3 y se saltan 2", _s.oidos.size() == 3 and _s.saltados - s0 == 2,
+		"%s · saltados %d" % [_oido(), _s.saltados - s0])
+	_comprobar("los saltados se cuentan por nombre", int(_s.saltados_por.get("brasero_sin_nota", 0)) >= 2, str(_s.saltados_por))
+	_s._process(0.06)
+	_s.golpe_mesa("goma", "g")
+	_comprobar("dentro de la misma décima, otro golpe tampoco", _s.oidos.size() == 3, _oido())
+	_s._process(0.05)
+	_s.golpe_mesa("goma", "g")
+	_comprobar("pasada la décima del primero, vuelve a caber", _s.oidos.size() == 4, _oido())
+	_limpiar_tope()
+	for k in 3:
+		_s.golpe_mesa("lapida", "l%d" % k)
+	for nombre in RAILES:
+		_s.golpe_mesa(nombre, nombre)
+		_s.golpe_mesa(nombre, nombre)
+	_s.reproducir("flipper")
+	_s.reproducir("carga")
+	_s.reproducir("atrasar")
+	_s.reproducir("drenaje")
+	_s.reproducir("campanada_chica")
+	_s.reproducir("cera_cae")
+	_comprobar("con la décima llena, los raíles (aunque repitan), la pala, la campana y la vela suenan todos",
+		_oido() == "lapida,lapida,lapida,rail_entrar,rail_entrar,saque,saque,sumidero,sumidero,pala_pulsar,carga,esquila_armada,pozo,campanada_chica,cera_cae",
+		_oido())
+	_s.golpe_mesa("escudo", "e")
+	_comprobar("y no cuentan: sigue llena para los golpes", _s.oidos.size() == 15, _oido())
+	_s.callar_todo()
+	_limpiar_tope()
+	_s.reproducir("flipper")
+	_s.reproducir("flipper")
+	_comprobar("la pala sí guarda sus 70 ms", _oido() == "pala_pulsar", _oido())
+	for tope in [0, 5, 1]:
+		_s.tope_rafaga = tope
+		_limpiar_tope()
+		for k in 7:
+			_s.golpe_mesa("torno", "t%d" % k)
+		var quiere: int = 7 if tope == 0 else tope
+		_comprobar("con tope_rafaga = %d suenan %d de 7 a la vez" % [tope, quiere], _s.oidos.size() == quiere, _oido())
+	_s.tope_rafaga = 3
+	_s.callar_todo()
+
+	# --- el agache, también en los golpes nuevos
+	_limpiar_tope()
+	_s.golpe_mesa("sarcofago", "s")
+	var va := _voz_mesa_nueva()
+	_s.mirar_sala(true, true)
+	_s.campanada(10.0)
+	_comprobar("al arrancar una campanada, el golpe nuevo que sonaba baja agache_db",
+		is_equal_approx(va.volume_db, -3.0 - 8.0), str(va.volume_db))
+	_s.golpe_mesa("lapida", "l")
+	_comprobar("y uno nuevo que empieza mientras, también", is_equal_approx(_voz_mesa_nueva().volume_db, -6.9 - 8.0),
+		str(_voz_mesa_nueva().volume_db))
+	_comprobar("los bucles no se agachan", is_equal_approx(_s._v_aire.volume_db, -22.9) and is_equal_approx(_s._v_llama.volume_db, -22.6),
+		"%s · %s" % [_s._v_aire.volume_db, _s._v_llama.volume_db])
+	_s._process(1.0)
+	_comprobar("al acabar el agache, el golpe nuevo vuelve a su volumen", is_equal_approx(va.volume_db, -3.0), str(va.volume_db))
+	_s.callar_todo()
+
+	# --- los bucles, preguntados cada fotograma
+	_vacio()
+	_s.mirar_sala(true, false)
+	_comprobar("el aire suena y la llama no (vela apagada)", _s.bucle_suena("aire_sala_bucle") and not _s.bucle_suena("llama_bucle"))
+	for k in 30:
+		_s.mirar_sala(true, true)
+	_comprobar("preguntar cada fotograma no los vuelve a arrancar (aire y llama, una vez cada uno)",
+		_oido() == "aire_sala_bucle,llama_bucle" and _s.bucle_suena("llama_bucle"), _oido())
+	_s.mirar_sala(true, false)
+	_comprobar("al apagarse la vela, la llama calla", not _s.bucle_suena("llama_bucle") and _s.bucle_suena("aire_sala_bucle"))
+	_s.mirar_sala(true, true)
+	_s.pausar(true)
+	_comprobar("en pausa los dos se paran donde van", not _s.bucle_suena("aire_sala_bucle") and _s._v_aire.stream_paused and _s._v_llama.stream_paused)
+	_s.mirar_sala(true, true)
+	_comprobar("y preguntarles en pausa no los arranca", not _s.bucle_suena("aire_sala_bucle") and not _s.bucle_suena("llama_bucle"))
+	_s.pausar(false)
+	_comprobar("al quitar la pausa siguen", _s.bucle_suena("aire_sala_bucle") and _s.bucle_suena("llama_bucle"))
+	_s.callar_todo()
+	_comprobar("callar_todo los calla", not _s.bucle_suena("aire_sala_bucle") and not _s.bucle_suena("llama_bucle"))
+	_s.mudo = true
+	_s.mirar_sala(true, true)
+	_comprobar("con mudo (la portada) no suenan", not _s.bucle_suena("aire_sala_bucle") and not _s.bucle_suena("llama_bucle"))
+	_s.mudo = false
+	_s.mirar_sala(true, true)
+	_s.mesa_cripta = false
+	_s.mirar_sala(true, true)
+	_comprobar("con mesa_cripta en false, los que sonaban callan al fotograma siguiente",
+		not _s.bucle_suena("aire_sala_bucle") and not _s.bucle_suena("llama_bucle"))
+	_s.mesa_cripta = true
+	_s.mirar_sala(true, true)
+	_s.cripta = false
+	_s.mirar_sala(true, true)
+	_comprobar("con cripta en false, también", not _s.bucle_suena("aire_sala_bucle") and not _s.bucle_suena("llama_bucle"))
+	_s.cripta = true
+	_s.callar_todo()
+
+	# --- los interruptores en los dos sentidos
+	_comprobar("sin afinar: braseros e incensarios sin nota",
+		_s.nombre_brasero(0) == "brasero_sin_nota" and _s.nombre_brasero(2) == "brasero_sin_nota"
+		and _s.nombre_incensario(1) == "incensario_sin_nota")
+	_s.braseros_afinados = true
+	_comprobar("con braseros_afinados: cada uno su nota (re4, la4, fa4 · sol5, re6, do6), y fuera de 0-2 sin nota",
+		_s.nombre_brasero(0) == "brasero_afinado_re4" and _s.nombre_brasero(1) == "brasero_afinado_la4"
+		and _s.nombre_brasero(2) == "brasero_afinado_fa4" and _s.nombre_incensario(0) == "incensario_afinado_sol5"
+		and _s.nombre_incensario(1) == "incensario_afinado_re6" and _s.nombre_incensario(2) == "incensario_afinado_do6"
+		and _s.nombre_brasero(3) == "brasero_sin_nota")
+	_s.braseros_afinados = false
+	for d in [2.5, -4.0]:
+		_s.mesa_db = d
+		_s.pala_db = -d
+		_s.sala_db = d * 2.0
+		var vm := PackedStringArray()
+		for nombre in ["lapida", "rail_entrar", "pala_pulsar"]:
+			_limpiar_tope()
+			_s.golpe_mesa(nombre, nombre)
+			var quiere: float = float(NIVELES_MESA[nombre]) + (-float(d) if nombre == "pala_pulsar" else float(d))
+			if not is_equal_approx(_voz_mesa_nueva().volume_db, quiere):
+				vm.append("%s %s (quiere %s)" % [nombre, _voz_mesa_nueva().volume_db, quiere])
+		_s.mirar_sala(true, true)
+		if not is_equal_approx(_s._v_aire.volume_db, -22.9 + d * 2.0) or not is_equal_approx(_s._v_llama.volume_db, -22.6 + d * 2.0):
+			vm.append("sala %s %s" % [_s._v_aire.volume_db, _s._v_llama.volume_db])
+		_comprobar("mesa_db %s sube golpes y raíles, pala_db %s la pala y sala_db %s los bucles, cada uno lo suyo" % [d, -d, d * 2.0],
+			vm.is_empty(), str(vm))
+		_s.callar_todo()
+	_s.mesa_db = 0.0
+	_s.pala_db = 0.0
+	_s.sala_db = 0.0
+
+	# --- mudo y pausa
+	_limpiar_tope()
+	_s.mudo = true
+	for nombre in GOLPES:
+		_s.golpe_mesa(nombre, nombre)
+	_s.reproducir("flipper")
+	_s.mudo = false
+	_s.pausar(true)
+	_s.golpe_mesa("lapida", "x")
+	_s.pausar(false)
+	_comprobar("con mudo o en pausa no suena ningún golpe", _s.oidos.size() == 0, _oido())
+
+	# --- y al volver a false, el 7-dic
+	_s.mesa_cripta = false
+	await _mesa_como_el_7dic("mesa_cripta vuelta a false")
+	_s.cripta = false
+	await _como_el_7dic("todo vuelto a false")

@@ -99,6 +99,10 @@ const ANIMAS := 6
 const VISTAS_SIN_SITIO := ["RASANTE", "CORO", "PLAZA"]
 ## Los raíles que no se completan apuntando: el saque y los dos que bajan solos.
 const NO_SE_APUNTAN := ["lanzadera", "sumidero_izq", "sumidero_der"]
+## La mesa de cripta (`[sonido] mesa_cripta`): qué suena al tumbar una diana de cada banco,
+## y la raya que separa la goma de la izquierda de la de la derecha (sus 70 ms van aparte).
+const PIEZA_DE_BANCO := {"targets": "lapida", "escudos": "escudo", "exvotos": "exvoto"}
+const MITAD_MESA_X := 200.0
 ## Las teclas de la ayuda (H). La columna de la tecla es estrecha (46 del lienzo):
 ## lo que no cabe en ella va a la de la derecha. La F12 la pone el marcador.
 const TECLAS_NOCHE := [["A / D", "PALAS (O LAS FLECHAS)"], ["ESPACIO", "LANZAR, MANTENIDO"],
@@ -422,6 +426,13 @@ func _aplicar_numeros() -> void:
 		_son.latido_en_saque = bool(_num.dame("sonido", "latido_en_saque", _son.latido_en_saque))
 		_son.ensena_db = float(_num.dame("sonido", "ensena_db", _son.ensena_db))
 		_son.agache_db = float(_num.dame("sonido", "agache_db", _son.agache_db))
+		# Lo de la mesa (paso 4). Con `mesa_cripta` en false, los golpes como el 7-dic.
+		_son.mesa_cripta = bool(_num.dame("sonido", "mesa_cripta", _son.mesa_cripta))
+		_son.braseros_afinados = bool(_num.dame("sonido", "braseros_afinados", _son.braseros_afinados))
+		_son.mesa_db = float(_num.dame("sonido", "mesa_db", _son.mesa_db))
+		_son.pala_db = float(_num.dame("sonido", "pala_db", _son.pala_db))
+		_son.sala_db = float(_num.dame("sonido", "sala_db", _son.sala_db))
+		_son.tope_rafaga = int(_num.dame("sonido", "tope_rafaga", _son.tope_rafaga))
 
 # ------------------------------------------------------- la escena de siempre
 
@@ -498,6 +509,22 @@ func _conectar_prueba() -> void:
 		# Con la vela apagada ya no hay nada que aprender: la pista se va.
 		_quitar_pistas()
 		sonido.reproducir("vela_apagada"))
+	# Con `[sonido] cripta` y `mesa_cripta`: cada pieza pide su golpe desde aquí, que
+	# sabe qué pieza es (la mesa pide «bumper», «target»… sin decirlo, y el sonido de la
+	# noche los calla). Los postes no pasan por `_golpe`: van por su señal.
+	mesa.bumper_golpeado.connect(func(q: Vector2, _f: float) -> void: _sonar_bumper(q))
+	mesa.slingshot_golpeado.connect(func(q: Vector2, _f: float) -> void:
+		_golpe_mesa("goma", "goma@izq" if q.x < MITAD_MESA_X else "goma@der"))
+	mesa.poste_golpeado.connect(func(q: Vector2, _f: float) -> void:
+		_golpe_mesa("poste", "poste@%d" % _cercano(mesa.postes, q)))
+	mesa.target_abatido.connect(func(_q: Vector2, banco: int) -> void:
+		_golpe_mesa(PIEZA_DE_BANCO.get(_clave_banco(banco), "lapida"), "banco@%d" % banco))
+	mesa.girador_girado.connect(func(_q: Vector2, i: int, _f: float) -> void:
+		_golpe_mesa("torno", "torno@%d" % i))
+	mesa.platillo_capturado.connect(func(_q: Vector2, i: int) -> void:
+		_golpe_mesa("relicario" if i == MesaGrande.PLATILLO_RELICARIO else "sarcofago",
+			"platillo@%d" % i))
+	mesa.rampa_entrada.connect(func(_q: Vector2, i: int) -> void: _sonar_entrada(i))
 
 func _al_cambiar_campana(carga: float, _llena: bool, armada: bool) -> void:
 	if _es_noche():
@@ -533,8 +560,51 @@ func _al_cumplir(n: int) -> void:
 		_pista(AVISO_ALBA, true)
 	_al_cumplir_hora(n)
 
+## LA MESA DE CRIPTA (`[sonido] mesa_cripta`, paso 4): el golpe de una pieza. `pieza` es
+## la clave de sus 70 ms (cada brasero, cada poste… la suya). Sin `cripta` y
+## `mesa_cripta`, el sonido de la noche no hace nada con esto.
+func _golpe_mesa(nombre: String, pieza: String) -> void:
+	if _son != null:
+		_son.golpe_mesa(nombre, pieza)
+
+## Un bumper: BRASERO abajo e INCENSARIO arriba (la misma raya que las reglas,
+## `ReglasNoche.clave_de`), cada uno con su número (0, 1, 2) para los afinados.
+func _sonar_bumper(q: Vector2) -> void:
+	if _son == null:
+		return
+	var i := _cercano(mesa.bumpers, q)
+	var n := i % 3 if i >= 0 else 0
+	if q.y < MesaGrande.ZONA_ABSIDE.end.y:
+		_golpe_mesa(_son.nombre_incensario(n), "bumper@%d" % i)
+	else:
+		_golpe_mesa(_son.nombre_brasero(n), "bumper@%d" % i)
+
+## Entrar en un raíl: el saque (la lanzadera, en el CAMPANARIO), un SUMIDERO o cualquiera
+## de los otros siete, que suenan igual.
+func _sonar_entrada(indice: int) -> void:
+	if indice < 0 or indice >= mesa.rampas.size():
+		return
+	var nombre := mesa.rampas[indice].nombre
+	if nombre == "lanzadera":
+		_golpe_mesa("saque", nombre)
+	elif nombre.begins_with("sumidero"):
+		_golpe_mesa("sumidero", nombre)
+	else:
+		_golpe_mesa("rail_entrar", nombre)
+
+## El índice del punto de `puntos` más cercano a `q` (−1 si no hay ninguno).
+func _cercano(puntos: Array[Vector2], q: Vector2) -> int:
+	var mejor := -1
+	var d_mejor := INF
+	for k in puntos.size():
+		var d := puntos[k].distance_squared_to(q)
+		if d < d_mejor:
+			d_mejor = d
+			mejor = k
+	return mejor
+
 func _golpe(tipo: String, dato: Variant, donde: Vector2 = Vector2.INF) -> void:
-	_reglas.pieza = ReglasNoche.clave_de(tipo, dato, donde)
+	_reglas.pieza =ReglasNoche.clave_de(tipo, dato, donde)
 	var sumado := _reglas.repique_sumado
 	super._golpe(tipo, dato, donde)
 	_reglas.pieza = ""
@@ -801,7 +871,15 @@ func _physics_process(delta: float) -> void:
 	if _automatico and _tope_noche > 0.0 and _es_noche() and not _noche.terminada \
 			and _noche.reloj >= _tope_noche:
 		_reglas.apagar_ya()
+	# La mesa de cripta (`mesa_cripta`): el lanzador y la bola nueva no tienen señal; se
+	# mira si este paso ha soltado el lanzador o ha servido la bola que se pedía.
+	var cargaba := mesa != null and mesa.cargando
+	var pedia := _pide_bola
 	super._physics_process(delta)
+	if mesa != null and cargaba and not mesa.cargando:
+		_golpe_mesa("lanzador", "lanzador")
+	if pedia and not _pide_bola:
+		_golpe_mesa("bola_nueva", "bola_nueva")
 	_quitar_segundos_de_vela()
 
 func _process(delta: float) -> void:
@@ -835,6 +913,10 @@ func _process(delta: float) -> void:
 		# fotograma cómo está la noche. En pausa no cuenta.
 		_son.mirar_campana(_es_noche() and _noche.armada and not _noche.terminada,
 			_noche.en_saque, _bola_arriba(), delta)
+		# El aire de la sala y la llama (`mesa_cripta`): también se preguntan cada
+		# fotograma. El aire, siempre (en la portada el sonido está mudo); la llama, con
+		# la vela encendida.
+		_son.mirar_sala(true, _es_noche() and _noche.encendida and not _noche.terminada)
 	# El pie de la campana deja de nombrar el raíl un poco después de salir de él.
 	if _rail_pie != "" and not _rail_dentro:
 		_rail_t += delta

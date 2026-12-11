@@ -88,6 +88,8 @@ const PARTIDA := {
 	"sonido.cripta": true, "sonido.llamada_cada_s": 8.0, "sonido.llamada_db": -6.0,
 	"sonido.llamada_arriba": true, "sonido.latido_en_saque": true, "sonido.ensena_db": 0.0,
 	"sonido.agache_db": -8.0,
+	"sonido.mesa_cripta": true, "sonido.braseros_afinados": false, "sonido.mesa_db": 0.0,
+	"sonido.pala_db": 0.0, "sonido.sala_db": 0.0, "sonido.tope_rafaga": 3.0,
 	"fin.apagado": 1.0, "fin.espera": 0.5,
 	"ayuda.pistas_noches": 3.0, "ayuda.pistas_campana": false, "ayuda.vela_2d": false,
 	"pantalla.letrero_campana": false, "pantalla.segundos_vela": false,
@@ -1048,6 +1050,27 @@ func _casos_errores() -> void:
 		["sonido", "ensena_db", 24.0], ["sonido", "agache_db", 0.0], ["sonido", "cripta", false]]))
 	_admite("la llamada a 1 s justo y el agache a -60", _variante("cripta_bordes_2",
 		[["sonido", "llamada_cada_s", 1.0], ["sonido", "agache_db", -60.0]]))
+	# La mesa de cripta (11-dic, paso 4): dos sí/no, tres decibelios y un entero desde 0.
+	_error_es("mesa_cripta con un número",
+		_variante("mesa_cripta_1", [["sonido", "mesa_cripta", 1]]),
+		["en [sonido], mesa_cripta tiene que ser true (sí) o false (no), y pone «1». Por ejemplo: mesa_cripta = true."])
+	_error_es("braseros_afinados que falta",
+		_variante("sin_afinados", [["sonido", "braseros_afinados", null]]),
+		["falta la línea «braseros_afinados» en [sonido]. Añádela, por ejemplo: braseros_afinados = false."])
+	_error_es("mesa_db de más",
+		_variante("mesa_alta", [["sonido", "mesa_db", 25.0]]), ["en [sonido], mesa_db no puede pasar de 24"])
+	_error_es("pala_db de menos",
+		_variante("pala_baja", [["sonido", "pala_db", -61.0]]), ["en [sonido], pala_db no puede bajar de -60"])
+	_error_es("sala_db de más",
+		_variante("sala_alta", [["sonido", "sala_db", 24.5]]), ["en [sonido], sala_db no puede pasar de 24"])
+	_error_es("tope_rafaga con decimales",
+		_variante("tope_medio", [["sonido", "tope_rafaga", 2.5]]), ["en [sonido], tope_rafaga"])
+	_error_es("tope_rafaga negativo",
+		_variante("tope_negativo", [["sonido", "tope_rafaga", -1]]), ["en [sonido], tope_rafaga"])
+	_admite("la mesa de cripta en sus bordes (tope 0, decibelios a -60 y a 24)",
+		_variante("mesa_bordes", [["sonido", "tope_rafaga", 0], ["sonido", "mesa_db", -60.0],
+		["sonido", "pala_db", 24.0], ["sonido", "sala_db", -60.0], ["sonido", "mesa_cripta", false],
+		["sonido", "braseros_afinados", true]]))
 	# Los bordes que sí valen.
 	_admite("los máximos justos", _variante("maximos", [["vela", "tope", 3600.0],
 		["vela", "inicial", 3600.0], ["vela", "encendido_solo", 3600.0], ["fin", "apagado", 10.0],
@@ -1416,6 +1439,8 @@ const TODO_DISTINTO := {
 	"sonido.cripta": false, "sonido.llamada_cada_s": 5.0, "sonido.llamada_db": -4.0,
 	"sonido.llamada_arriba": false, "sonido.latido_en_saque": false, "sonido.ensena_db": 1.5,
 	"sonido.agache_db": -5.0,
+	"sonido.mesa_cripta": false, "sonido.braseros_afinados": true, "sonido.mesa_db": -2.0,
+	"sonido.pala_db": -4.5, "sonido.sala_db": 3.0, "sonido.tope_rafaga": 5.0,
 	"fin.apagado": 2.0, "fin.espera": 0.8,
 	"ayuda.pistas_noches": 2.0, "ayuda.pistas_campana": true, "ayuda.vela_2d": true,
 	"pantalla.letrero_campana": true, "pantalla.segundos_vela": true,

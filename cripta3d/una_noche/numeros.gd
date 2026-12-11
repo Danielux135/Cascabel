@@ -69,7 +69,9 @@ const CERRADAS := {
 	"sonido": {"toque_mediano_s": NUMERO, "toque_grande_s": NUMERO, "campanas_db": NUMERO,
 		"esquila_db": NUMERO, "vela_db": NUMERO, "cripta": SI_NO, "llamada_cada_s": NUMERO,
 		"llamada_db": NUMERO, "llamada_arriba": SI_NO, "latido_en_saque": SI_NO,
-		"ensena_db": NUMERO, "agache_db": NUMERO},
+		"ensena_db": NUMERO, "agache_db": NUMERO, "mesa_cripta": SI_NO,
+		"braseros_afinados": SI_NO, "mesa_db": NUMERO, "pala_db": NUMERO, "sala_db": NUMERO,
+		"tope_rafaga": NUMERO},
 	"fin": {"apagado": NUMERO, "espera": NUMERO},
 	"ayuda": {"pistas_noches": NUMERO, "pistas_campana": SI_NO, "vela_2d": SI_NO},
 	"pantalla": {"letrero_campana": SI_NO, "segundos_vela": SI_NO},
@@ -100,6 +102,8 @@ const EJEMPLOS := {
 	"sonido.cripta": "true", "sonido.llamada_cada_s": "8.0", "sonido.llamada_db": "-6.0",
 	"sonido.llamada_arriba": "true", "sonido.latido_en_saque": "true",
 	"sonido.ensena_db": "0.0", "sonido.agache_db": "-8.0",
+	"sonido.mesa_cripta": "true", "sonido.braseros_afinados": "false", "sonido.mesa_db": "0.0",
+	"sonido.pala_db": "0.0", "sonido.sala_db": "0.0", "sonido.tope_rafaga": "3",
 	"fin.apagado": "1.0", "fin.espera": "0.5",
 	"ayuda.pistas_noches": "3", "ayuda.pistas_campana": "false", "ayuda.vela_2d": "false",
 	"pantalla.letrero_campana": "false", "pantalla.segundos_vela": "false",
@@ -145,7 +149,8 @@ const POSITIVOS := ["vela.tope", "campana.carga_entradas"]
 const MAXIMOS := {"vela.tope": 3600.0, "vela.encendido_solo": 3600.0, "fin.apagado": 10.0,
 	"fin.espera": 10.0, "horas.horas_alba": 6.0, "sonido.campanas_db": 24.0,
 	"sonido.esquila_db": 24.0, "sonido.vela_db": 24.0, "sonido.llamada_db": 24.0,
-	"sonido.ensena_db": 24.0, "sonido.agache_db": 0.0}
+	"sonido.ensena_db": 24.0, "sonido.agache_db": 0.0, "sonido.mesa_db": 24.0,
+	"sonido.pala_db": 24.0, "sonido.sala_db": 24.0}
 ## Por qué no se puede pasar del máximo, cuando no se ve solo: va detrás del error.
 const POR_QUE_MAXIMO := {
 	"horas.horas_alba": "el candelero solo tiene cinco velitas de hora y la del alba",
@@ -158,13 +163,14 @@ const CERO_O_DESDE := {"sonido.llamada_cada_s": 1.0}
 ## la cuenta de la campana).
 const TECHO := 1000000.0
 ## Lo que tiene que ser un número entero (vale `4` y vale `4.0`), y desde cuál.
-const ENTEROS := {"horas.horas_alba": 1, "ayuda.pistas_noches": 0}
+const ENTEROS := {"horas.horas_alba": 1, "ayuda.pistas_noches": 0, "sonido.tope_rafaga": 0}
 ## Lo que va de 0 a 1.
 const PARTES := ["campana.derrame"]
 ## Lo que puede ser negativo (son decibelios), y hasta dónde.
 const NEGATIVOS_VALEN := {"sonido.campanas_db": -60.0, "sonido.esquila_db": -60.0,
 	"sonido.vela_db": -60.0, "sonido.llamada_db": -60.0, "sonido.ensena_db": -60.0,
-	"sonido.agache_db": -60.0}
+	"sonido.agache_db": -60.0, "sonido.mesa_db": -60.0, "sonido.pala_db": -60.0,
+	"sonido.sala_db": -60.0}
 
 ## Lo más que se copia de una línea del fichero en un error. Más, y el cartel no
 ## cabe: el comentario de `[horas] subida` pasa de 390 caracteres, y con «#» en

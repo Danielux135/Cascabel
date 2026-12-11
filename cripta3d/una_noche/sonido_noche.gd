@@ -40,6 +40,23 @@ extends "res://render/nodo_sonido.gd"
 ## vez; solo los granos del repique varían de tono. Con `cripta` en false TODO suena
 ## como el 7-dic: ninguno de estos suena y los demás interruptores de cripta no hacen
 ## nada. Los wav salen de `herramientas/sonidos_cripta.py`.
+##
+## EL SONIDO DE CRIPTA, «LA MESA» (paso 4, 11-dic). Con `cripta` y `mesa_cripta` a la vez:
+##   * los golpes de la mesa que venían del 2D (`CALLADOS_MESA`) se callan, y cada pieza
+##     suena con lo suyo (`MESA_CRIPTA`). Los pide la demo desde el sitio que sabe qué
+##     pieza es (`golpe_mesa`); la pala, la caída y el banco completo los convierte aquí
+##     (`CAMBIOS_MESA`). Completar un raíl que da puntos queda MUDO (decidido el 10-dic);
+##   * EL TOPE DE RÁFAGAS: una pieza no repite antes de `PIEZA_HUECO_S` y, como mucho,
+##     `tope_rafaga` golpes de mesa nuevos en cada `RAFAGA_S`. Los raíles no cuentan ni se
+##     saltan (tampoco la campana ni la vela, que van por otro sitio); la pala no cuenta
+##     en el tope, pero sí guarda sus 70 ms;
+##   * EL AIRE de la sala, siempre, y LA LLAMA, con la vela encendida: dos bucles que se
+##     preguntan cada fotograma (`mirar_sala`). Callan en la portada (`mudo`), se paran
+##     con la pausa y `callar_todo` los alcanza;
+##   * los golpes de la mesa nuevos también bajan con el agache de la campanada.
+## Volumen: `db` de `AJUSTES_MESA` (el pico del borrador + 3) más `mesa_db` (golpes y
+## raíles), `pala_db` (la pala) o `sala_db` (aire y llama). Con `mesa_cripta` en false
+## los golpes de la mesa suenan como el 7-dic y nada de esto suena.
 
 const RUTA_NOCHE := "res://cripta3d/una_noche/sonido/%s.wav"
 const NUEVOS: Array[String] = ["campanada_chica", "campanada_mediana", "campanada_grande",
@@ -117,6 +134,65 @@ const CHORRO_TRAS_S := 0.5
 const AGACHE_S := 0.4
 const AGACHE_VUELTA_S := 0.4
 const CAMPANADAS: Array[String] = ["campanada_chica", "campanada_mediana", "campanada_grande"]
+## LOS DE LA MESA (paso 4). Solo suenan con `cripta` y `mesa_cripta`.
+const MESA_CRIPTA: Array[String] = ["rail_entrar", "saque", "sumidero", "brasero_sin_nota",
+	"incensario_sin_nota", "brasero_afinado_re4", "brasero_afinado_la4", "brasero_afinado_fa4",
+	"incensario_afinado_sol5", "incensario_afinado_re6", "incensario_afinado_do6", "lapida",
+	"escudo", "exvoto", "banco_completo", "sarcofago", "relicario", "goma", "poste", "torno",
+	"lanzador", "bola_nueva", "caida_rail", "pala_pulsar", "aire_sala_bucle", "llama_bucle"]
+## Con la mesa de cripta, los golpes del 2D que la mesa pide sin decir qué pieza es se
+## callan: los pide la demo con su nombre. «rampa_salida» (completar un raíl que da puntos)
+## y «rampa_fallada» quedan mudos (fallar con la soga tensa suena a `rail_fallado`).
+const CALLADOS_MESA: Array[String] = ["bumper", "target", "rampa_entrada", "rampa_fallada",
+	"platillo", "rampa_salida"]
+## Y los que sí se saben por el nombre: pulsar una pala, caerse de un raíl y el banco completo.
+const CAMBIOS_MESA := {"flipper": "pala_pulsar", "caida": "caida_rail", "banco": "banco_completo"}
+## `db`: el pico que el borrador le daba en su mezcla, más 3 (en los dos bucles, lo que baja
+## el fichero para quedar al nivel medio del borrador). `tono`: lo que se desafina al azar:
+## la cifra del borrador; donde el borrador no la daba, la del sonido de hoy al que
+## sustituye (diana 0,08 · banco y platillo 0 · caída 0,05 · entrada de rampa 0,02), y 0 en
+## lo que hoy no suena (lanzador, bola nueva) y en los afinados (cada uno es una nota).
+## `grupo`: «mesa» (cuenta en el tope y suma `mesa_db`), «rail» (suma `mesa_db`, no cuenta ni
+## se salta), «pala» (suma `pala_db`, no cuenta en el tope) y «sala» (los bucles, `sala_db`).
+const AJUSTES_MESA := {
+	"rail_entrar":             {"db": -11.0, "tono": 0.07, "grupo": "rail"},
+	"saque":                   {"db": -11.0, "tono": 0.02, "grupo": "rail"},
+	"sumidero":                {"db": -10.2, "tono": 0.02, "grupo": "rail"},
+	"brasero_sin_nota":        {"db":  -8.0, "tono": 0.07, "grupo": "mesa"},
+	"incensario_sin_nota":     {"db": -12.0, "tono": 0.07, "grupo": "mesa"},
+	"brasero_afinado_re4":     {"db":  -7.5, "tono": 0.0,  "grupo": "mesa"},
+	"brasero_afinado_la4":     {"db":  -7.5, "tono": 0.0,  "grupo": "mesa"},
+	"brasero_afinado_fa4":     {"db":  -7.5, "tono": 0.0,  "grupo": "mesa"},
+	"incensario_afinado_sol5": {"db": -10.2, "tono": 0.0,  "grupo": "mesa"},
+	"incensario_afinado_re6":  {"db": -10.2, "tono": 0.0,  "grupo": "mesa"},
+	"incensario_afinado_do6":  {"db": -10.2, "tono": 0.0,  "grupo": "mesa"},
+	"lapida":                  {"db":  -6.9, "tono": 0.08, "grupo": "mesa"},
+	"escudo":                  {"db":  -8.7, "tono": 0.08, "grupo": "mesa"},
+	"exvoto":                  {"db": -11.9, "tono": 0.08, "grupo": "mesa"},
+	"banco_completo":          {"db":  -5.0, "tono": 0.0,  "grupo": "mesa"},
+	"sarcofago":               {"db":  -3.0, "tono": 0.0,  "grupo": "mesa"},
+	"relicario":               {"db":  -9.4, "tono": 0.0,  "grupo": "mesa"},
+	"goma":                    {"db": -12.0, "tono": 0.07, "grupo": "mesa"},
+	"poste":                   {"db": -20.0, "tono": 0.07, "grupo": "mesa"},
+	"torno":                   {"db": -13.0, "tono": 0.07, "grupo": "mesa"},
+	"lanzador":                {"db": -10.2, "tono": 0.0,  "grupo": "mesa"},
+	"bola_nueva":              {"db": -16.0, "tono": 0.0,  "grupo": "mesa"},
+	"caida_rail":              {"db":  -7.0, "tono": 0.05, "grupo": "mesa"},
+	"pala_pulsar":             {"db": -20.1, "tono": 0.06, "grupo": "pala"},
+	"aire_sala_bucle":         {"db": -22.9, "tono": 0.0,  "grupo": "sala"},
+	"llama_bucle":             {"db": -22.6, "tono": 0.0,  "grupo": "sala"},
+}
+## Los afinados de cada brasero y cada incensario, por su número (0, 1, 2), con
+## `braseros_afinados`. Las notas del borrador A.
+const BRASEROS_AFINADOS: Array[String] = ["brasero_afinado_re4", "brasero_afinado_la4",
+	"brasero_afinado_fa4"]
+const INCENSARIOS_AFINADOS: Array[String] = ["incensario_afinado_sol5", "incensario_afinado_re6",
+	"incensario_afinado_do6"]
+## EL TOPE DE RÁFAGAS (D2, «Contra el barullo», regla 2): una pieza no repite antes de esto (s)…
+const PIEZA_HUECO_S := 0.07
+## …y en cada tramo de este largo (s) caben como mucho `tope_rafaga` golpes de mesa nuevos.
+const RAFAGA_S := 0.1
+const RUEDA_MESA := 14
 ## Voces propias de lo de cripta: lo que enseña no le quita la voz a una campanada, ni
 ## los granos del repique a lo que enseña.
 const RUEDA_ENSENA := 4
@@ -151,6 +227,17 @@ var ensena_db := 0.0
 var agache_db := -8.0
 ## Cuántas llamadas ha dado (las repeticiones del tintín, no el primero). Para las sondas.
 var llamadas := 0
+## `[sonido]` de numeros.cfg, lo de la mesa (paso 4). De serie, como el 7-dic.
+var mesa_cripta := false
+var braseros_afinados := false
+var mesa_db := 0.0
+var pala_db := 0.0
+var sala_db := 0.0
+var tope_rafaga := 3
+## Los golpes de mesa que se ha saltado el tope (los 70 ms o la ráfaga), en total y por
+## nombre. Para las sondas.
+var saltados := 0
+var saltados_por: Dictionary = {}
 
 var _nuevos: Dictionary = {}
 var _propios_noche: Dictionary = {}
@@ -184,6 +271,18 @@ var _chorro_pendiente := ""
 var _chorro_espera := 0.0
 ## Lo que lleva el agache (s); −1 si no hay.
 var _t_agache := -1.0
+# --- lo de la mesa
+var _mesa: Dictionary = {}
+var _rueda_mesa: Array[AudioStreamPlayer] = []
+var _sig_mesa := 0
+## El nombre de cada sonido de la mesa nueva, por su flujo (para el agache).
+var _nombre_mesa_de_flujo: Dictionary = {}
+## Cuándo sonó por última vez cada pieza (por su clave), y cuándo empezaron los golpes de
+## mesa de la última décima (para el tope).
+var _t_pieza: Dictionary = {}
+var _rafaga: Array[float] = []
+var _v_aire: AudioStreamPlayer = null
+var _v_llama: AudioStreamPlayer = null
 
 func _ready() -> void:
 	super()
@@ -211,6 +310,19 @@ func _ready() -> void:
 		_rueda_ensena.append(_nuevo_reproductor())
 	for _i in RUEDA_REPIQUE:
 		_rueda_repique.append(_nuevo_reproductor())
+	# Lo de la mesa (paso 4), detrás de todo lo de antes: los reproductores de antes
+	# siguen siendo los mismos y en el mismo orden.
+	for nombre in MESA_CRIPTA:
+		var ruta := RUTA_NOCHE % nombre
+		if ResourceLoader.exists(ruta):
+			_mesa[nombre] = load(ruta)
+			_nombre_mesa_de_flujo[_mesa[nombre]] = nombre
+		else:
+			push_warning("Falta %s. Se genera con: python cripta3d/una_noche/herramientas/sonidos_cripta.py" % ruta)
+	for _i in RUEDA_MESA:
+		_rueda_mesa.append(_nuevo_reproductor())
+	_v_aire = _nuevo_reproductor()
+	_v_llama = _nuevo_reproductor()
 
 func _nuevo_reproductor() -> AudioStreamPlayer:
 	var v := AudioStreamPlayer.new()
@@ -227,6 +339,15 @@ func reproducir(nombre: String, tono_extra: float = 1.0) -> void:
 	var real: String = CAMBIOS.get(nombre, nombre)
 	if cripta:
 		real = CAMBIOS_CRIPTA.get(real, real)
+	if cripta and mesa_cripta:
+		if real in CALLADOS_MESA:
+			return
+		real = CAMBIOS_MESA.get(real, real)
+	if real in MESA_CRIPTA:
+		# Sin `cripta` y `mesa_cripta`, nada de la mesa nueva suena.
+		if cripta and mesa_cripta:
+			_sonar_mesa(real, real)
+		return
 	if real in NUEVOS:
 		_sonar_nuevo(real, tono_extra)
 		return
@@ -265,6 +386,105 @@ func _sonar_cripta(nombre: String) -> void:
 	v.pitch_scale = 1.0 if tono <= 0.0 else _rng.randf_range(1.0 - tono, 1.0 + tono)
 	v.play()
 	_apuntar(nombre)
+
+## CRIPTA · LA MESA: el golpe de una pieza, pedido por quien sabe qué pieza es. `pieza`
+## es la clave de los 70 ms: la misma pieza (un brasero concreto, un poste concreto) no
+## repite antes; dos piezas distintas, sí. Vacía, la clave es el nombre del sonido.
+func golpe_mesa(nombre: String, pieza: String = "") -> void:
+	if mudo or _pausado or not (cripta and mesa_cripta) or not (nombre in MESA_CRIPTA):
+		return
+	_sonar_mesa(nombre, pieza if pieza != "" else nombre)
+
+## El brasero (0, 1 o 2) que ha recibido un golpe: sin nota o, con `braseros_afinados`,
+## con la suya.
+func nombre_brasero(indice: int) -> String:
+	if braseros_afinados and indice >= 0 and indice < BRASEROS_AFINADOS.size():
+		return BRASEROS_AFINADOS[indice]
+	return "brasero_sin_nota"
+
+func nombre_incensario(indice: int) -> String:
+	if braseros_afinados and indice >= 0 and indice < INCENSARIOS_AFINADOS.size():
+		return INCENSARIOS_AFINADOS[indice]
+	return "incensario_sin_nota"
+
+## El volumen de un sonido de la mesa nueva sin el agache: su `db` y el de su grupo.
+func _db_mesa(nombre: String) -> float:
+	var ajuste: Dictionary = AJUSTES_MESA.get(nombre, {})
+	var base := float(ajuste.get("db", 0.0))
+	match String(ajuste.get("grupo", "")):
+		"pala":
+			return base + pala_db
+		"sala":
+			return base + sala_db
+	return base + mesa_db
+
+## ¿Lo deja sonar el tope? Los raíles, siempre (no cuentan). Lo demás, si su pieza no ha
+## sonado hace menos de `PIEZA_HUECO_S`; y los golpes de mesa, además, si en la última
+## `RAFAGA_S` no han empezado ya `tope_rafaga` (con 0, sin tope de ráfaga).
+func _pasa_el_tope(nombre: String, pieza: String) -> bool:
+	var grupo := String((AJUSTES_MESA[nombre] as Dictionary)["grupo"])
+	if grupo == "rail":
+		return true
+	if _t_pieza.has(pieza) and _reloj - float(_t_pieza[pieza]) < PIEZA_HUECO_S - 1.0e-6:
+		return false
+	if grupo == "mesa" and tope_rafaga > 0:
+		while not _rafaga.is_empty() and _reloj - _rafaga[0] >= RAFAGA_S - 1.0e-6:
+			_rafaga.remove_at(0)
+		if _rafaga.size() >= tope_rafaga:
+			return false
+		_rafaga.append(_reloj)
+	_t_pieza[pieza] = _reloj
+	return true
+
+func _sonar_mesa(nombre: String, pieza: String) -> void:
+	var stream: AudioStream = _mesa.get(nombre)
+	if stream == null or String((AJUSTES_MESA[nombre] as Dictionary)["grupo"]) == "sala":
+		return
+	if not _pasa_el_tope(nombre, pieza):
+		saltados += 1
+		saltados_por[nombre] = int(saltados_por.get(nombre, 0)) + 1
+		return
+	var v := _rueda_mesa[_sig_mesa]
+	_sig_mesa = (_sig_mesa + 1) % _rueda_mesa.size()
+	var tono := float((AJUSTES_MESA[nombre] as Dictionary)["tono"])
+	v.stream = stream
+	v.volume_db = _db_mesa(nombre) + agache_ahora()
+	v.pitch_scale = 1.0 if tono <= 0.0 else _rng.randf_range(1.0 - tono, 1.0 + tono)
+	v.play()
+	_apuntar(nombre)
+
+## CRIPTA · LA SALA. Se pregunta CADA FOTOGRAMA: `aire`, si toca el aire de la sala;
+## `llama`, si toca la llama (la vela encendida). Suenan solo con `cripta` y `mesa_cripta`
+## y fuera de la portada (`mudo`); lo que no toca, se para. En pausa no se mira (la pausa
+## ya los tiene parados donde iban).
+func mirar_sala(aire: bool, llama: bool) -> void:
+	if _pausado:
+		return
+	var activo := cripta and mesa_cripta and not mudo
+	_bucle(_v_aire, "aire_sala_bucle", activo and aire)
+	_bucle(_v_llama, "llama_bucle", activo and llama)
+
+func _bucle(v: AudioStreamPlayer, nombre: String, quiere: bool) -> void:
+	if v == null:
+		return
+	if not quiere:
+		if v.playing:
+			v.stop()
+		return
+	var stream: AudioStream = _mesa.get(nombre)
+	if stream == null:
+		return
+	v.volume_db = _db_mesa(nombre)
+	if not v.playing:
+		v.stream = stream
+		v.pitch_scale = 1.0
+		v.play()
+		_apuntar(nombre)
+
+## ¿Suena ahora el bucle `nombre` («aire_sala_bucle» o «llama_bucle»)? Para las sondas.
+func bucle_suena(nombre: String) -> bool:
+	var v := _v_aire if nombre == "aire_sala_bucle" else _v_llama
+	return v != null and v.playing and not v.stream_paused
 
 func _sonar_nuevo(nombre: String, tono_extra: float, mas_db: float = 0.0) -> void:
 	var stream: AudioStream = _nuevos.get(nombre)
@@ -402,8 +622,8 @@ func agache_ahora() -> float:
 		return agache_db
 	return lerpf(agache_db, 0.0, clampf((_t_agache - AGACHE_S) / AGACHE_VUELTA_S, 0.0, 1.0))
 
-## Pone a cada voz de la mesa que suena su volumen de siempre más el agache de ahora.
-## (Cuando la mesa tenga golpes de cripta, MESA los agacha aquí también.)
+## Pone a cada voz de la mesa que suena su volumen de siempre más el agache de ahora:
+## las del 2D y las de la mesa nueva (no los bucles de la sala).
 func _agachar_mesa() -> void:
 	var a := agache_ahora()
 	var de_la_mesa: Array[AudioStreamPlayer] = []
@@ -417,6 +637,13 @@ func _agachar_mesa() -> void:
 		if nombre == "":
 			continue
 		v.volume_db = float((AJUSTES.get(nombre, {}) as Dictionary).get("db", 0.0)) + a
+	# Y los golpes de la mesa nueva (paso 4), con su volumen y el de su grupo.
+	for v in _rueda_mesa:
+		if v.stream == null:
+			continue
+		var nombre: String = _nombre_mesa_de_flujo.get(v.stream, "")
+		if nombre != "":
+			v.volume_db = _db_mesa(nombre) + a
 
 ## El golpe grave de la hora y después `n` campanadas medianas, una cada
 ## `separacion` segundos (la primera, pasada la primera separación). Una llamada
@@ -455,6 +682,8 @@ func callar_todo() -> void:
 	_chorro_pendiente = ""
 	_t_llamada = 0.0
 	_t_granos = -1.0
+	_t_pieza.clear()
+	_rafaga.clear()
 	if _t_agache >= 0.0:
 		_t_agache = -1.0
 		_agachar_mesa()

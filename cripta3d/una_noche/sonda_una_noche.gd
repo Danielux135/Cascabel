@@ -167,6 +167,10 @@ const BASE := [
 	["sonido", "cripta", "false"], ["sonido", "llamada_cada_s", "8.0"], ["sonido", "llamada_db", "-6.0"],
 	["sonido", "llamada_arriba", "true"], ["sonido", "latido_en_saque", "true"],
 	["sonido", "ensena_db", "0.0"], ["sonido", "agache_db", "-8.0"],
+	# Y la mesa de cripta (paso 4), APAGADA: los golpes de la mesa del 7-dic.
+	["sonido", "mesa_cripta", "false"], ["sonido", "braseros_afinados", "false"],
+	["sonido", "mesa_db", "0.0"], ["sonido", "pala_db", "0.0"], ["sonido", "sala_db", "0.0"],
+	["sonido", "tope_rafaga", "3"],
 	["fin", "apagado", "1.0"], ["fin", "espera", "0.5"],
 	["ayuda", "pistas_noches", "3"], ["ayuda", "pistas_campana", "true"], ["ayuda", "vela_2d", "false"],
 	# Los interruptores del 11-dic, AL REVÉS de numeros.cfg: la demo del 7-dic, que es lo
@@ -178,6 +182,13 @@ const BASE := [
 var inst: UnaNoche = null
 ## (23) Lo de cripta que se ha oído con `[sonido] cripta` en false (no debe haber nada).
 var _cripta_sin_cripta := {}
+## (24) La mesa de cripta: lo nuevo que sonó sin `cripta` y `mesa_cripta`; lo del 2D que
+## sonó con ellos; y los fotogramas con un bucle de la sala sonando donde no toca (en la
+## portada, o sin la mesa de cripta).
+var _mesa_sin_mesa := {}
+var _mesa_2d_con_mesa := {}
+var _bucle_fuera := 0
+var _bucle_fuera_ej := ""
 ## (23) Fotogramas en que la cuenta de la llamada corría con la campana SIN armar (en este
 ## fotograma y en el de antes: un toque de la mesa a mitad de fotograma no cuenta).
 var _llamada_sin_lista := 0
@@ -398,6 +409,19 @@ func _vigilar() -> void:
 			# (23) Sin `[sonido] cripta`, nada de lo de cripta suena nunca.
 			if not inst._son.cripta and nombre in SonidoNoche.CRIPTA:
 				_cripta_sin_cripta[nombre] = true
+			# (24) Sin las dos, nada de la mesa nueva; con las dos, nada de los golpes del 2D.
+			var con_mesa: bool = inst._son.cripta and inst._son.mesa_cripta
+			if not con_mesa and nombre in SonidoNoche.MESA_CRIPTA:
+				_mesa_sin_mesa[nombre] = true
+			if con_mesa and (nombre in SonidoNoche.CALLADOS_MESA or SonidoNoche.CAMBIOS_MESA.has(nombre)):
+				_mesa_2d_con_mesa[nombre] = true
+		# (24) Los bucles de la sala: solo con la mesa de cripta y fuera de la portada.
+		for b in ["aire_sala_bucle", "llama_bucle"]:
+			if inst._son.bucle_suena(b) and (inst._son.mudo or not (inst._son.cripta and inst._son.mesa_cripta)):
+				_bucle_fuera += 1
+				if _bucle_fuera_ej == "":
+					_bucle_fuera_ej = "%s con mudo %s, cripta %s, mesa_cripta %s, estado %s" % [b, inst._son.mudo,
+						inst._son.cripta, inst._son.mesa_cripta, inst._estado]
 		# (23) La cuenta de la llamada solo corre con la campana lista: con ella sin armar
 		# tiene que estar a cero (lo pide la escena cada fotograma con `_noche.armada`).
 		if inst._son.cripta and inst._noche != null:
@@ -1244,6 +1268,70 @@ func _sonido_cripta(cambios: Dictionary) -> void:
 	# campana sin armar y la bola fuera del saque, la cuenta de la llamada no ha corrido sin ella.
 	_ok(_llamada_sin_lista == 0,
 		"(23) la cuenta de la llamada solo corre con la campana lista: %d fotogramas corriendo sin ella" % _llamada_sin_lista)
+	inst.piloto = piloto_antes
+	son.oidos.clear()
+	await _a_la_portada()
+
+## (24) Una noche de INVITADO con la mesa de cripta, jugada por el piloto unos segundos:
+## los seis números llegan, los golpes suenan con su nombre (y ninguno del 2D), la pala
+## suena al pulsar, el aire suena a su volumen y la llama con la vela. Acaba en la portada.
+func _sonido_mesa(cambios: Dictionary) -> void:
+	_escribir_cfg(cambios)
+	inst._ruta_portada = UnaNoche.RUTA_PORTADA
+	inst._ir_a_quien()
+	await _cuadros(3)
+	_ok(not inst._son.bucle_suena("aire_sala_bucle") and inst._son.mudo,
+		"(24) en la portada, con la mesa de cripta en el fichero, el aire calla")
+	await _pulsar(KEY_O)
+	await _cuadros(3)
+	var son: SonidoNoche = inst._son
+	_ok(_jugando() and son.cripta and son.mesa_cripta and son.braseros_afinados and son.mesa_db == -2.0
+		and son.pala_db == -4.5 and son.sala_db == 3.0 and son.tope_rafaga == 5,
+		"(24) los seis números de la mesa llegan al sonido: mesa_cripta %s, braseros_afinados %s, mesa_db %s, pala_db %s, sala_db %s, tope_rafaga %s" % [
+		son.mesa_cripta, son.braseros_afinados, son.mesa_db, son.pala_db, son.sala_db, son.tope_rafaga])
+	var piloto_antes: bool = inst.piloto
+	inst.piloto = true
+	var vistos := {}
+	var aire_frames := 0
+	var aire_vol_mal := 0
+	var llama_mal := 0
+	var llama_antes := false
+	var f := 0
+	while f < 60 * 25 and _jugando():
+		await _cuadro()
+		f += 1
+		for o in son.oidos:
+			vistos[o] = int(vistos.get(o, 0)) + 1
+		son.oidos.clear()
+		if son.bucle_suena("aire_sala_bucle"):
+			aire_frames += 1
+			if not is_equal_approx(son._v_aire.volume_db, -22.9 + 3.0):
+				aire_vol_mal += 1
+		# El fotograma en que la vela cambia no cuenta: la sonda puede verla un fotograma
+		# antes de que la escena le pregunte al sonido (se mide: pasó 1 vez en 5 vueltas).
+		var quiere_llama: bool = inst._reglas.encendida and not inst._reglas.terminada
+		if son.bucle_suena("llama_bucle") != quiere_llama and f > 2 and quiere_llama == llama_antes:
+			llama_mal += 1
+		llama_antes = quiere_llama
+	_dato("(24) con la mesa de cripta, en %d fotogramas del piloto: %s; saltados por el tope %d %s" % [f, str(vistos),
+		son.saltados, str(son.saltados_por)])
+	var del_2d := PackedStringArray()
+	for n in vistos:
+		if n in SonidoNoche.CALLADOS_MESA or SonidoNoche.CAMBIOS_MESA.has(n):
+			del_2d.append(n)
+	_ok(del_2d.is_empty(), "(24) jugando con la mesa de cripta no suena ningún golpe del 2D: %s" % str(del_2d))
+	_ok(vistos.has("pala_pulsar") and vistos.has("rail_entrar") and vistos.has("lanzador"),
+		"(24) suenan la pala, la entrada a un raíl y el lanzador: %s" % str(vistos.keys()))
+	var piezas := 0
+	for n in vistos:
+		if n in SonidoNoche.MESA_CRIPTA and not (n in ["pala_pulsar", "rail_entrar", "lanzador", "saque",
+				"aire_sala_bucle", "llama_bucle"]):
+			piezas += 1
+	_ok(piezas >= 2 and not vistos.has("brasero_sin_nota") and not vistos.has("incensario_sin_nota"),
+		"(24) suenan al menos dos piezas más, y con braseros_afinados ningún brasero ni incensario sin nota (%d piezas)" % piezas)
+	_ok(aire_frames >= f - 3 and aire_vol_mal == 0,
+		"(24) el aire suena toda la noche (%d de %d fotogramas) a -22,9 + sala_db 3 (%d fotogramas a otro volumen)" % [aire_frames, f, aire_vol_mal])
+	_ok(llama_mal == 0, "(24) la llama suena justo cuando la vela está encendida (%d fotogramas que no)" % llama_mal)
 	inst.piloto = piloto_antes
 	son.oidos.clear()
 	await _a_la_portada()
@@ -2587,6 +2675,23 @@ func _correr() -> void:
 	# que el fichero releído ya lo dice. Lo que suene después lo mira (l).
 	_ok(inst._num.dame("sonido", "cripta", true) == false,
 		"(23) al volver a la portada con los números de BASE, el fichero releído dice cripta = false")
+	# --- (24) LA MESA DE CRIPTA (paso 4). `BASE` la lleva apagada (los golpes del 7-dic, y
+	# (l) mira que en toda la sonda no suena nada de ella); aquí una noche con `cripta` y
+	# `mesa_cripta` en true, jugada por el piloto, y los otros cinco números al revés de
+	# los de serie para ver que llegan. La grabación del bloque se borra al acabar.
+	var csv_antes_24 := _csvs()
+	await _sonido_mesa({"sonido.cripta": "true", "sonido.mesa_cripta": "true",
+		"sonido.braseros_afinados": "true", "sonido.mesa_db": "-2.0", "sonido.pala_db": "-4.5",
+		"sonido.sala_db": "3.0", "sonido.tope_rafaga": "5"})
+	for f in _csvs():
+		if not (f in csv_antes_24):
+			DirAccess.remove_absolute(f)
+	_escribir_cfg()
+	inst._ir_a_quien()
+	inst._son.oidos.clear()
+	await _cuadros(2)
+	_ok(inst._num.dame("sonido", "mesa_cripta", true) == false and not inst._son.bucle_suena("aire_sala_bucle"),
+		"(24) de vuelta en la portada con BASE: el fichero dice mesa_cripta = false y el aire calla")
 
 	# --- (21) EL AVISO DEL FICHERO ESTROPEADO. Quien afina números cambia el
 	# fichero con el juego abierto, y es fácil dejarlo mal escrito («subida = 1,35»,
@@ -3428,6 +3533,12 @@ func _correr() -> void:
 	_dato("(l) sonados de verdad en toda la sonda: %s" % str(_sonados_todos.keys()))
 	for p in PROHIBIDOS_OIDO:
 		_ok(not _oidos_todos.has(p) and not _sonados_todos.has(p), "(l) nunca suena «%s»" % p)
+	_ok(_mesa_sin_mesa.is_empty(),
+		"(24) sin [sonido] cripta y mesa_cripta (toda la sonda menos su bloque) no suena nada de la mesa nueva: %s" % str(_mesa_sin_mesa.keys()))
+	_ok(_mesa_2d_con_mesa.is_empty(),
+		"(24) con la mesa de cripta no suena ningún golpe del 2D: %s" % str(_mesa_2d_con_mesa.keys()))
+	_ok(_bucle_fuera == 0,
+		"(24) el aire y la llama no suenan nunca en la portada ni sin la mesa de cripta: %d fotogramas (%s)" % [_bucle_fuera, _bucle_fuera_ej])
 	_ok(_cripta_sin_cripta.is_empty(),
 		"(23) con [sonido] cripta = false (toda la sonda menos su bloque) no suena nada de cripta: %s" % str(_cripta_sin_cripta.keys()))
 	_ok(_sonados_todos.has("campanada_mediana") and _sonados_todos.has("alba"),

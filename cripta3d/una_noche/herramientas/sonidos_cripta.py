@@ -17,9 +17,8 @@ Tras generar: `python -X utf8 cripta3d/herramientas/godot3d.py importar` (Godot 
 importada: sin importar, el juego sigue oyendo el sonido viejo).
 
 QUÉ GENERA. En `cripta3d/una_noche/sonido/` SOLO lo que el juego usa: los sonidos de los pasos
-de `PASOS_EN_EL_JUEGO` (hoy, el 2: la campana y la vela). Los del paso 4 (la mesa y la sala)
-están escritos abajo pero no salen hasta que el juego los pida: el día que se enganchen, se
-añade el 4 a `PASOS_EN_EL_JUEGO`. Las alternativas (el otro borrador de los «A y C») solo salen
+de `PASOS_EN_EL_JUEGO` (el 2: la campana y la vela; y, desde el paso 4 del 11-dic, el 4: la mesa
+y la sala, que suenan con `[sonido] mesa_cripta`). Las alternativas (el otro borrador de los «A y C») solo salen
 con `--alternativas=RUTA`, y a una carpeta fuera del repo.
 
 Salida: <salida>/*.wav, 44100 Hz, mono, 16 bits, pico a -3 dBFS (como los once de la demo:
@@ -35,6 +34,14 @@ palabras de la tabla de D2, y si no las distinguen, el C. Leída la síntesis:
     una soga que roza y `sa_lapida`); el C (`sc_rail_falla`) es piedra que rueda, una cadenilla
     y un golpe con los modos de madera de `sc_bola_nueva`;
   * el repique («de 1 a 5 granos») lo dicen igual los dos: el C.
+  Y en el paso 4 (la mesa), con la misma regla:
+  * el banco completo («una losa que se arrastra y cae») es el A: `sa_losa` lleva en su propia
+    explicación «o un banco de lápidas completo», y es la receta de su `banco_lapidas`, que aquí
+    suena en los tres bancos (los otros dos del A, la reja y el carillón de los exvotos, no son una
+    losa, y el carillón lleva nota); el C (`sc_losa`) queda de alternativa;
+  * la pala («una palanca de madera, muy floja») es el A (`sa_palanca`); el C (`sc_pala`), de
+    alternativa;
+  * goma, poste, torno y caída: las palabras no distinguen, va el C.
 El prep de la noche del 11-dic (`C:/dev/cascabel-rumbo/noche_11dic/sonido/prep/`) usaba el C en
 los tres primeros; aquí van al revés (el C queda de alternativa), con las mismas fórmulas: cada
 fichero sale byte a byte igual que su gemelo del prep.
@@ -100,8 +107,8 @@ AQUI = Path(__file__).resolve().parent
 REPO = AQUI.parents[2]
 SALIDA = AQUI.parent / "sonido"
 ## Los pasos cuyos sonidos usa el juego hoy: solo esos se generan en `sonido/` (un wav que el
-## juego no pide no va al repo). El paso 4 (la mesa y la sala) se añade aquí cuando se enganche.
-PASOS_EN_EL_JUEGO = (2,)
+## juego no pide no va al repo). El 4 (la mesa y la sala) entró el 11-dic, con `mesa_cripta`.
+PASOS_EN_EL_JUEGO = (2, 4)
 CASCABEL_2 = Path("C:/dev/tilt-os-3d/assets/sonido_pruebas/cascabel_2.wav")
 
 PICO_ENTERO = 23190          # un entero por debajo de 10^(-3/20) · 32767: el pico queda a -3 dBFS o menos
@@ -1057,11 +1064,11 @@ def especificacion(ruta_cascabel_2: Path, con_alternativas: bool = True) -> list
       que="Exvoto: hojalata, corto",
       origen="campana_manda.py · sa_exvoto (168-171) · banco `exvoto_0`",
       hacer=partial(_a, "exvoto0", sa_exvoto, 0.18, 0.14), nivel_db=_db(0.18))
-    s(nombre="banco_completo", paso=4, borrador=C_, piso="abajo", tono=VARIA_SIN,
+    s(nombre="banco_completo", paso=4, borrador=A_, piso="abajo", tono=VARIA_SIN,
       que="Banco completo: una losa que se arrastra y cae (la misma para los tres bancos)",
-      origen="muestra_cripta.py · sc_losa (219-232) · banco (567-614)",
-      hacer=partial(_c, sc_losa, -8.0), nivel_db=-8.0,
-      nota="D2 dice «borradores A y C»: C por regla (una sola losa). El A tiene una distinta por banco, en alternativas/.")
+      origen="campana_manda.py · sa_losa(rng, largo=0.14, grande=False) (332-343) · banco `banco_lapidas`",
+      hacer=partial(_a, "bancolap", partial(sa_losa, largo=0.14, grande=False), 0.40, 0.25, 0.05), nivel_db=_db(0.40),
+      nota="D2 dice «borradores A y C»; «una losa que se arrastra y cae» es `sa_losa` del A (su banco de lápidas), aquí para los tres bancos. El C (`sc_losa`), en alternativas.")
     s(nombre="sarcofago", paso=4, borrador=A_, piso="abajo", tono=VARIA_SIN,
       que="Sarcófago: la losa grande, con toda la sala",
       origen="campana_manda.py · sa_losa(rng) grande (332-343) · banco `sarcofago`",
@@ -1104,11 +1111,11 @@ def especificacion(ruta_cascabel_2: Path, con_alternativas: bool = True) -> list
       origen="muestra_cripta.py · sc_caida (397-405) · banco (567-614)",
       hacer=partial(_c, sc_caida, -10.0), nivel_db=-10.0,
       nota="D2 dice «borradores A y C»: C por regla. El A, en alternativas/.")
-    s(nombre="pala_pulsar", paso=4, borrador=C_, piso="abajo", tono=VARIA_6,
+    s(nombre="pala_pulsar", paso=4, borrador=A_, piso="abajo", tono=VARIA_6,
       que="Pulsar una pala: una palanca de madera, muy floja (70 por minuto)",
-      origen="muestra_cripta.py · sc_pala (196-201) · banco `pala` (567-614)",
-      hacer=partial(_c, sc_pala, -21.0), nivel_db=-21.0,
-      nota="D2 dice «borradores A y C»: C por regla. El A (`palanca`) está en alternativas/. Lo decidido el 10-dic: suena al pulsar, como hoy.")
+      origen="campana_manda.py · sa_palanca (198-200) · banco `palanca_0`",
+      hacer=partial(_a, "palanca0", sa_palanca, 0.07, 0.0), nivel_db=_db(0.07),
+      nota="D2 dice «borradores A y C»; «una palanca» es `sa_palanca` del A. El C (`sc_pala`), en alternativas. Lo decidido el 10-dic: suena al pulsar, como hoy.")
     s(nombre="aire_sala_bucle", paso=4, borrador=C_, piso="abajo (fondo, por debajo de todo)", tono=ES_BUCLE, bucle=True,
       que="El aire de la sala: rumor sin nota, muy flojo (BUCLE de 16 s)",
       origen="muestra_cripta.py · aire (523-534) con `_lfo` (517-520) · usado en `fondo` (683-708)",
@@ -1145,8 +1152,11 @@ def especificacion(ruta_cascabel_2: Path, con_alternativas: bool = True) -> list
         que="Derrame, borrador C: cascabeles que caen y se apagan (11 granos, un solo tamaño)",
         origen="muestra_cripta.py · sc_derrame (452-458) · banco (567-614)",
         hacer=partial(_c, sc_derrame, -15.0), nivel_db=-15.0)
-    for nombre, rng_n, fn, pico_, sala_, fund in (("banco_completo__a_lapidas", "bancolap", partial(sa_losa, largo=0.14, grande=False), 0.40, 0.25, 0.05),
-                                                  ("banco_completo__a_escudos", "reja", sa_reja, 0.34, 0.25, 0.02),
+    alt(nombre="banco_completo__c", paso=4, borrador=C_, piso="abajo", tono=VARIA_SIN,
+        que="Banco completo, borrador C: una losa que se arrastra y cae (una sola)",
+        origen="muestra_cripta.py · sc_losa (219-232) · banco (567-614)",
+        hacer=partial(_c, sc_losa, -8.0), nivel_db=-8.0)
+    for nombre, rng_n, fn, pico_, sala_, fund in (("banco_completo__a_escudos", "reja", sa_reja, 0.34, 0.25, 0.02),
                                                   ("banco_completo__a_exvotos", "carillon", sa_carillon_exvotos, 0.22, 0.25, 0.02)):
         alt(nombre=nombre, paso=4, borrador=A_, piso="abajo", tono=VARIA_SIN,
             que="Banco completo, borrador A: %s" % nombre.split("_a_")[1],
@@ -1172,10 +1182,10 @@ def especificacion(ruta_cascabel_2: Path, con_alternativas: bool = True) -> list
         que="Caída de un raíl, borrador A",
         origen="campana_manda.py · sa_caida (374-379) · banco `caida`",
         hacer=partial(_a, "caida", sa_caida, 0.34, 0.20), nivel_db=_db(0.34))
-    alt(nombre="pala_pulsar__a", paso=4, borrador=A_, piso="abajo", tono=VARIA_6,
-        que="Pulsar una pala, borrador A: la palanca (sin sala)",
-        origen="campana_manda.py · sa_palanca (198-200) · banco `palanca_0`",
-        hacer=partial(_a, "palanca0", sa_palanca, 0.07, 0.0), nivel_db=_db(0.07))
+    alt(nombre="pala_pulsar__c", paso=4, borrador=C_, piso="abajo", tono=VARIA_6,
+        que="Pulsar una pala, borrador C: golpe de madera con chasquido y su sala corta",
+        origen="muestra_cripta.py · sc_pala (196-201) · banco `pala` (567-614)",
+        hacer=partial(_c, sc_pala, -21.0), nivel_db=-21.0)
     return L
 
 
@@ -1241,7 +1251,7 @@ Daniel oyó en la página «La cripta, de oído»: el código de síntesis está
   44100 Hz, mono, 16 bits, pico a -3 dBFS.
 - **Borrador:** A es lo que la página llama «Borrador 2» (`campana_manda.py`); C es el «Borrador 1» (`muestra_cripta.py`).
   La regla seguida (encargo del 11-dic): la columna «De dónde sale» de D2; si dice «A y C», el borrador que describen sus
-  palabras (pozo, derrame y raíl fallado: el A), y si no las distinguen, el C. El otro va a las alternativas.
+  palabras (pozo, derrame, raíl fallado, banco completo y pala: el A), y si no las distinguen, el C. El otro va a las alternativas.
 - **Pico del borrador:** el pico (dBFS) que el borrador le daba en su mezcla. El fichero va a -3 dBFS, así que, para que suene
   en el juego como en el borrador, hay que bajarlo (pico del borrador + 3) dB. En los dos bucles el dato es el nivel RMS.
 - **RMS:** nivel medio del fichero entero, en dBFS (con el silencio y la cola incluidos).
