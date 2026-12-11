@@ -46,6 +46,22 @@ cualquier trabajo 3D en este repo.
   dibuje.
 - **Va con candado**: un solo Godot a la vez (dos se pisan `.godot/` al
   importar). El segundo espera.
+- **Va mudo** (`--audio-driver Dummy`, desde el 11-dic-2026): una escena con
+  ventana suena por los altavoces de verdad aunque la ventana esté en el
+  escritorio oculto, y esto se lanza de noche y con Daniel jugando a otra cosa.
+  Medido antes de cambiarlo: con ventana, `AudioServer` decía `WASAPI`; ahora
+  dice `Dummy`. El juego no nota la diferencia (los reproductores suenan y se
+  acaban a su hora). Para oír algo de verdad: `--con-sonido`, delante del `--`.
+  `importar` y `guion` van con `--headless`, que ya era mudo.
+- **No graba en las partidas de verdad** (desde el 11-dic-2026). La demo y la
+  prueba, si no se les dice `--registro=`, graban en `../cascabel-prueba/`, que
+  es donde están las partidas de Daniel y Fátima. Esa noche dos guiones de
+  captura montaron la demo sin `--registro=` y dejaron allí 19 «noches» de un
+  segundo, con la regla escrita y todo. Ahora `godot3d.py` pone la variable de
+  entorno `CASCABEL_REGISTRO_AUTOMATICO` (carpeta temporal
+  `cascabel-automatico`) y `prueba/telemetria.gd` la usa como carpeta por
+  defecto. Con `--visible` no se pone. Un guion de captura lleva igualmente su
+  `--registro=`, y quien lance el ejecutable a pelo no tiene seguro.
 - Tras crear o cambiar un `.glb`, un `.png` o una clase: `importar`. Si no,
   `Could not find type` o se sigue viendo el recurso viejo.
 - El proyecto arranca a pantalla completa (`window/size/mode=3`): a mano, con

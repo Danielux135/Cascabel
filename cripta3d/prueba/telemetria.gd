@@ -41,7 +41,18 @@ var _f: FileAccess = null
 
 ## La carpeta hermana del repo. Fuera de él a propósito: Godot escanea todo lo
 ## que hay dentro, y lo que se juega no es del proyecto.
+##
+## LO QUE SE LANZA SIN NADIE DELANTE NO GRABA AHÍ. `godot3d.py` (con lo que se
+## lanzan las pruebas automáticas y las capturas) deja dicha una carpeta de paso
+## en la variable de entorno `CASCABEL_REGISTRO_AUTOMATICO`, y entonces la de
+## por defecto es esa. Jugando de verdad (el `.bat`, el editor, la web) la
+## variable no existe y todo es como siempre. Nació el 11-dic-2026: dos guiones
+## de captura montaron la demo sin `--registro=` y dejaron 19 «noches» de un
+## segundo entre las partidas de verdad. Una regla escrita no bastó; esto sí.
 static func carpeta_por_defecto() -> String:
+	var de_paso := OS.get_environment("CASCABEL_REGISTRO_AUTOMATICO")
+	if de_paso != "":
+		return de_paso
 	return ProjectSettings.globalize_path("res://").path_join("../cascabel-prueba").simplify_path()
 
 ## "2026-12-04 09:35:12" → "20261204-093512".

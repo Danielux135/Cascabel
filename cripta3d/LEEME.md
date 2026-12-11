@@ -331,6 +331,16 @@ llama a `calidad(n)` de cada módulo y de cada cuerpo que la tenga (0 ALTA,
   `godot3d.py importar`. Si no, `Could not find type` o el modelo viejo.
 - Godot se lanza SIEMPRE con `godot3d.py` (escritorio oculto y candado). Nunca
   el ejecutable a pelo: le planta una ventana a Daniel y pisa a otro agente.
+- `godot3d.py` lanza **mudo** (desde el 11-dic-2026): una escena con ventana
+  sonaba por los altavoces de verdad aunque la ventana no se viera. El juego
+  no se entera (los sonidos se piden y se acaban igual); solo no sale nada.
+  Para oírlo, `--con-sonido` delante del `--`.
+- Lo que se lanza con `godot3d.py` **no graba en las partidas de verdad**
+  (`../cascabel-prueba/`): lleva la variable de entorno
+  `CASCABEL_REGISTRO_AUTOMATICO` y la demo y la prueba, sin `--registro=`,
+  graban en la carpeta temporal `cascabel-automatico`. Con `--visible` (alguien
+  jugando) no se pone. Aun así, un guion que monte la demo lleva su
+  `--registro=` a una carpeta propia.
 - Nada se descomprime ni se deja tirado dentro del repo: Godot lo escanea
   entero. Las capturas y los ficheros de paso van a la carpeta temporal.
 - No se hace commit: lo decide Daniel.

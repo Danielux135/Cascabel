@@ -28,6 +28,12 @@
 # nadie delante. El juego hace lo mismo de siempre (los sonidos «suenan» y
 # acaban a su hora); solo no sale nada. Para oírlo: `--con-sonido`, delante del
 # `--`. (`importar` y `guion` van con `--headless`, que ya era mudo.)
+#
+# Y NO GRABA EN LAS PARTIDAS DE VERDAD: lo que se lanza desde aquí lleva la
+# variable de entorno `CASCABEL_REGISTRO_AUTOMATICO` con una carpeta de paso
+# (la temporal del sistema, `cascabel-automatico`), y la demo y la prueba, si
+# no se les dice `--registro=`, graban ahí y no en `../cascabel-prueba/`. Con
+# `--visible` no se pone: ahí hay alguien jugando.
 import ctypes
 import msvcrt
 import os
@@ -209,12 +215,14 @@ def main():
     oculto, tiempo, lineas = True, 240.0, 60
     metodo, fotogramas, res, fps = None, None, None, "60"
     mudo = True
+    a_la_vista = False
     libres = []
     i = 0
     while i < len(resto):
         x = resto[i]
         if x == "--visible":
             oculto = False
+            a_la_vista = True
         elif x == "--con-sonido":
             mudo = False
         elif x in ("--tiempo", "--lineas", "--metodo", "--fotogramas", "--res", "--repo", "--fps"):
@@ -269,6 +277,13 @@ def main():
     antes_de_usuario = args[:args.index("--")] if "--" in args else args
     if mudo and "--audio-driver" not in antes_de_usuario:
         args = ["--audio-driver", "Dummy"] + args
+    # Lo que se lanza desde aquí sin nadie delante no graba en las partidas de
+    # verdad: el juego hereda esta variable y, si no se le dice `--registro=`,
+    # graba en esa carpeta de paso (`cripta3d/prueba/telemetria.gd`). Con
+    # `--visible` hay alguien jugando y no se pone.
+    if not a_la_vista and not os.environ.get("CASCABEL_REGISTRO_AUTOMATICO"):
+        os.environ["CASCABEL_REGISTRO_AUTOMATICO"] = os.path.join(
+            tempfile.gettempdir(), "cascabel-automatico").replace("\\", "/")
     with Candado():
         codigo, _ = lanzar(args, oculto=oculto, tiempo=tiempo, lineas=lineas)
     return codigo
