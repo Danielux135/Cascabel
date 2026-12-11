@@ -9,6 +9,12 @@ extends SceneTree
 ##      por defecto).
 ##   2. LOS DOS DISCOS existen (nave y ábside), delante de sus palas, fuera del
 ##      reflejo, con UN material (el mismo estado), y se ven los dos.
+##      2b. Y SALEN EN LA PANTALLA: dentro del disco de la nave el suelo luce
+##      más que sin disco, y armado mucho más (se mira la imagen dibujada, no
+##      los números del sombreador).
+##      2c. ARMADA NO SE QUEMA: en lo alto del latido, como mucho un
+##      `QUEMADO_MAX` del disco de la nave a 245 o más de claridad, y se sigue
+##      viendo dibujo (la claridad varía por dentro: `DIBUJO_MIN`).
 ##   3. SIGUEN A LA CAMPANA en cada paso: vacía, cada entrada (destello y avance
 ##      animado, no a saltos), llena, armada (y el latido, a 1,2 por segundo), al
 ##      sonar (la onda propia y el rescoldo, también si la noche empieza a sonar
@@ -18,9 +24,14 @@ extends SceneTree
 ##   5. EL TRAZO del toque sale del disco de la planta donde está la bola (en la
 ##      nave, del de la nave; en el ábside, del del ábside), y la tira dibujada
 ##      empieza ahí. Con `disco = false`, no sale del disco.
+##      5b. Si el disco de la planta de la bola no está en pantalla y el otro sí
+##      (bola abajo y vista ÁBSIDE; bola arriba y vista CENITAL), sale del otro.
 ##   6. LA CAMPANILLA: con `[sala] campanilla = false` no está a la vista ni
 ##      suelta chispas; con `true`, sí.
 ##   7. SIN NOCHE (como en `ver_sala --sin-noche`), ningún disco y ningún error.
+##   8. LA SOMBRA DE LA BOLA: el sombreador sabe dónde está la bola (y que no hay
+##      más), y en la pantalla la luz del disco alrededor de la bola baja con la
+##      sombra puesta frente al cuadro de al lado sin ella.
 ##
 ## Los interruptores se fuerzan con unos números de mentira (no lee los valores
 ## de `numeros.cfg`, que se afinan jugando). Una línea por fallo y, al final,
@@ -46,6 +57,20 @@ const Z_PALAS_NAVE := 12.0
 const Z_PALAS_ABSIDE := 5.0
 const RUTA_ATREZZO := "res://cripta3d/una_noche/mundo/atrezzo.gd"
 const BOCA_CAMPANA := Vector3(1.60, 1.33, 7.42)
+## El radio del disco de la nave en el mundo (66 px de mesa), y lo que tiene que
+## subir como poco la luz media del suelo dentro de él, vacío, sobre la de sin disco.
+const RADIO_NAVE_MUNDO := 0.66
+const LUZ_VACIO_MIN := 0.01
+## Armada, en lo alto del latido: la fracción del cuadrado de dentro del disco a
+## 245 o más (antes de arreglarlo salía casi entero), y la desviación de la
+## claridad ahí dentro que dice que se ve dibujo (quemado, 0,02).
+const QUEMADO_MAX := 0.20
+const DIBUJO_MIN := 0.05
+## La sombra de la bola: dónde se pone la bola (dentro del disco de la nave), y
+## lo que tiene que bajar como poco la luz media del aro de 1,3 a 2 radios de
+## bola en pantalla (en claridad 0..1), con la sombra frente a sin ella.
+const BOLA_EN_DISCO := Vector2(200.0, 1148.0)
+const SOMBRA_MIN := 0.05
 
 class NumerosFalsos:
 	extends RefCounted
@@ -190,6 +215,34 @@ func _correr() -> void:
 		and abside.global_position.z > 3.8, str(abside.global_position))
 	_comprobar("(2) a ras de suelo", absf(nave.global_position.y) < 0.03 and absf(abside.global_position.y) < 0.03)
 
+	# ---- 2b. SE VE DE VERDAD: lo que dicen los números tiene que salir en la
+	# pantalla. Se mira la luz del suelo dentro del disco de la nave (la vista de
+	# jugar, la bola fuera de él) con los discos puestos y, en el cuadro de al lado,
+	# escondidos: lo que suben es lo que pone el disco (las llamas de la sala
+	# parpadean, y de un cuadro al siguiente casi nada). Vacío, algo; armado, mucho más.
+	var vacio: Vector2 = await _aporte_del_disco(nave, abside)
+	_campana(1.0, true)
+	await _segundos(1.0)
+	var armado: Vector2 = await _aporte_del_disco(nave, abside)
+	# ---- 2c. ARMADA NO SE QUEMA (en lo alto del latido).
+	await _esperar_cresta()
+	var cresta: Dictionary = await _cuadro_del_disco(nave.global_position)
+	print("sonda_disco: armada en la cresta (latido %.2f) · media %.3f · a 245 o más %.1f %% · desviación %.3f" % [
+		_param("latido"), float(cresta["media"]), 100.0 * float(cresta["quemado"]), float(cresta["desv"])])
+	_comprobar("(2c) armada, en lo alto del latido, no se quema en blanco",
+		float(cresta["quemado"]) <= QUEMADO_MAX, "%.1f %% a 245 o más" % (100.0 * float(cresta["quemado"])))
+	_comprobar("(2c) armada, en lo alto del latido, se sigue viendo dibujo",
+		float(cresta["desv"]) >= DIBUJO_MIN, "desviación %.3f" % float(cresta["desv"]))
+	_campana(0.0, false)
+	await _segundos(1.5)
+	print("sonda_disco: luz del suelo dentro del disco (con / sin) · vacío %.3f / %.3f · armado %.3f / %.3f" % [
+		vacio.x, vacio.y, armado.x, armado.y])
+	_comprobar("(2b) vacío, el disco se ve: el suelo luce más con él que sin él",
+		vacio.x - vacio.y > LUZ_VACIO_MIN, "%.3f / %.3f" % [vacio.x, vacio.y])
+	_comprobar("(2b) armado luce mucho más que vacío",
+		armado.x - armado.y > 3.0 * maxf(vacio.x - vacio.y, LUZ_VACIO_MIN),
+		"armado %.3f / %.3f · vacío %.3f / %.3f" % [armado.x, armado.y, vacio.x, vacio.y])
+
 	# ---- 3. SIGUEN A LA CAMPANA
 	_comprobar("(3) vacía: carga 0, sin armar", _param("carga") < 0.001 and _param("armada") < 0.001)
 	_campana(0.3, false)
@@ -305,6 +358,45 @@ func _correr() -> void:
 			cola.x < 1e5 and cola.distance_to(punto) < 0.05, "%s / %s" % [str(cola), str(punto)])
 		_campana(0.0, false)
 		await _segundos(1.5)
+	# ---- 5b. EL OTRO DISCO: el de la planta de la bola fuera de la pantalla y el
+	# otro dentro. La vista se pone a mano (la sonda no empieza la noche).
+	var vista_antes: int = inst.vista
+	for caso: Array in [["nave", "ABSIDE"], ["abside", "CENITAL"]]:
+		sitio = BOLA_NAVE if caso[0] == "nave" else BOLA_ABSIDE
+		if caso[1] == "ABSIDE":
+			inst.vista = inst.VISTAS.size() - 1
+			inst._camara_grande.fija = true
+		else:
+			inst._camara_grande.fija = false
+			inst.vista = inst.VISTAS.find(caso[1])
+		_campana(1.0, true)
+		await _segundos(2.0)
+		var suyo: MeshInstance3D = nave if caso[0] == "nave" else abside
+		var otro: MeshInstance3D = abside if caso[0] == "nave" else nave
+		var cam5: Camera3D = cand.get("_cam")
+		var vale: bool = cam5 != null and not cam5.is_position_in_frustum(suyo.global_position) \
+			and cam5.is_position_in_frustum(otro.global_position)
+		_comprobar("(5b) bola en %s, vista %s: su disco fuera de la pantalla y el otro dentro" % caso,
+			vale, "¿ha cambiado la cámara de esa vista?")
+		_campana(0.0, false, r.sonando_tiempo)
+		mn.toque(15.0)
+		await _cuadros(1)
+		var o5: Vector3 = cand.get("_jiron_origen")
+		var pt: Vector3 = disco.call("punto_jiron_otro")
+		_comprobar("(5b) bola en %s, vista %s: hay trazo y sale del otro disco" % caso,
+			float(cand.get("_jiron_t")) >= 0.0 and bool(cand.get("_jiron_de_campana"))
+			and Vector2(o5.x, o5.z).distance_to(Vector2(otro.global_position.x, otro.global_position.z)) < 0.001
+			and o5.distance_to(pt) < 0.001,
+			"jiron_t %.2f · origen %s · otro disco %s" % [float(cand.get("_jiron_t")), str(o5), str(otro.global_position)])
+		await _segundos(0.1)
+		var cola5 := _cola_del_jiron(cand)
+		_comprobar("(5b) bola en %s, vista %s: la tira dibujada empieza en el otro disco" % caso,
+			cola5.x < 1e5 and cola5.distance_to(pt) < 0.05, "%s / %s" % [str(cola5), str(pt)])
+		_campana(0.0, false)
+		await _segundos(1.5)
+	inst._camara_grande.fija = false
+	inst.vista = vista_antes
+	await _segundos(1.0)
 	sitio = BOLA_NAVE
 	falsos.tabla = {"sala.disco": false}
 	_campana(1.0, true)
@@ -368,6 +460,39 @@ func _correr() -> void:
 			and (mmi == null or not mmi.visible or mmi.multimesh.visible_instance_count == 0),
 			"%d" % mmi.multimesh.visible_instance_count if mmi != null else "")
 
+	# ---- 8. LA SOMBRA DE LA BOLA
+	sitio = BOLA_EN_DISCO
+	_campana(1.0, true)
+	await _segundos(2.0)
+	var mat8: ShaderMaterial = nave.material_override
+	var p8: Vector3 = mn.posicion_bola(inst.mesa.bola_en_peligro())
+	var u0: Vector3 = mat8.get_shader_parameter("bola0")
+	# Donde el rayo de la cámara por el centro de la bola llega al suelo (y = 0).
+	# La cámara es la que dibuja el mundo (la misma que mira el disco).
+	var cam8: Camera3D = mn.get_viewport().get_camera_3d()
+	_comprobar("(8) hay una cámara dibujando el mundo", cam8 != null)
+	var ojo: Vector3 = cam8.global_position if cam8 != null else p8 + Vector3.UP
+	var tras: Vector3 = ojo + (p8 - ojo) * (ojo.y / (ojo.y - p8.y))
+	_comprobar("(8) el sombreador sabe dónde está la bola (donde tapa el suelo visto desde la cámara)",
+		absf(u0.x - tras.x) < 0.005 and absf(u0.y - tras.z) < 0.005 and u0.z > 0.9,
+		"%s / %s" % [str(u0), str(tras)])
+	var otras := 0.0
+	for k in [1, 2, 3]:
+		otras += absf((mat8.get_shader_parameter("bola%d" % k) as Vector3).z)
+	_comprobar("(8) con una sola bola, las otras tres no hacen sombra", otras < 0.001, "%.3f" % otras)
+	var fuerza8: float = mat8.get_shader_parameter("sombra_fuerza")
+	_comprobar("(8) la sombra está puesta", fuerza8 > 0.5, "%.2f" % fuerza8)
+	var con_sombra := await _aro_de_la_bola(p8)
+	mat8.set_shader_parameter("sombra_fuerza", 0.0)
+	var sin_sombra := await _aro_de_la_bola(p8)
+	mat8.set_shader_parameter("sombra_fuerza", fuerza8)
+	print("sonda_disco: luz del disco alrededor de la bola, armada · con sombra %.3f · sin ella %.3f" % [con_sombra, sin_sombra])
+	_comprobar("(8) en la pantalla, la sombra apaga la luz del disco alrededor de la bola",
+		con_sombra >= 0.0 and sin_sombra - con_sombra > SOMBRA_MIN, "%.3f / %.3f" % [con_sombra, sin_sombra])
+	_campana(0.0, false)
+	sitio = BOLA_NAVE
+	await _segundos(1.0)
+
 	# ---- 7. SIN NOCHE
 	mn.noche = null
 	await _segundos(0.5)
@@ -377,6 +502,136 @@ func _correr() -> void:
 	_comprobar("(7) con la noche de vuelta, los dos", int(disco.call("visibles")) == 2)
 	mn.numeros = buenos
 	_acabar()
+
+## La luz del suelo dentro del disco de la nave con los dos discos a la vista (x)
+## y, en el cuadro siguiente, escondidos a mano (y). Se dejan como estaban.
+func _aporte_del_disco(nave: MeshInstance3D, abside: MeshInstance3D) -> Vector2:
+	var con: float = await _luz_del_disco(nave.global_position)
+	var v_nave := nave.visible
+	var v_abside := abside.visible
+	nave.visible = false
+	abside.visible = false
+	var escondidos: float = await _luz_del_disco(nave.global_position)
+	nave.visible = v_nave
+	abside.visible = v_abside
+	return Vector2(con, escondidos)
+
+## La luz media (0..1) del suelo en un cuadrado dentro del disco (medio radio a
+## cada lado del centro), en la imagen que se acaba de dibujar.
+func _luz_del_disco(centro: Vector3) -> float:
+	# La sonda no empieza la noche (eso grabaría una partida): la portada sigue
+	# delante y oscurece la mesa. Se aparta lo que pinta la pantalla mientras se
+	# mira, y se vuelve a poner.
+	var pantalla: CanvasItem = inst.get("_vista") as CanvasItem
+	var se_veia := pantalla != null and pantalla.visible
+	if pantalla != null:
+		pantalla.visible = false
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	if pantalla != null:
+		pantalla.visible = se_veia
+	# La cámara de jugar (la misma de la que cuelga el candelero).
+	var cam: Camera3D = mn.get("_candelero").get("_cam") if mn.get("_candelero") != null else null
+	if img == null or cam == null or cam.is_position_behind(centro):
+		return -1.0
+	# `unproject_position` da el punto en el tamaño visible de SU visor, que no es
+	# el de la imagen cuando la ventana estira (960×540 contra 1920×1080).
+	var escala := float(img.get_width()) / maxf(cam.get_viewport().get_visible_rect().size.x, 1.0)
+	var c := cam.unproject_position(centro) * escala
+	var borde := cam.unproject_position(centro + Vector3(RADIO_NAVE_MUNDO * 0.5, 0.0, 0.0)) * escala
+	var medio := maxi(int(c.distance_to(borde)), 4)
+	var suma := 0.0
+	var n := 0
+	for y in range(int(c.y) - medio, int(c.y) + medio, 2):
+		for x in range(int(c.x) - medio, int(c.x) + medio, 2):
+			if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
+				continue
+			suma += img.get_pixel(x, y).get_luminance()
+			n += 1
+	return suma / maxf(n, 1.0)
+
+## Espera a que el latido que se va a dibujar esté en lo alto.
+func _esperar_cresta() -> void:
+	var antes := _param("latido")
+	for _i in 300:
+		await _cuadros(1)
+		var l := _param("latido")
+		var sube := l > antes
+		antes = l
+		if l > 0.97 and sube:
+			return
+
+## La imagen que se acaba de dibujar, sin lo que pinta la pantalla encima (la
+## portada), y la cámara de jugar. Si no se puede, [null, null].
+func _foto() -> Array:
+	var pantalla: CanvasItem = inst.get("_vista") as CanvasItem
+	var se_veia := pantalla != null and pantalla.visible
+	if pantalla != null:
+		pantalla.visible = false
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	if pantalla != null:
+		pantalla.visible = se_veia
+	var cam: Camera3D = mn.get("_candelero").get("_cam") if mn.get("_candelero") != null else null
+	if img == null or cam == null:
+		return [null, null]
+	return [img, cam]
+
+## Un punto del mundo en los píxeles de la imagen (la ventana puede estirar).
+func _en_imagen(img: Image, cam: Camera3D, p: Vector3) -> Vector2:
+	var escala := float(img.get_width()) / maxf(cam.get_viewport().get_visible_rect().size.x, 1.0)
+	return cam.unproject_position(p) * escala
+
+## Dentro del disco (el cuadrado de medio radio a cada lado del centro): la
+## claridad media, la fracción a 245 o más y la desviación (0..1).
+func _cuadro_del_disco(centro: Vector3) -> Dictionary:
+	var f: Array = await _foto()
+	var img: Image = f[0]
+	var cam: Camera3D = f[1]
+	if img == null:
+		return {"media": -1.0, "quemado": 1.0, "desv": 0.0}
+	var c := _en_imagen(img, cam, centro)
+	var medio := maxi(int(c.distance_to(_en_imagen(img, cam, centro + Vector3(RADIO_NAVE_MUNDO * 0.5, 0.0, 0.0)))), 4)
+	var vals: Array[float] = []
+	for y in range(int(c.y) - medio, int(c.y) + medio, 2):
+		for x in range(int(c.x) - medio, int(c.x) + medio, 2):
+			if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+				vals.append(img.get_pixel(x, y).get_luminance())
+	var suma := 0.0
+	var quemados := 0
+	for v in vals:
+		suma += v
+		if v >= 245.0 / 255.0:
+			quemados += 1
+	var n := maxf(float(vals.size()), 1.0)
+	var media := suma / n
+	var var2 := 0.0
+	for v in vals:
+		var2 += (v - media) * (v - media)
+	return {"media": media, "quemado": float(quemados) / n, "desv": sqrt(var2 / n)}
+
+## La claridad media del aro de 1,3 a 2 radios de bola alrededor de la bola, en
+## pantalla (sin la bola). -1 si no se puede.
+func _aro_de_la_bola(p: Vector3) -> float:
+	var f: Array = await _foto()
+	var img: Image = f[0]
+	var cam: Camera3D = f[1]
+	if img == null:
+		return -1.0
+	var c := _en_imagen(img, cam, p)
+	var rb := c.distance_to(_en_imagen(img, cam, p + cam.global_transform.basis.x.normalized() * float(mn.r_bola)))
+	var suma := 0.0
+	var n := 0
+	for y in range(int(c.y - 2.0 * rb), int(c.y + 2.0 * rb) + 1):
+		for x in range(int(c.x - 2.0 * rb), int(c.x + 2.0 * rb) + 1):
+			var d := Vector2(x, y).distance_to(c)
+			if d < 1.3 * rb or d > 2.0 * rb or x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
+				continue
+			suma += img.get_pixel(x, y).get_luminance()
+			n += 1
+	return suma / maxf(n, 1.0) if n > 0 else -1.0
 
 ## Dónde empieza (la cola) la tira del jirón, en el mundo. Sin tira, muy lejos.
 func _cola_del_jiron(cand: Object) -> Vector3:

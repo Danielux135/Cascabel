@@ -58,7 +58,8 @@ extends RefCounted
 ## derrame suelta chispas de la esquila (llamitas del mismo MultiMesh de las
 ## llamas: sin malla nueva); el humo sube del pabilo; la velita de hora prende con
 ## un fogonazo. EL JIRÓN DEL TOQUE sale del disco del suelo de la planta donde
-## está la bola (`disco`, `origen_jiron`), o, sin disco, de la campana grande de
+## está la bola (`disco`, `origen_jiron`), o si ese no está en pantalla, del de la
+## otra planta (`origen_jiron_otro`), o, sin disco, de la campana grande de
 ## la sala si se ve, hasta el punto del mundo que cae detrás de la llama del cirio
 ## en la pantalla (`JIRON_HONDO` por el rayo de la cámara): a 0,3 del ojo no se
 ## veía. Nace por debajo de la franja de arriba de la pantalla (las pistas de
@@ -282,6 +283,9 @@ var campanilla := false
 ## punto del mundo (el disco de la planta donde está la bola).
 var disco := false
 var origen_jiron := Vector3.ZERO
+## El centro del disco de la OTRA planta: si el de la bola no está en pantalla y
+## este sí, el jirón sale de aquí antes que de la campana grande.
+var origen_jiron_otro := Vector3.ZERO
 
 # ------------------------------------------------------------------ por dentro
 
@@ -574,12 +578,16 @@ func toque(segundos: float) -> void:
 	_vuelta = 0.0
 	_aviva = clampf(0.5 + segundos / 20.0, 0.5, 1.4)
 	_jiron_t = 0.0
-	# De dónde sale el jirón: del disco del suelo si lo hay y cae en el plano; si
-	# no, de la campana grande si se ve; si no, de la esquila si está puesta; y
-	# si no, no hay jirón.
+	# De dónde sale el jirón: del disco del suelo de la planta de la bola si lo hay
+	# y cae en el plano; si no, del disco de la otra planta si cae en el plano; si
+	# no, de la campana grande si se ve; si no, de la esquila si está puesta; y si
+	# no, no hay jirón.
 	if disco and _anclado() and _cam.is_position_in_frustum(origen_jiron):
 		_jiron_de_campana = true
 		_jiron_origen = origen_jiron
+	elif disco and _anclado() and _cam.is_position_in_frustum(origen_jiron_otro):
+		_jiron_de_campana = true
+		_jiron_origen = origen_jiron_otro
 	elif _campana_a_la_vista():
 		_jiron_de_campana = true
 		_jiron_origen = BOCA_CAMPANA

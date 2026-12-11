@@ -186,8 +186,8 @@ func encender() -> void:
 		_candelero.call("encender")
 
 ## La campana suena: el disco se vacía, y un jirón va del disco de la planta de la
-## bola (con `[sala] disco = false`, de la campana grande o de la esquila) al
-## cirio; la esquila voltea.
+## bola (si no está en pantalla, del de la otra planta; con `[sala] disco =
+## false`, de la campana grande o de la esquila) al cirio; la esquila voltea.
 func toque(segundos: float) -> void:
 	if _disco != null:
 		_disco.call("toque")
@@ -397,6 +397,7 @@ func _pasar_al_candelero() -> void:
 	c.set("disco", del_disco)
 	if del_disco:
 		c.set("origen_jiron", _disco.call("punto_jiron"))
+		c.set("origen_jiron_otro", _disco.call("punto_jiron_otro"))
 	if noche == null:
 		c.set("alto", 1.0)
 		c.set("carga", 0.0)

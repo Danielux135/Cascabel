@@ -44,14 +44,15 @@ const Noche := preload("res://cripta3d/prueba/noche.gd")
 ## Las flechas que pone la demo y no el de siempre: a cuántos píxeles de su boca
 ## va la placa (hacia atrás, por donde llega la bola) y cuánto se aparta a un lado
 ## (a la derecha de quien entra; 0 = en la misma línea, como las otras cuatro).
-## LA DEL ALTAR VA APARTADA: justo delante de su boca está el DISCO de la campana
-## del ábside (`mundo/disco.gd`, centro (200, 440), radio 46), luz que se suma
-## por encima y, armada, deja la placa lavada. Mirado en captura con la campana
-## armada y la bola arriba: a 36 px en línea (como el CORO) caía entera dentro
-## del disco, y a 24 seguía dentro; a 22 px y 34 de lado queda fuera, entre el
-## disco y la pala derecha del ábside, apuntando a la boca. Se pregunta.
-const DIST_NUEVAS := {"altar": 22.0}
-const LADO_NUEVAS := {"altar": 34.0}
+## LA DEL ALTAR, EN LÍNEA CON SU BOCA y más cerca que las otras (18 px, no 36):
+## detrás de ella está el DISCO de la campana del ábside (`mundo/disco.gd`), luz
+## que se suma por encima. Con el disco de antes (centro (200, 440), radio 46)
+## iba apartada 34 px a un lado, a 22, y apuntaba en paralelo al raíl, hacia el
+## estrado. Con el de ahora (centro (188, 456), radio 38), a 18 px en línea solo
+## un 6 % de la placa cae dentro del disco (16 % con las lenguas); a 36, como el
+## CORO, caería casi la mitad. Se pregunta.
+const DIST_NUEVAS := {"altar": 18.0}
+const LADO_NUEVAS := {"altar": 0.0}
 
 ## EL LATIDO: veces por segundo. El mismo que el disco de la campana.
 const LATIDO_HZ := 1.2

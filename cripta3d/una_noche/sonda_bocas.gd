@@ -26,7 +26,9 @@ extends SceneTree
 ##   (c) armada, arden EXACTAMENTE las de [tocan], con varios [tocan] distintos
 ##       del de serie (las cuentas esperadas van escritas a mano);
 ##   (d) con `[sala] bocas_arden = false`, lo de antes: sin armar, todas en reposo;
-##       armada, todas más deprisa y por igual, en ámbar.
+##       armada, todas más deprisa y por igual, en ámbar;
+##   (e) la luz de la flecha que arde sigue el latido del disco de la campana
+##       (el del material del disco, cuadro a cuadro), y ese latido se mueve.
 ## Y deja capturas: reposo, armada con la bola abajo, armada con la bola arriba y
 ## con otro [tocan].
 ##
@@ -45,10 +47,11 @@ const FPS := 60.0
 const CON_FLECHA := ["orbita", "cometa", "estacion", "gusano", "altar"]
 const SIN_FLECHA := ["escalinata", "bajada", "lanzadera"]
 ## Dónde cae la placa del ALTAR, en px de mesa, escrito a mano: su boca (250, 424)
-## 22 px hacia atrás por su primer tramo, que va hacia (268, 404), y 34 a la
-## derecha: (250 − 14,7 + 25,3, 424 + 16,3 + 22,7). Fuera del disco del ábside
-## (centro (200, 440), radio 46): a 63 px de su centro.
-const ALTAR_PLACA := Vector2(260.6, 463.0)
+## 18 px hacia atrás por su primer tramo, que va hacia (268, 404), en línea con
+## ella: (250 − 12,1, 424 + 13,3). A 53 px del centro del disco del ábside
+## (centro (188, 456), radio 38). (Antes iba a 22 px y 34 a la derecha, en
+## (260,6, 463,0), porque el disco de entonces pisaba la boca.)
+const ALTAR_PLACA := Vector2(237.9, 437.3)
 
 ## LO QUE SE ESPERA, A MANO. Las casillas de una flecha:
 ## en reposo (y las que no arden): reposo 0,10 · ola 0,75 · 0,7 olas/s · charco
@@ -391,6 +394,7 @@ func _correr() -> void:
 	await _armar()
 	await _segundos(1.0)
 	_mirar_arden("de serie, armada", con_flecha_serie, cuerpo_serie)
+	await _mirar_latido()
 	await _capturar("2_armada_abajo")
 	_sujeta = BOLA_ARRIBA
 	await _segundos(3.0)
@@ -450,6 +454,32 @@ func _correr() -> void:
 
 	print("sonda_bocas: %d comprobaciones, %d fallos" % [_n, _fallos])
 	quit(0 if _fallos == 0 else 1)
+
+## (e) EL LATIDO ES EL DEL DISCO. Durante 48 cuadros repartidos en 5,6 s (más de seis
+## latidos), lo que lleva la flecha ardiendo (su reposo, 0,45 + 0,40 · latido, y su
+## charco, 1,2 + 0,6 · latido; escritos a mano) se calcula con el latido que lleva
+## el material DEL DISCO ese mismo cuadro, no con el que cree tener el módulo de
+## las flechas: si se desfasan o van a otro reloj, esto falla. Y que el latido se
+## mueva de verdad (que no se quede quieto en un valor).
+func _mirar_latido() -> void:
+	var disco: Object = inst._mundo_n.modulos.get("disco")
+	_ok(disco != null, "(e) hay un disco con el que comparar el latido")
+	if disco == null:
+		return
+	var mat: ShaderMaterial = disco.get("_mat")
+	var peor := 0.0
+	var minimo := 1.0
+	var maximo := 0.0
+	for _i in 48:
+		await _cuadros(7)
+		var late := float(mat.get_shader_parameter("latido"))
+		var d := _flecha("estacion")
+		peor = maxf(peor, absf(float(d["reposo"]) - (0.45 + 0.40 * late)))
+		peor = maxf(peor, absf(float(d["charco"]) - (1.2 + 0.6 * late)))
+		minimo = minf(minimo, late)
+		maximo = maxf(maximo, late)
+	_ok(peor < 0.001, "(e) la luz de la flecha ardiendo sigue el latido del DISCO: la mayor diferencia es %.4f" % peor)
+	_ok(minimo < 0.1 and maximo > 0.9, "(e) el latido del disco se mueve de verdad: de %.2f a %.2f" % [minimo, maximo])
 
 ## (a) Cada flecha tiene sus dos materiales colgados en alguna malla del mundo, y
 ## las bombillas del ALTAR están en su boca.
