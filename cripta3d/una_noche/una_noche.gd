@@ -17,7 +17,11 @@ extends "res://cripta3d/grande/prueba_grande.gd"
 ##     PLAZA), UNO U OTRO: sale el panel plano de la prueba de manos, el candelero
 ##     se esconde entero y los destellos vuelven a su sitio de siempre. En la
 ##     portada y en el fin, en esas vistas sale el candelero (apagado en el fin).
-##   · EL SONIDO de `sonido_noche.gd`: campanadas, horas, alba, cera y vela.
+##   · EL SONIDO de `sonido_noche.gd`: campanadas, horas, alba, cera y vela, y con
+##     `[sonido] cripta` lo que enseña la campana (golpe de carga, llamada, soga, raíl
+##     fallado, chorro, granos del repique, pozo y derrame). Los sitios que lo piden
+##     son los que saben qué ha pasado: `_al_cambiar_campana`, `_al_entrar`,
+##     `_al_fallar`, `_al_tocar`, `_golpe`, `derramado` y, cada fotograma, `_process`.
 ##   · LA PORTADA (el texto de `portada.txt`, y debajo las mejores noches de cada
 ##     uno, de `records.gd`), LAS PISTAS de las primeras noches y EL CARTEL DE FIN.
 ##     La portada es para otra persona: la cámara vuelve a SEGUIMIENTO y el
@@ -208,6 +212,8 @@ var _t_en_saque := 0.0
 var _rail_pie := ""
 var _rail_dentro := false
 var _rail_t := 0.0
+## El raíl en que se ha tensado la soga (`[sonido] cripta`); "" ninguno.
+var _soga_en := ""
 ## Con `--auto=` y sin `--registro=`: no se juega sola.
 var _auto_sin_registro := false
 
@@ -408,6 +414,14 @@ func _aplicar_numeros() -> void:
 		_son.campanas_db = float(_num.dame("sonido", "campanas_db", _son.campanas_db))
 		_son.esquila_db = float(_num.dame("sonido", "esquila_db", _son.esquila_db))
 		_son.vela_db = float(_num.dame("sonido", "vela_db", _son.vela_db))
+		# Lo de cripta (paso 2, la campana). Con `cripta` en false, como el 7-dic.
+		_son.cripta = bool(_num.dame("sonido", "cripta", _son.cripta))
+		_son.llamada_cada_s = float(_num.dame("sonido", "llamada_cada_s", _son.llamada_cada_s))
+		_son.llamada_db = float(_num.dame("sonido", "llamada_db", _son.llamada_db))
+		_son.llamada_arriba = bool(_num.dame("sonido", "llamada_arriba", _son.llamada_arriba))
+		_son.latido_en_saque = bool(_num.dame("sonido", "latido_en_saque", _son.latido_en_saque))
+		_son.ensena_db = float(_num.dame("sonido", "ensena_db", _son.ensena_db))
+		_son.agache_db = float(_num.dame("sonido", "agache_db", _son.agache_db))
 
 # ------------------------------------------------------- la escena de siempre
 
@@ -462,7 +476,10 @@ func _conectar_prueba() -> void:
 			_pista(PISTA_BOLA))
 	_noche.derramado.connect(func(perdido: float) -> void:
 		if _es_noche() and perdido > 0.0 and _mundo_n != null:
-			_mundo_n.derrame())
+			_mundo_n.derrame()
+		# Con `[sonido] cripta`, el derrame en su talla (sin él, `derrame` no hace nada).
+		if _es_noche() and perdido > 0.0 and _son != null:
+			_son.derrame(perdido))
 	_noche.hora_cumplida.connect(_al_cumplir)
 	_noche.amanece.connect(func() -> void:
 		if not _es_noche():
@@ -485,7 +502,12 @@ func _conectar_prueba() -> void:
 func _al_cambiar_campana(carga: float, _llena: bool, armada: bool) -> void:
 	if _es_noche():
 		if carga > _carga_antes + 1.0e-6:
-			sonido.reproducir("esquila_carga", 1.0 + carga * 0.5)
+			# Con `[sonido] cripta`, el golpe de carga, igual cada vez; sin él, el tintín
+			# de carga del 7-dic, que sube de tono con la carga.
+			if _son != null and _son.cripta:
+				sonido.reproducir("carga")
+			else:
+				sonido.reproducir("esquila_carga", 1.0 + carga * 0.5)
 			_pista(PISTA_CARGA)
 		if armada and not _armada_antes:
 			# El sonido de armarse lo pide la escena de siempre («atrasar», que el
@@ -513,8 +535,13 @@ func _al_cumplir(n: int) -> void:
 
 func _golpe(tipo: String, dato: Variant, donde: Vector2 = Vector2.INF) -> void:
 	_reglas.pieza = ReglasNoche.clave_de(tipo, dato, donde)
+	var sumado := _reglas.repique_sumado
 	super._golpe(tipo, dato, donde)
 	_reglas.pieza = ""
+	# Con `[sonido] cripta`, un golpe que suma lleva encima los granos del repique que
+	# se lleva (sin él, `repique` no hace nada).
+	if _es_noche() and _son != null and _reglas.repique_sumado > sumado:
+		_son.repique(_reglas.repique)
 
 func _al_tocar(rail: String, soltado: float, segundos: float) -> void:
 	# La hora y el alba llegan DENTRO del toque, antes que esto: ese toque no da
@@ -526,6 +553,10 @@ func _al_tocar(rail: String, soltado: float, segundos: float) -> void:
 		return
 	if not con_hora and _son != null:
 		_son.campanada(segundos)
+		# Con `[sonido] cripta`, el chorro de cascabeles medio segundo después, en la
+		# talla de la campanada. Un toque que cumple la hora no da campanada suelta, ni
+		# chorro: suena como el 7-dic.
+		_son.chorro(segundos)
 	if _mundo_n != null:
 		_mundo_n.toque(segundos)
 	_pista(PISTA_TOQUE)
@@ -552,6 +583,12 @@ func _al_entrar(indice: int, ratio2: float) -> void:
 	if not _es_noche() or indice < 0 or indice >= mesa.rampas.size():
 		return
 	var nombre := mesa.rampas[indice].nombre
+	# Con `[sonido] cripta`: la campana lista y se entra en un raíl que la toca (los de
+	# `[tocan]`), la soga que se tensa. Si después ese raíl se falla, la soga resbala.
+	_soga_en = ""
+	if _son != null and _son.cripta and _noche.armada and bool(_reglas.tocan.get(nombre, false)):
+		_soga_en = nombre
+		sonido.reproducir("soga_tensa")
 	if nombre in NO_SE_APUNTAN:
 		return
 	_rail_pie = nombre
@@ -561,10 +598,17 @@ func _al_entrar(indice: int, ratio2: float) -> void:
 func _al_salir(punto: Vector2, indice: int) -> void:
 	super._al_salir(punto, indice)
 	_dejar_rail(indice)
+	_soga_en = ""
 
 func _al_fallar(indice: int, tipo: String) -> void:
 	super._al_fallar(indice, tipo)
 	_dejar_rail(indice)
+	# Con `[sonido] cripta`: el raíl en que se tensó la soga, fallado (no llega o vuelve
+	# por donde entró): la soga que resbala y el golpe de piedra.
+	if _soga_en != "" and _es_noche() and indice >= 0 and indice < mesa.rampas.size() \
+			and mesa.rampas[indice].nombre == _soga_en:
+		sonido.reproducir("rail_fallado")
+	_soga_en = ""
 
 func _dejar_rail(indice: int) -> void:
 	if indice < 0 or indice >= mesa.rampas.size():
@@ -787,6 +831,10 @@ func _process(delta: float) -> void:
 	# En la pausa el sonido también se para (y sigue donde iba al seguir).
 	if _son != null:
 		_son.pausar(_estado == Estado.PAUSA)
+		# La llamada de la campana lista (`[sonido] cripta`): se le pregunta cada
+		# fotograma cómo está la noche. En pausa no cuenta.
+		_son.mirar_campana(_es_noche() and _noche.armada and not _noche.terminada,
+			_noche.en_saque, _bola_arriba(), delta)
 	# El pie de la campana deja de nombrar el raíl un poco después de salir de él.
 	if _rail_pie != "" and not _rail_dentro:
 		_rail_t += delta
@@ -835,9 +883,10 @@ func _process(delta: float) -> void:
 			_t_pista = 0.0
 			if marcador != null:
 				marcador.avisar(armada if texto == PISTA_ARMADA else texto, ORO)
-	# La vela baja se oye cada pocos segundos.
+	# La vela baja se oye cada pocos segundos (con `[sonido] cripta` y
+	# `latido_en_saque` en false, no mientras la bola está en el saque).
 	if _estado == Estado.JUGANDO and _noche.encendida and not _noche.terminada \
-			and _noche.vela < _baja:
+			and _noche.vela < _baja and not (_son != null and _son.latido_calla(_noche.en_saque)):
 		_t_baja += delta
 		if _t_baja >= CADA_VELA_BAJA:
 			_t_baja = 0.0
@@ -896,6 +945,15 @@ func _sitio_destellos() -> Vector2:
 	bajo += float(maxi(int(cuerpo * 0.25), 2)) * 0.5
 	return Vector2(llama.x * _vista.size.x + DESTELLOS_SOBRE_LA_CAJA.x,
 		caja.position.y * _vista.size.y - bajo - DESTELLOS_SOBRE_LA_CAJA.y)
+
+## ¿Está la bola en el piso de arriba (el ÁBSIDE)? La que se mira es la más baja de
+## las vivas, la que sigue la cámara.
+func _bola_arriba() -> bool:
+	var g := mesa as MesaGrande
+	if g == null:
+		return false
+	var b := mesa.bola_en_peligro()
+	return b != null and b.viva and g.zona_de(b.pos) == "abside"
 
 func _anular_fin() -> void:
 	_fin_corre = false
@@ -956,6 +1014,7 @@ func _ir_a_quien() -> void:
 		_son.callar_todo()
 	_quitar_pistas()
 	_olvidar_rail()
+	_soga_en = ""
 	_t_en_saque = 0.0
 	if _mundo_n != null:
 		_mundo_n.reiniciar_noche()
@@ -1077,6 +1136,7 @@ func _preparar_mesa() -> void:
 	_pistas_dadas.clear()
 	_quitar_pistas()
 	_olvidar_rail()
+	_soga_en = ""
 	_t_en_saque = 0.0
 	_t_pista = ENTRE_PISTAS
 	# Quien juega como INVITADO puede ser cada vez otra persona: siempre con pistas.

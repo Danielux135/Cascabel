@@ -67,7 +67,9 @@ const CERRADAS := {
 		"torno_abside": NUMERO, "sarcofago": NUMERO, "relicario": NUMERO,
 		"relicario_aparte": SI_NO},
 	"sonido": {"toque_mediano_s": NUMERO, "toque_grande_s": NUMERO, "campanas_db": NUMERO,
-		"esquila_db": NUMERO, "vela_db": NUMERO},
+		"esquila_db": NUMERO, "vela_db": NUMERO, "cripta": SI_NO, "llamada_cada_s": NUMERO,
+		"llamada_db": NUMERO, "llamada_arriba": SI_NO, "latido_en_saque": SI_NO,
+		"ensena_db": NUMERO, "agache_db": NUMERO},
 	"fin": {"apagado": NUMERO, "espera": NUMERO},
 	"ayuda": {"pistas_noches": NUMERO, "pistas_campana": SI_NO, "vela_2d": SI_NO},
 	"pantalla": {"letrero_campana": SI_NO, "segundos_vela": SI_NO},
@@ -95,6 +97,9 @@ const EJEMPLOS := {
 	"piezas.sarcofago": "5000", "piezas.relicario": "2500", "piezas.relicario_aparte": "true",
 	"sonido.toque_mediano_s": "17.0", "sonido.toque_grande_s": "31.0",
 	"sonido.campanas_db": "0.0", "sonido.esquila_db": "0.0", "sonido.vela_db": "0.0",
+	"sonido.cripta": "true", "sonido.llamada_cada_s": "8.0", "sonido.llamada_db": "-6.0",
+	"sonido.llamada_arriba": "true", "sonido.latido_en_saque": "true",
+	"sonido.ensena_db": "0.0", "sonido.agache_db": "-8.0",
 	"fin.apagado": "1.0", "fin.espera": "0.5",
 	"ayuda.pistas_noches": "3", "ayuda.pistas_campana": "false", "ayuda.vela_2d": "false",
 	"pantalla.letrero_campana": "false", "pantalla.segundos_vela": "false",
@@ -134,13 +139,21 @@ const POSITIVOS := ["vela.tope", "campana.carga_entradas"]
 ##     justas y con 6 se pisan unos 2 px (la del alba, unos 5) y se cuentan por
 ##     las llamas. `sonda_reglas.gd` comprueba que este máximo sigue siendo
 ##     `MAX_HORAS` + 1;
-##   · los decibelios: más de 24 satura el sonido.
+##   · los decibelios: más de 24 satura el sonido;
+##   · agache_db: es cuánto BAJA la mesa con la campanada. Con más de 0 la subiría
+##     (con 24, un golpe de la mesa pasaría de 0 dB y saturaría).
 const MAXIMOS := {"vela.tope": 3600.0, "vela.encendido_solo": 3600.0, "fin.apagado": 10.0,
 	"fin.espera": 10.0, "horas.horas_alba": 6.0, "sonido.campanas_db": 24.0,
-	"sonido.esquila_db": 24.0, "sonido.vela_db": 24.0}
+	"sonido.esquila_db": 24.0, "sonido.vela_db": 24.0, "sonido.llamada_db": 24.0,
+	"sonido.ensena_db": 24.0, "sonido.agache_db": 0.0}
 ## Por qué no se puede pasar del máximo, cuando no se ve solo: va detrás del error.
 const POR_QUE_MAXIMO := {
-	"horas.horas_alba": "el candelero solo tiene cinco velitas de hora y la del alba"}
+	"horas.horas_alba": "el candelero solo tiene cinco velitas de hora y la del alba",
+	"sonido.agache_db": "el agache solo baja la mesa (0 = no baja)"}
+## O 0 o desde un mínimo (incluido). `llamada_cada_s`: 0 es «no repite»; entre 0 y 1 el
+## tintín (0,8 s) se pisaría a sí mismo y, con muy poco, repetiría cada fotograma y les
+## quitaría la voz a las campanadas, que van en su misma rueda.
+const CERO_O_DESDE := {"sonido.llamada_cada_s": 1.0}
 ## Ningún otro número pasa de aquí: más es una errata (un repique así desborda
 ## la cuenta de la campana).
 const TECHO := 1000000.0
@@ -150,7 +163,8 @@ const ENTEROS := {"horas.horas_alba": 1, "ayuda.pistas_noches": 0}
 const PARTES := ["campana.derrame"]
 ## Lo que puede ser negativo (son decibelios), y hasta dónde.
 const NEGATIVOS_VALEN := {"sonido.campanas_db": -60.0, "sonido.esquila_db": -60.0,
-	"sonido.vela_db": -60.0}
+	"sonido.vela_db": -60.0, "sonido.llamada_db": -60.0, "sonido.ensena_db": -60.0,
+	"sonido.agache_db": -60.0}
 
 ## Lo más que se copia de una línea del fichero en un error. Más, y el cartel no
 ## cabe: el comentario de `[horas] subida` pasa de 390 caracteres, y con «#» en
@@ -357,6 +371,10 @@ func _valor(s: String, k: String, v: Variant, tipo: int, f: String, lista: Packe
 		return
 	if clave in POSITIVOS and x <= 0.0:
 		lista.append("%s tiene que ser mayor que 0, y pone %s." % [donde, _dicho(v)])
+		return
+	if CERO_O_DESDE.has(clave) and x > 0.0 and x < float(CERO_O_DESDE[clave]):
+		lista.append("%s tiene que ser 0 o %s o más, y pone %s." % [donde,
+			_numero(float(CERO_O_DESDE[clave])), _dicho(v)])
 		return
 	if x < bajo:
 		if bajo == 0.0:

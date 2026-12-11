@@ -162,6 +162,11 @@ const BASE := [
 	["piezas", "sarcofago", "0"], ["piezas", "relicario", "0"], ["piezas", "relicario_aparte", "true"],
 	["sonido", "toque_mediano_s", "8.0"], ["sonido", "toque_grande_s", "20.0"],
 	["sonido", "campanas_db", "0.0"], ["sonido", "esquila_db", "0.0"], ["sonido", "vela_db", "0.0"],
+	# El sonido de cripta del 11-dic, APAGADO (cripta = false): el sonido del 7-dic. Los
+	# demás, a su valor de numeros.cfg (sin cripta no hacen nada). Lo prueba el bloque (23).
+	["sonido", "cripta", "false"], ["sonido", "llamada_cada_s", "8.0"], ["sonido", "llamada_db", "-6.0"],
+	["sonido", "llamada_arriba", "true"], ["sonido", "latido_en_saque", "true"],
+	["sonido", "ensena_db", "0.0"], ["sonido", "agache_db", "-8.0"],
 	["fin", "apagado", "1.0"], ["fin", "espera", "0.5"],
 	["ayuda", "pistas_noches", "3"], ["ayuda", "pistas_campana", "true"], ["ayuda", "vela_2d", "false"],
 	# Los interruptores del 11-dic, AL REVÉS de numeros.cfg: la demo del 7-dic, que es lo
@@ -171,6 +176,12 @@ const BASE := [
 ]
 
 var inst: UnaNoche = null
+## (23) Lo de cripta que se ha oído con `[sonido] cripta` en false (no debe haber nada).
+var _cripta_sin_cripta := {}
+## (23) Fotogramas en que la cuenta de la llamada corría con la campana SIN armar (en este
+## fotograma y en el de antes: un toque de la mesa a mitad de fotograma no cuenta).
+var _llamada_sin_lista := 0
+var _vig_armada := false
 var _ruta_cfg := ""
 var _registro := ""
 var _capturas := CAPTURAS
@@ -384,6 +395,16 @@ func _vigilar() -> void:
 	if inst._son != null:
 		for nombre in inst._son.oidos:
 			_oidos_todos[nombre] = true
+			# (23) Sin `[sonido] cripta`, nada de lo de cripta suena nunca.
+			if not inst._son.cripta and nombre in SonidoNoche.CRIPTA:
+				_cripta_sin_cripta[nombre] = true
+		# (23) La cuenta de la llamada solo corre con la campana lista: con ella sin armar
+		# tiene que estar a cero (lo pide la escena cada fotograma con `_noche.armada`).
+		if inst._son.cripta and inst._noche != null:
+			var arm: bool = inst._noche.armada
+			if inst._son._t_llamada > 0.0 and not arm and not _vig_armada:
+				_llamada_sin_lista += 1
+			_vig_armada = arm
 	for nombre in _suenan():
 		_sonados_todos[nombre] = true
 	var m := inst.marcador
@@ -1056,6 +1077,177 @@ func _interruptores(hoy: bool, cambios: Dictionary) -> void:
 	await _capturar("interruptores_hoy" if hoy else "interruptores_7dic")
 	await _a_la_portada()
 
+## (23) ¿Cuántos de `nombres` hay en lo oído?
+func _cuantos_oidos(nombres: Array) -> int:
+	var n := 0
+	for o in inst._son.oidos:
+		if o in nombres:
+			n += 1
+	return n
+
+## (23) Una noche de INVITADO con el sonido de cripta (`cambios` lleva `[sonido] cripta`
+## = true y la llamada a 2 s): cada suceso de la campana, forzado a mano como en (e),
+## suena con su nombre, y lo que retira no suena. Acaba en la portada.
+func _sonido_cripta(cambios: Dictionary) -> void:
+	_escribir_cfg(cambios)
+	inst._ruta_portada = UnaNoche.RUTA_PORTADA
+	inst._ir_a_quien()
+	await _cuadros(3)
+	await _pulsar(KEY_O)
+	await _cuadros(3)
+	var son: SonidoNoche = inst._son
+	var r := inst._reglas
+	var piloto_antes: bool = inst.piloto
+	inst.piloto = false
+	# Todos con un valor distinto del que el sonido trae de serie: si una línea de
+	# `_aplicar_numeros` faltara, aquí se vería.
+	_ok(_jugando() and son.cripta and son.llamada_cada_s == 2.0 and not son.latido_en_saque
+		and not son.llamada_arriba and son.llamada_db == -4.0 and son.ensena_db == 1.5 and son.agache_db == -5.0,
+		"(23) los siete números de [sonido] llegan al sonido: cripta %s, llamada_cada_s %s, llamada_db %s, llamada_arriba %s, latido_en_saque %s, ensena_db %s, agache_db %s" % [
+		son.cripta, son.llamada_cada_s, son.llamada_db, son.llamada_arriba, son.latido_en_saque, son.ensena_db, son.agache_db])
+	# --- cargar: el golpe de carga, y no el tintín que subía de tono
+	await _esperar_silencio()
+	son.oidos.clear()
+	inst._al_entrar(int(_idx["orbita"]), 1.0)
+	_ok("carga" in son.oidos and not ("esquila_carga" in son.oidos),
+		"(23) al cargar suena «carga» y no «esquila_carga»: %s" % str(son.oidos))
+	# --- armarse: el tintín de hoy, como el 7-dic
+	inst._al_salir(Vector2.ZERO, int(_idx["orbita"]))
+	_ok(r.armada and "esquila_armada" in son.oidos, "(23) al armarse suena esquila_armada: %s" % str(son.oidos))
+	# --- la llamada calla en el saque (la bola está en el carril)
+	_ok(r.en_saque and _en_carril(), "(23) la bola espera en el carril")
+	var l0 := son.llamadas
+	await _segundos(2.6)
+	_ok(son.llamadas == l0 and r.armada,
+		"(23) con la campana lista y la bola en el carril, la llamada calla (%d llamadas en 2,6 s)" % (son.llamadas - l0))
+	_ok(son.latido_calla(r.en_saque), "(23) con latido_en_saque = false y la bola en el saque, el latido de la vela baja calla")
+	# --- fuera del saque, repite a los 2 s. El fichero trae `llamada_arriba` en false
+	# (para ver que llega); la bola, al salir del CAMPANARIO, cae arriba, así que primero
+	# se mide con el interruptor en true, como siempre, y después, en false, que calla arriba.
+	var sale := await _lanzar_a_tope()
+	son.llamada_arriba = true
+	l0 = son.llamadas
+	var f_llamada := -1
+	for i in int(3.0 * FPS):
+		await _cuadro()
+		if son.llamadas > l0:
+			f_llamada = i + 1
+			break
+		if not r.armada or r.en_saque:
+			break
+	if r.armada and not r.en_saque or f_llamada > 0:
+		var vl: AudioStreamPlayer = son._rueda_campanas[(son._sig_campana - 1 + son._rueda_campanas.size()) % son._rueda_campanas.size()]
+		var db_llamada: float = float(SonidoNoche.AJUSTES_NOCHE["esquila_armada"]["db"]) + son.esquila_db - 4.0
+		_ok(sale > 0.0 and f_llamada > 0 and f_llamada <= int(2.0 * FPS) + 3 and is_equal_approx(vl.volume_db, db_llamada),
+			"(23) fuera del saque, la campana lista repite su tintín a los 2 s, con llamada_db -4: %d fotogramas, %s dB (quiere %s)" % [
+			f_llamada, vl.volume_db, db_llamada])
+		_ok(not son.latido_calla(r.en_saque), "(23) fuera del saque el latido de la vela baja no calla")
+	else:
+		_dato("(23) NO COMPROBADO: la llamada fuera del saque (la bola tocó la campana o volvió al saque antes de los 2 s)")
+	# Y con `llamada_arriba` en false: mientras la bola sigue arriba con la campana lista,
+	# calla. Se cuentan los fotogramas seguidos arriba; lo que llama en un fotograma se
+	# decidió con la bola donde estaba en el de antes.
+	son.llamada_arriba = false
+	l0 = son.llamadas
+	var arriba_seguidos := 0
+	var llamo_arriba := false
+	var arriba_antes := inst._bola_arriba()
+	for i in int(3.0 * FPS):
+		await _cuadro()
+		if son.llamadas > l0:
+			llamo_arriba = arriba_antes
+			break
+		arriba_antes = inst._bola_arriba()
+		if not r.armada or r.en_saque or not arriba_antes:
+			break
+		arriba_seguidos += 1
+	if arriba_seguidos > int(2.0 * FPS) + 3 or llamo_arriba:
+		_ok(not llamo_arriba, "(23) con llamada_arriba = false, la bola arriba %.1f s seguidos con la campana lista y la llamada calla" % (
+			float(arriba_seguidos) / FPS))
+	else:
+		_dato("(23) NO COMPROBADO: la llamada calla arriba (la bola no siguió arriba 2 s con la campana lista: %d fotogramas)" % arriba_seguidos)
+	# De vuelta a true: lo de abajo (la llamada con la campana sin armar) se mide con la bola
+	# esté donde esté, y casi todo su tiempo fuera del saque lo pasa arriba.
+	son.llamada_arriba = true
+	# --- la soga: lista, y se entra en un raíl que la toca
+	await _armar()
+	son.oidos.clear()
+	inst._al_entrar(int(_idx["cometa"]), 1.0)
+	var vs: AudioStreamPlayer = son._rueda_ensena[(son._sig_ensena - 1 + son._rueda_ensena.size()) % son._rueda_ensena.size()]
+	var db_soga: float = float(SonidoNoche.AJUSTES_CRIPTA["soga_tensa"]["db"]) + 1.5
+	_ok(_cuantos_oidos(["soga_tensa"]) == 1 and is_equal_approx(vs.volume_db, db_soga),
+		"(23) con la campana lista, entrar en la COMETA suena soga_tensa, una vez y con ensena_db 1,5: %s · %s dB (quiere %s)" % [
+		str(son.oidos), vs.volume_db, db_soga])
+	inst._al_fallar(int(_idx["cometa"]), "r_fail")
+	_ok(_cuantos_oidos(["rail_fallado"]) == 1 and _cuantos_oidos(["soga_tensa"]) == 1 and r.armada,
+		"(23) fallar ese raíl suena rail_fallado, una vez y sin otra soga, y la campana sigue lista: %s" % str(son.oidos))
+	# Un raíl que NO la toca: sin soga.
+	son.oidos.clear()
+	inst._al_entrar(int(_idx["altar"]), 1.0)
+	inst._al_fallar(int(_idx["altar"]), "r_fail")
+	_ok(_cuantos_oidos(["soga_tensa", "rail_fallado"]) == 0,
+		"(23) entrar y fallar el ALTAR, que no toca la campana, no suena a soga: %s" % str(son.oidos))
+	# --- el toque: campanada de su talla, el agache y el chorro medio segundo después
+	var toques: Array = []
+	var al_tocar := func(_rail: String, _soltado: float, segundos: float) -> void: toques.append(segundos)
+	r.campana_tocada.connect(al_tocar)
+	son.oidos.clear()
+	inst._al_entrar(int(_idx["cometa"]), 1.0)
+	inst._al_salir(Vector2.ZERO, int(_idx["cometa"]))
+	r.campana_tocada.disconnect(al_tocar)
+	var seg := float(toques[0]) if toques.size() == 1 else -1.0
+	var talla := son.talla(seg)
+	var campanada: String = {"chico": "campanada_chica", "mediano": "campanada_mediana", "grande": "campanada_grande"}[talla]
+	_dato("(23) el toque dio %.2f s de vela: talla %s · oídos %s" % [seg, talla, str(son.oidos)])
+	_ok(seg > 0.0 and campanada in son.oidos and son.agache_ahora() == -5.0
+		and son.chorro_pendiente() == "chorro_" + talla,
+		"(23) al tocar: %s, los golpes de la mesa a -5 dB (agache_db) y el chorro esperando (agache %s, chorro «%s»)" % [
+		campanada, son.agache_ahora(), son.chorro_pendiente()])
+	await _cuadros(int(0.5 * FPS) - 3)
+	_ok(not (("chorro_" + talla) in son.oidos), "(23) el chorro no suena antes del medio segundo: %s" % str(son.oidos))
+	await _cuadros(6)
+	_ok(("chorro_" + talla) in son.oidos and _cuantos_oidos(["chorro_chico", "chorro_mediano", "chorro_grande"]) == 1,
+		"(23) medio segundo después, un chorro de cascabeles, chorro_%s: %s" % [talla, str(son.oidos)])
+	await _segundos(0.6)
+	_ok(son.agache_ahora() == 0.0, "(23) pasado el arranque de la campanada, el agache se acaba (%s)" % son.agache_ahora())
+	# --- el repique crece: granos encima de cada golpe que suma
+	son.oidos.clear()
+	inst._golpe("bumper", 0)
+	var granos := SonidoNoche.granos_de(r.repique)
+	_ok(("repique_%d" % granos) in son.oidos, "(23) un golpe que suma (repique %.0f) lleva repique_%d: %s" % [r.repique, granos, str(son.oidos)])
+	inst._golpe("bumper", 0)
+	_ok(_cuantos_oidos(["repique_1", "repique_2", "repique_3", "repique_4", "repique_5"]) == 1,
+		"(23) otro golpe en el mismo fotograma no lleva granos (hueco de 0,25 s): %s" % str(son.oidos))
+	await _segundos(0.3)
+	inst._golpe("bumper", 0)
+	_ok(_cuantos_oidos(["repique_1", "repique_2", "repique_3", "repique_4", "repique_5"]) == 2
+		and ("repique_%d" % SonidoNoche.granos_de(r.repique)) in son.oidos,
+		"(23) pasado el hueco, el golpe siguiente lleva repique_%d (repique %.0f): %s" % [
+		SonidoNoche.granos_de(r.repique), r.repique, str(son.oidos)])
+	# --- la bola perdida: el pozo y el derrame de su talla, no el «drenaje»
+	if _en_carril():
+		await _lanzar_a_tope()
+	var perdidos: Array = []
+	var al_derramar := func(perdido: float) -> void: perdidos.append(perdido)
+	r.derramado.connect(al_derramar)
+	son.oidos.clear()
+	var drena := await _esperar_drenaje(90.0)
+	r.derramado.disconnect(al_derramar)
+	if drena and perdidos.size() >= 1:
+		var p := float(perdidos[0])
+		var derr := "derrame_" + SonidoNoche.talla_derrame(p)
+		_ok("pozo" in son.oidos and not ("drenaje" in son.oidos) and (p < SonidoNoche.DERRAME_MIN or derr in son.oidos),
+			"(23) bola perdida (se derraman %.0f): pozo y %s, y no el «drenaje»: %s" % [p, derr, str(son.oidos)])
+	else:
+		_ok(false, "(23) se pierde la bola sin piloto en 90 s (drena %s, derrames %s)" % [str(drena), str(perdidos)])
+	# La vigilancia de cada fotograma (`_vigilar`): en todo el bloque, que tiene ratos con la
+	# campana sin armar y la bola fuera del saque, la cuenta de la llamada no ha corrido sin ella.
+	_ok(_llamada_sin_lista == 0,
+		"(23) la cuenta de la llamada solo corre con la campana lista: %d fotogramas corriendo sin ella" % _llamada_sin_lista)
+	inst.piloto = piloto_antes
+	son.oidos.clear()
+	await _a_la_portada()
+
 func _ultimo_parrafo() -> String:
 	var p := _parrafos()
 	return p[p.size() - 1] if p.size() > 0 else ""
@@ -1657,6 +1849,8 @@ func _correr() -> void:
 	var drena1 := await _esperar_drenaje(90.0)
 	_ok(drena1, "(f) se pierde la bola sin piloto")
 	_ok("cera_cae" in son.oidos, "(f) bola perdida con la vela encendida: suena cera_cae: %s" % str(son.oidos))
+	_ok("drenaje" in son.oidos and not ("pozo" in son.oidos),
+		"(23) sin [sonido] cripta, la bola perdida suena con el «drenaje» del 7-dic y no con el pozo: %s" % str(son.oidos))
 	var s2 := await _lanzar_a_tope()
 	_ok(s2 > 0.0, "(f) se lanza la segunda bola")
 	son.oidos.clear()
@@ -2368,6 +2562,31 @@ func _correr() -> void:
 	_escribir_cfg()
 	inst._ir_a_quien()
 	await _cuadros(2)
+
+	# --- (23) EL SONIDO DE CRIPTA (paso 2, la campana). `BASE` lo lleva apagado, que es
+	# el sonido del 7-dic (y (l) mira que en toda la sonda no suena nada de cripta); aquí
+	# una noche con `[sonido] cripta` = true, cada suceso forzado a mano como en (e). La
+	# llamada, a 2 s para no esperar 8; las ánimas por hora, enormes, para que el toque
+	# no cumpla la hora (con hora no hay campanada suelta ni chorro); y el bumper paga,
+	# para que un golpe sume. Los otros cuatro números del sonido, con un valor distinto del
+	# de serie, para ver que llegan. La grabación del bloque se borra al acabar.
+	var csv_antes_23 := _csvs()
+	await _sonido_cripta({"sonido.cripta": "true", "sonido.llamada_cada_s": "2.0",
+		"sonido.latido_en_saque": "false", "sonido.llamada_arriba": "false",
+		"sonido.llamada_db": "-4.0", "sonido.ensena_db": "1.5", "sonido.agache_db": "-5.0",
+		"horas.animas_por_hora": "100000.0", "piezas.bumper": "2000"})
+	for f in _csvs():
+		if not (f in csv_antes_23):
+			DirAccess.remove_absolute(f)
+	_escribir_cfg()
+	inst._ir_a_quien()
+	# Lo oído en el bloque no cuenta para (l), que mira lo que suena SIN cripta.
+	inst._son.oidos.clear()
+	await _cuadros(2)
+	# El sonido toma los números al empezar la noche siguiente (`_preparar_mesa`); aquí,
+	# que el fichero releído ya lo dice. Lo que suene después lo mira (l).
+	_ok(inst._num.dame("sonido", "cripta", true) == false,
+		"(23) al volver a la portada con los números de BASE, el fichero releído dice cripta = false")
 
 	# --- (21) EL AVISO DEL FICHERO ESTROPEADO. Quien afina números cambia el
 	# fichero con el juego abierto, y es fácil dejarlo mal escrito («subida = 1,35»,
@@ -3209,6 +3428,8 @@ func _correr() -> void:
 	_dato("(l) sonados de verdad en toda la sonda: %s" % str(_sonados_todos.keys()))
 	for p in PROHIBIDOS_OIDO:
 		_ok(not _oidos_todos.has(p) and not _sonados_todos.has(p), "(l) nunca suena «%s»" % p)
+	_ok(_cripta_sin_cripta.is_empty(),
+		"(23) con [sonido] cripta = false (toda la sonda menos su bloque) no suena nada de cripta: %s" % str(_cripta_sin_cripta.keys()))
 	_ok(_sonados_todos.has("campanada_mediana") and _sonados_todos.has("alba"),
 		"(l) los reproductores se ven sonar (campanada_mediana y alba): %s" % str(_sonados_todos.keys()))
 	# (20) Lo de abajo es «nunca pasa»: antes, que se ha llegado a mirar.

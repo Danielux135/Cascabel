@@ -85,6 +85,9 @@ const PARTIDA := {
 	"piezas.sarcofago": 5000.0, "piezas.relicario": 2500.0, "piezas.relicario_aparte": true,
 	"sonido.toque_mediano_s": 8.0, "sonido.toque_grande_s": 20.0, "sonido.campanas_db": 0.0,
 	"sonido.esquila_db": 0.0, "sonido.vela_db": 0.0,
+	"sonido.cripta": true, "sonido.llamada_cada_s": 8.0, "sonido.llamada_db": -6.0,
+	"sonido.llamada_arriba": true, "sonido.latido_en_saque": true, "sonido.ensena_db": 0.0,
+	"sonido.agache_db": -8.0,
 	"fin.apagado": 1.0, "fin.espera": 0.5,
 	"ayuda.pistas_noches": 3.0, "ayuda.pistas_campana": false, "ayuda.vela_2d": false,
 	"pantalla.letrero_campana": false, "pantalla.segundos_vela": false,
@@ -1010,6 +1013,41 @@ func _casos_errores() -> void:
 	_error_es("campanilla que sobra con otro nombre",
 		_variante("campanilla_sobra", [["sala", "campanillas", true]]),
 		["en [sala], la línea «campanillas» sobra", "Las que valen: disco, bocas_arden, campanilla."])
+	# El sonido de cripta (11-dic): tres sí/no y cuatro números, de ellos tres en decibelios.
+	_error_es("cripta con un número",
+		_variante("cripta_1", [["sonido", "cripta", 1]]),
+		["en [sonido], cripta tiene que ser true (sí) o false (no), y pone «1». Por ejemplo: cripta = true."])
+	_error_es("llamada_arriba que falta",
+		_variante("sin_llamada_arriba", [["sonido", "llamada_arriba", null]]),
+		["falta la línea «llamada_arriba» en [sonido]. Añádela, por ejemplo: llamada_arriba = true."])
+	_error_es("latido_en_saque con una palabra",
+		_variante("latido_si", [["sonido", "latido_en_saque", "si"]]),
+		["en [sonido], latido_en_saque tiene que ser true (sí) o false (no)"])
+	_error_es("llamada_cada_s negativo",
+		_variante("llamada_negativa", [["sonido", "llamada_cada_s", -1.0]]),
+		["en [sonido], llamada_cada_s no puede ser negativo"])
+	_error_es("llamada_db de más",
+		_variante("llamada_alta", [["sonido", "llamada_db", 25.0]]), ["en [sonido], llamada_db no puede pasar de 24"])
+	_error_es("ensena_db de menos",
+		_variante("ensena_baja", [["sonido", "ensena_db", -61.0]]), ["en [sonido], ensena_db no puede bajar de -60"])
+	_error_es("agache_db de menos",
+		_variante("agache_bajo", [["sonido", "agache_db", -61.0]]), ["en [sonido], agache_db no puede bajar de -60"])
+	_error_es("agache_db que falta",
+		_variante("sin_agache", [["sonido", "agache_db", null]]),
+		["falta la línea «agache_db» en [sonido]. Añádela, por ejemplo: agache_db = -8.0."])
+	# El agache solo baja (con más de 0 subiría la mesa), y la llamada, o 0 o desde 1 s
+	# (con menos, el tintín de 0,8 s se pisa y les quita la voz a las campanadas).
+	_error_es("agache_db que sube",
+		_variante("agache_sube", [["sonido", "agache_db", 0.5]]),
+		["en [sonido], agache_db no puede pasar de 0, y pone 0.5: el agache solo baja la mesa (0 = no baja)."])
+	_error_es("llamada_cada_s entre 0 y 1",
+		_variante("llamada_pisada", [["sonido", "llamada_cada_s", 0.5]]),
+		["en [sonido], llamada_cada_s tiene que ser 0 o 1 o más, y pone 0.5."])
+	_admite("el sonido de cripta en sus bordes (llamada 0, decibelios a -60 y a 24)",
+		_variante("cripta_bordes", [["sonido", "llamada_cada_s", 0.0], ["sonido", "llamada_db", -60.0],
+		["sonido", "ensena_db", 24.0], ["sonido", "agache_db", 0.0], ["sonido", "cripta", false]]))
+	_admite("la llamada a 1 s justo y el agache a -60", _variante("cripta_bordes_2",
+		[["sonido", "llamada_cada_s", 1.0], ["sonido", "agache_db", -60.0]]))
 	# Los bordes que sí valen.
 	_admite("los máximos justos", _variante("maximos", [["vela", "tope", 3600.0],
 		["vela", "inicial", 3600.0], ["vela", "encendido_solo", 3600.0], ["fin", "apagado", 10.0],
@@ -1356,7 +1394,8 @@ func _casos_ejemplos_y_maximos() -> void:
 ## de serie y aquí se ve. Los sí/no solo pueden ser distintos del de serie
 ## (`relicario_aparte` es false de serie y true en numeros.cfg; `[tocan] escalinata`
 ## es false de serie y desde el 11-dic también en numeros.cfg; los seis interruptores
-## nuevos de [ayuda], [pantalla] y [sala] van al REVÉS del valor que trae numeros.cfg).
+## nuevos de [ayuda], [pantalla] y [sala], y los tres sí/no del sonido de cripta, van
+## al REVÉS del valor que trae numeros.cfg).
 const TODO_DISTINTO := {
 	"vela.inicial": 150.5, "vela.tope": 230.0, "vela.por_drenaje": 5.5,
 	"vela.encendido_solo": 25.0, "vela.regalo_hora": 17.0, "vela.baja": 15.0,
@@ -1374,6 +1413,9 @@ const TODO_DISTINTO := {
 	"piezas.sarcofago": 4500.0, "piezas.relicario": 2200.0, "piezas.relicario_aparte": true,
 	"sonido.toque_mediano_s": 12.0, "sonido.toque_grande_s": 26.0, "sonido.campanas_db": -3.0,
 	"sonido.esquila_db": 2.0, "sonido.vela_db": -1.5,
+	"sonido.cripta": false, "sonido.llamada_cada_s": 5.0, "sonido.llamada_db": -4.0,
+	"sonido.llamada_arriba": false, "sonido.latido_en_saque": false, "sonido.ensena_db": 1.5,
+	"sonido.agache_db": -5.0,
 	"fin.apagado": 2.0, "fin.espera": 0.8,
 	"ayuda.pistas_noches": 2.0, "ayuda.pistas_campana": true, "ayuda.vela_2d": true,
 	"pantalla.letrero_campana": true, "pantalla.segundos_vela": true,
