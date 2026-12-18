@@ -8,7 +8,7 @@ extends RefCounted
 ## un error. Así ningún número sale de un valor escondido en el código.
 ##
 ##   · Secciones CERRADAS: vela, horas, campana, piezas, sonido, fin, ayuda, pantalla,
-##     sala.
+##     sala, mejoras.
 ##   · Secciones de RAÍLES: carga, pagan, tocan. Sus claves son nombres de raíl
 ##     de la mesa grande (`MesaGrande.new().rampas`); un nombre que no es de un
 ##     raíl es un error, para cazar erratas. Lo que no aparece: carga ×1, no
@@ -79,12 +79,15 @@ const CERRADAS := {
 	"pantalla": {"letrero_campana": SI_NO, "segundos_vela": SI_NO},
 	"sala": {"disco": SI_NO, "bocas_arden": SI_NO, "campanilla": SI_NO,
 		"campana_grande": NUMERO, "rotulo_campana": SI_NO},
+	"mejoras": {"encendidas": SI_NO, "braseros": SI_NO, "lapidas": SI_NO, "vela": SI_NO,
+		"mas_brasero": NUMERO, "tope_brasero": NUMERO, "paso_lapida": NUMERO,
+		"fila_doble": NUMERO, "vela_fila": NUMERO},
 }
 ## Las secciones de raíles y el tipo de sus valores.
 const DE_RAILES := {"carga": NUMERO, "pagan": NUMERO, "tocan": SI_NO}
 ## El orden en que se nombran las secciones en los errores.
 const ORDEN := ["vela", "horas", "campana", "carga", "pagan", "tocan", "piezas", "sonido",
-	"fin", "ayuda", "pantalla", "sala"]
+	"fin", "ayuda", "pantalla", "sala", "mejoras"]
 
 ## Cómo se escribe cada línea, para el «por ejemplo» de un error. El juego NUNCA
 ## los usa, pero quien lee el error puede copiarlos tal cual: son los valores que
@@ -116,6 +119,9 @@ const EJEMPLOS := {
 	"pantalla.letrero_campana": "false", "pantalla.segundos_vela": "false",
 	"sala.disco": "true", "sala.bocas_arden": "true", "sala.campanilla": "false",
 	"sala.campana_grande": "2", "sala.rotulo_campana": "false",
+	"mejoras.encendidas": "false", "mejoras.braseros": "true", "mejoras.lapidas": "true",
+	"mejoras.vela": "true", "mejoras.mas_brasero": "100", "mejoras.tope_brasero": "1000",
+	"mejoras.paso_lapida": "1.0", "mejoras.fila_doble": "2.0", "mejoras.vela_fila": "12.0",
 	"carga": "1.0", "pagan": "1500", "tocan": "true",
 }
 
@@ -132,8 +138,11 @@ const NOMBRES_DE_JUEGO := {"orbita": "GALERÍA", "cometa": "TOBOGÁN", "estacion
 ##     reparto y un toque grande no termina nunca de repartirse;
 ##   · precio_hora_1 o animas_por_hora < 1: con subida 1, una hora cuesta casi
 ##     nada y un toque son millones de horas (y con 0, una división por cero).
+## (Y dos de las mejoras, que no cuelgan nada pero con menos no son mejora:
+## `tope_brasero` por debajo de un brasero normal y `fila_doble` por debajo de 1
+## harían valer MENOS la pieza con la mejora que sin ella.)
 const MINIMOS := {"horas.subida": 1.0, "horas.precio_hora_1": 1.0,
-	"horas.animas_por_hora": 1.0}
+	"horas.animas_por_hora": 1.0, "mejoras.tope_brasero": 100.0, "mejoras.fila_doble": 1.0}
 ## Mayor que cero. Con 0: `tope` deja la vela sin sitio; `carga_entradas` divide
 ## por cero al cargar.
 const POSITIVOS := ["vela.tope", "campana.carga_entradas"]
@@ -160,7 +169,9 @@ const MAXIMOS := {"vela.tope": 3600.0, "vela.encendido_solo": 3600.0, "fin.apaga
 	"sonido.esquila_db": 12.0, "sonido.vela_db": 12.0, "sonido.llamada_db": 12.0,
 	"sonido.ensena_db": 12.0, "sonido.agache_db": 0.0, "sonido.mesa_db": 12.0,
 	"sonido.pala_db": 12.0, "sonido.sala_db": 12.0, "sala.campana_grande": 2.0,
-	"ayuda.espera_portada": 5.0}
+	"ayuda.espera_portada": 5.0, "mejoras.mas_brasero": 1000.0,
+	"mejoras.tope_brasero": 10000.0, "mejoras.paso_lapida": 5.0, "mejoras.fila_doble": 5.0,
+	"mejoras.vela_fila": 60.0}
 ## Por qué no se puede pasar del máximo, cuando no se ve solo: va detrás del error.
 const POR_QUE_MAXIMO := {
 	"horas.horas_alba": "el candelero solo tiene cinco velitas de hora y la del alba",

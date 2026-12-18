@@ -103,6 +103,7 @@ const _APAGADA := 4
 var _candelero: Object = null
 var _disco: Object = null
 var _rotulo: Object = null
+var _mejoras: Object = null
 ## Si se ve el candelero (lo esconde la escena con `vela_2d`).
 var _candelero_visto := true
 ## La base, guardada al montar.
@@ -165,6 +166,10 @@ func montar(la_mesa: MesaCripta) -> void:
 	# con `[sala] rotulo_campana`; de serie no se ve).
 	_cargar_modulo("rotulo")
 	_rotulo = modulos.get("rotulo")
+	# Lo que se ve de las mejoras (`mundo/mejoras.gd`, con `[mejoras] encendidas`;
+	# apagadas no crea nada).
+	_cargar_modulo("mejoras")
+	_mejoras = modulos.get("mejoras")
 	if noche != null:
 		reiniciar_noche()
 
@@ -175,6 +180,8 @@ func actualizar(delta: float) -> void:
 		_disco.call("actualizar", delta)
 	if _rotulo != null:
 		_rotulo.call("actualizar", delta)
+	if _mejoras != null:
+		_mejoras.call("actualizar", delta)
 	if _candelero != null:
 		_pasar_al_candelero()
 		_candelero.call("actualizar", delta)

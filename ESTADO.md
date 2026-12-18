@@ -84,6 +84,62 @@ son las fases de la captura (§2) y las nueve criaturas.
 Lo dejó encargado Daniel el 10-dic y se hizo del 10 al 11 sin nadie delante.
 **Nadie lo ha jugado ni oído.** Manual al día: `cripta3d/una_noche/LEEME.md`.
 
+**LA MAÑANA DEL 18-DIC: las mejoras, hechas sin jugar ni oír, en la misma copia aparte**
+(`C:\dev\cascabel-rumbo\manana_11dic\arbol`; informes y notas, en
+`C:\dev\cascabel-rumbo\mejoras_18dic\`). Las pidió Daniel el 18-dic a las 00:58 con el
+botón «Sí, empiézalas», que decía cómo se harían: sin tocar su carpeta de jugar, apagadas
+de serie y entregadas como parche aparte. El parche
+(`C:\dev\cascabel-rumbo\mejoras_18dic\entrega\mejoras_18dic.patch`, con su nota
+`LEEME.md` al lado) se hizo contra lo subido (`cf86918`). Cuando leas esto dentro de la
+carpeta de jugar (`C:\dev\tilt-os-3d`), el parche ya está aplicado; si además
+`git status` sale limpio, también está guardado (Daniel dijo «Pasarlo y guardarlo» y
+«Subirlo» el 18-dic). **Nadie las ha jugado ni visto moverse, y no suenan a nada nuevo.**
+- **Qué son**: la segunda mitad del paso 1 de la propuesta que eligió Daniel el 10-dic.
+  Con la primera campanada se encienden tres sitios de la mesa (el raíl del CORO, la
+  CATACUMBA y la fila de LÁPIDAS), cada uno con una mejora (braseros que valen cada vez
+  más, lápidas que valen más, segundos de vela). El primero que completes te da la suya;
+  con cada hora, otra oferta con las que queden. Se ven como luces lisas de color.
+- **Cómo se enciende**: `[mejoras] encendidas = true` en `numeros.cfg` (nueve líneas
+  nuevas en ese apartado, apagadas de serie), y vale desde la noche siguiente. Todo está
+  contado en `cripta3d/una_noche/LEEME.md`, «Lo que cambió el 18-dic».
+- **Apagadas, la noche es la de siempre**: comparada con lo grabado anoche con el código de
+  antes (noche de 10 minutos sin manos, 16 noches de los jugadores automáticos, una sesión
+  entera a teclazos y la noche grabada de anoche repetida), igual; la comparación se hizo
+  dos veces, la última con el código del juego que se entrega. Cambian tres cosas que no tocan el juego: la huella
+  de los números (de `84940653` a `f66dfc42`), nueve renglones más en cada noche grabada y
+  que un fichero de números sin el apartado `[mejoras]` no deja empezar.
+- **Qué se comprobó**: las seis comprobaciones sobre lo que se entrega, con 0 fallos (reglas
+  800.439, sonido 375, escena 512, batería 647 de 647, disco 146 y bocas 160); las reglas,
+  con comprobaciones nuevas, casi todas vistas fallar con el
+  código roto a propósito (dos no, porque ya eran ciertas antes; y cinco de las doce de la
+  escena tampoco); seis noches en la escena de verdad con las mejoras encendidas (cuatro
+  después de los arreglos), sin errores y sin heredar nada de una a otra, y otras tres para
+  contar las luces del final (un fotograma con un sitio a la vista, y ninguno después); la cuenta de lápidas tumbadas
+  de las reglas contra la mesa (149 golpes en 4 noches, 0 desajustes); si se pueden
+  apuntar los tres sitios (sí, cada uno desde una sola pala; un programa, no una mano); y
+  un examen con fotos: tres lectores (un modelo, no personas) entendieron a medias, por el color y dudando, dónde ir y qué
+  llevas, y **ninguno supo qué hace cada mejora**. Una primera revisión encontró cosas y
+  se arreglaron (la cuenta de braseros empieza al coger la mejora, la gota solo sube si
+  entran segundos, al acabar la noche se apagan los sitios).
+- **Encendidas, con los jugadores automáticos** (un programa, no una mano; 6 noches del que
+  juega bien y 10 del que juega mal): cogen la primera mejora antes de 2 minutos en 15 de
+  las 16 noches, y **la noche se alarga**: la del medio, de 15,5 a 18,7 minutos y una hora
+  más en las 6 del que juega bien; de 8,8 a 10,1 minutos en el que juega mal. El CORO casi nunca es la
+  primera (1 de 6 y 1 de 10).
+- **Qué NO se comprobó**: nada con manos ni oídos; el sonido (no hay); cómo se ve con la vela
+  en 2D (corrió dos noches sin errores, pero nadie lo ha mirado) y las cámaras sin candelero
+  (leídas en el código, no vistas); cada mejora por separado; dejar la noche con ESC lo mira una comprobación automática, pero nadie lo ha visto; el error de una
+  mano de verdad al apuntar; qué hacen las mejoras en partidas de personas.
+- **Se deja como está, sabiéndolo**: los huecos de las lápidas siguen encendidos medio
+  segundo al completar la fila con su mejora; las luces laten con el juego en pausa; el
+  «+12 s» de la vela no sale escrito.
+- **Lo que tienen que probar Daniel y Fátima** (el LEEME lo dice paso a paso): encender,
+  tocar la campana una vez, completar uno de los tres sitios y mirar si se ven, si se
+  distinguen de las flechas que arden con la campana lista y si se entiende qué ha
+  cambiado. Y contestar las preguntas 60 a 82, sobre todo la 69 (¿hay que decir qué hace
+  cada mejora?), la 68, la 76, la 79, la 80 (cinco minutos «ve a por esta» y cinco «a tu
+  aire») y la 82 (¿deben alargar la noche?). Ninguna hace falta para probar.
+
 **LA TARDE DEL 17-DIC: otra vez hecho sin jugar ni oír, en la misma copia aparte**
 (`C:\dev\cascabel-rumbo\manana_11dic\arbol`). De ahí sale un parche, en
 `C:\dev\cascabel-rumbo\tarde_17dic\entrega\` (`tarde_17dic.patch`; qué trae y las

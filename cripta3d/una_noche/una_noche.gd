@@ -447,6 +447,7 @@ func _aplicar_numeros() -> void:
 	if not _hay_numeros():
 		return
 	_reglas.aplicar(_num)
+	_conectar_mejoras()
 	_k = float(_num.dame("horas", "subida", _k))
 	_baja = float(_num.dame("vela", "baja", _baja))
 	_fin_apagado = float(_num.dame("fin", "apagado", _fin_apagado))
@@ -548,6 +549,8 @@ func _conectar_prueba() -> void:
 		if _es_noche() and perdido > 0.0 and _son != null:
 			_son.derrame(perdido))
 	_noche.hora_cumplida.connect(_al_cumplir)
+	# LAS MEJORAS: la pala corta la cuenta de braseros seguidos (sin mejoras, no hace nada).
+	mesa.flipper_golpeado.connect(func(_q: Vector2, _f: float) -> void: _reglas.toca_pala())
 	_noche.amanece.connect(func() -> void:
 		if not _es_noche():
 			return
@@ -677,11 +680,38 @@ func _cercano(puntos: Array[Vector2], q: Vector2) -> int:
 			mejor = k
 	return mejor
 
+## LAS MEJORAS, en la grabación: un renglón `n_oferta` al abrirse cada oferta (su
+## número, los sitios encendidos y lo que ofrecen) y otro `n_mejora` al coger cada
+## una (la mejora, el sitio y el número de la oferta). Solo con `[mejoras]
+## encendidas = true` (con false `mejoras` es null y no se conecta nada); una vez,
+## aunque `aplicar` se llame en cada noche (reutiliza la misma `mejoras`).
+func _conectar_mejoras() -> void:
+	var m = _reglas.mejoras
+	if m == null:
+		return
+	if not m.oferta_abierta.is_connected(_al_abrir_oferta):
+		m.oferta_abierta.connect(_al_abrir_oferta)
+	if not m.mejora_cogida.is_connected(_al_coger_mejora):
+		m.mejora_cogida.connect(_al_coger_mejora)
+
+func _al_abrir_oferta(numero: int) -> void:
+	var m = _reglas.mejoras
+	if m == null:
+		return
+	_apunta("n_oferta", numero, "+".join(PackedStringArray(m.encendidos.keys())),
+		"+".join(PackedStringArray(m.encendidos.values())))
+
+func _al_coger_mejora(mejora: String, sitio: String) -> void:
+	var m = _reglas.mejoras
+	_apunta("n_mejora", mejora, sitio, m.ofertas_hechas if m != null else 0)
+
 func _golpe(tipo: String, dato: Variant, donde: Vector2 = Vector2.INF) -> void:
 	_reglas.pieza = ReglasNoche.clave_de(tipo, dato, donde)
+	_reglas.banco_golpe = ReglasNoche.banco_de(tipo, dato)
 	var sumado := _reglas.repique_sumado
 	super._golpe(tipo, dato, donde)
 	_reglas.pieza = ""
+	_reglas.banco_golpe = -1
 	# Con `[sonido] cripta`, un golpe que suma lleva encima los granos del repique que
 	# se lleva (sin él, `repique` no hace nada).
 	if _es_noche() and _son != null and _reglas.repique_sumado > sumado:
@@ -1341,6 +1371,10 @@ func _preparar_mesa() -> void:
 
 func _acabar_tramo(motivo: String) -> void:
 	super._acabar_tramo(motivo)
+	# LAS MEJORAS: acabe como acabe la noche (vela, alba, dejada, tiempo), no queda
+	# ningún sitio encendido ni oferta en cola. Sin mejoras no hace nada.
+	if _reglas.mejoras != null:
+		_reglas.mejoras.cerrar()
 	# La campana grande voltea mientras le quede descarga, y en el cartel del final la
 	# mesa ya no avanza: sin esto se quedaría volteando para siempre. Se pone a 0 a pelo
 	# (no `cortar_descarga()`, que emite y apuntaría en la grabación) y el péndulo se

@@ -200,6 +200,11 @@ const BASE := [
 	["sala", "disco", "false"], ["sala", "bocas_arden", "false"], ["sala", "campanilla", "true"],
 	# La campana grande y el rótulo (12-dic): como el 7-dic, que es también lo de serie.
 	["sala", "campana_grande", "2"], ["sala", "rotulo_campana", "false"],
+	# Las mejoras (18-dic), APAGADAS: como el 7-dic, que es también lo de serie. Los demás
+	# números, a su valor de numeros.cfg (apagadas no hacen nada).
+	["mejoras", "encendidas", "false"], ["mejoras", "braseros", "true"], ["mejoras", "lapidas", "true"],
+	["mejoras", "vela", "true"], ["mejoras", "mas_brasero", "100"], ["mejoras", "tope_brasero", "1000"],
+	["mejoras", "paso_lapida", "1.0"], ["mejoras", "fila_doble", "2.0"], ["mejoras", "vela_fila", "12.0"],
 ]
 
 var inst: UnaNoche = null
@@ -1479,6 +1484,149 @@ func _de_serie_y_aire_final() -> void:
 		otra, son.bucle_suena("aire_sala_bucle"), son.aire_fundiendo()])
 	son.oidos.clear()
 	await _a_la_portada()
+
+## (29) Las luces de las mejoras que se ven: con `solo_sitios`, los sitios encendidos;
+## si no, todo lo que tenga creado el módulo de dibujo. −1 si no hay módulo.
+func _luces_mejoras(solo_sitios: bool) -> int:
+	var mod: Object = inst._mundo_n.get("_mejoras")
+	if mod == null:
+		return -1
+	var n := 0
+	if solo_sitios:
+		var sitios: Dictionary = mod.get("_sitios")
+		for k in sitios:
+			for mi in sitios[k]:
+				if is_instance_valid(mi) and mi.visible:
+					n += 1
+	else:
+		for gi in mod.get("_mios"):
+			if is_instance_valid(gi) and gi.visible:
+				n += 1
+	return n
+
+## (29) Un toque a mano: arma por la ÓRBITA y toca con el COMETA. ¿Ha tocado?
+func _tocar_en_escena() -> bool:
+	var armo: bool = await _armar()
+	if not armo:
+		return false
+	var t0: int = inst._reglas.toques
+	inst._al_salir(Vector2.ZERO, int(_idx["cometa"]))
+	return inst._reglas.toques == t0 + 1
+
+## (29) Las grabaciones nuevas desde `antes`: cuántos renglones `n_oferta` y `n_mejora`.
+func _renglones_mejoras(antes: PackedStringArray) -> Array:
+	var of := 0
+	var me := 0
+	var n := 0
+	for f in _csvs():
+		if f in antes:
+			continue
+		n += 1
+		var filas: Array[PackedStringArray] = _leer_csv(f)["filas"]
+		of += _cuenta(filas, "n_oferta")
+		me += _cuenta(filas, "n_mejora")
+	return [n, of, me]
+
+## (29) Apaga la vela y espera al cartel del final (sin depender del sonido).
+func _apagar_hasta_el_cartel() -> bool:
+	inst._reglas.apagar_ya()
+	for _i in 300:
+		await _cuadro()
+		if inst._estado == Prueba.Estado.FIN and inst._fin_cartel:
+			await _cuadros(3)
+			return true
+	return false
+
+## (29) LAS MEJORAS EN LA ESCENA DE VERDAD. Noche 1, encendidas: el primer toque abre la
+## oferta y se ve; el CORO coge la de los braseros; con una oferta abierta se apaga la
+## vela: con el cartel del final no queda ningún sitio encendido ni nada en cola, y la
+## grabación lleva `n_oferta` y `n_mejora`. Noche 2, encendidas otra vez: no hereda nada;
+## con una oferta abierta, la pausa la deja y ESC (dejar la noche) la apaga. Noche 3,
+## apagadas en la misma escena: ni mejoras, ni una luz, ni un renglón nuevo.
+func _mejoras_en_la_escena() -> void:
+	var antes_1 := _csvs()
+	var juega := await _noche_bien({"mejoras.encendidas": "true"})
+	var m = inst._reglas.mejoras
+	_ok(juega and m != null, "(29) con encendidas = true se empieza una noche con mejoras: %s" % _foto_cartel())
+	if not juega or m == null:
+		await _a_la_portada()
+		return
+	await _cuadros(5)
+	var luces_0 := _luces_mejoras(false)
+	var toco := await _tocar_en_escena()
+	await _cuadros(5)
+	var sitios_1 := _luces_mejoras(true)
+	_ok(toco and m.encendidos.size() == 3 and sitios_1 > 0 and luces_0 <= 0,
+		"(29) el primer toque abre la oferta de tres sitios y se ven (antes %d luces; después %d sitios encendidos; %s)" % [
+		luces_0, sitios_1, str(m.encendidos)])
+	inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+	await _cuadros(3)
+	_ok(m.cogidas == ["braseros"], "(29) completar el CORO con su sitio encendido coge la de los braseros: %s" % str(m.cogidas))
+	if m.encendidos.is_empty():
+		# Otra oferta: un toque que cumple hora (con BASE, una hora son 120 de repique).
+		inst._reglas.repique += 200.0
+		await _tocar_en_escena()
+	await _cuadros(5)
+	var abierta: int = m.encendidos.size()
+	var sitios_2 := _luces_mejoras(true)
+	var cartel := await _apagar_hasta_el_cartel()
+	var sitios_fin := _luces_mejoras(true)
+	_ok(abierta > 0 and sitios_2 > 0 and cartel and m.encendidos.is_empty() and m.ofertas_en_cola == 0 and sitios_fin == 0,
+		"(29) la vela que se apaga con una oferta abierta (%d sitios, %d luces): con el cartel del final (%s) no queda sitio encendido (%s, %d luces) ni cola (%d)" % [
+		abierta, sitios_2, cartel, str(m.encendidos), sitios_fin, m.ofertas_en_cola])
+	await _a_la_portada()
+	var r1 := _renglones_mejoras(antes_1)
+	_ok(r1[0] == 1 and r1[1] >= 1 and r1[2] == 1,
+		"(29) la grabación de la noche encendida lleva renglones n_oferta y n_mejora (grabaciones %d, n_oferta %d, n_mejora %d)" % r1)
+	# Noche 2: otra noche seguida, encendidas.
+	var antes_2 := _csvs()
+	juega = await _noche_bien({"mejoras.encendidas": "true"})
+	m = inst._reglas.mejoras
+	await _cuadros(5)
+	_ok(juega and m != null and m.cogidas.is_empty() and m.encendidos.is_empty() and m.racha_braseros == 0
+		and m.tumbadas == [0, 0, 0] and m.velas_dadas == 0 and m.ofertas_en_cola == 0 and _luces_mejoras(false) == 0,
+		"(29) otra noche seguida no hereda nada: ni mejoras, ni oferta, ni cola, ni cuentas, ni una luz (%s; %d luces)" % [
+		"sin mejoras" if m == null else "cogidas %s encendidos %s racha %d tumbadas %s velas %d cola %d" % [
+		str(m.cogidas), str(m.encendidos), m.racha_braseros, str(m.tumbadas), m.velas_dadas, m.ofertas_en_cola],
+		_luces_mejoras(false)])
+	if not juega or m == null:
+		await _a_la_portada()
+		return
+	await _tocar_en_escena()
+	await _pulsar(KEY_P)
+	await _cuadros(5)
+	var en_pausa: int = m.encendidos.size()
+	var luces_pausa := _luces_mejoras(true)
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(5)
+	var sitios_dejada := _luces_mejoras(true)
+	_ok(en_pausa == 3 and luces_pausa > 0 and m.encendidos.is_empty() and m.ofertas_en_cola == 0 and sitios_dejada == 0,
+		"(29) la pausa deja la oferta encendida (%d sitios, %d luces) y dejar la noche (ESC) la apaga (%s, %d luces, cola %d; estado %s)" % [
+		en_pausa, luces_pausa, str(m.encendidos), sitios_dejada, m.ofertas_en_cola, str(inst._estado)])
+	await _a_la_portada()
+	var r2 := _renglones_mejoras(antes_2)
+	_ok(r2[0] == 1 and r2[1] >= 1, "(29) la noche dejada también apunta su oferta (grabaciones %d, n_oferta %d, n_mejora %d)" % r2)
+	# Noche 3: apagadas, en la misma escena.
+	var antes_3 := _csvs()
+	juega = await _noche_bien({})
+	_ok(juega and inst._reglas.mejoras == null, "(29) de encendidas a apagadas entre dos noches: la siguiente no tiene mejoras (%s)" % str(inst._reglas.mejoras))
+	if juega:
+		await _tocar_en_escena()
+		_golpe_a_mano_estacion()
+		await _cuadros(10)
+		var luces_3 := _luces_mejoras(false)
+		await _apagar_hasta_el_cartel()
+		_ok(luces_3 == 0 and _luces_mejoras(false) == 0,
+			"(29) apagadas, después de una noche encendida: ni una luz de las mejoras, jugando (%d) ni con el cartel (%d)" % [
+			luces_3, _luces_mejoras(false)])
+	await _a_la_portada()
+	var r3 := _renglones_mejoras(antes_3)
+	_ok(r3[0] == 1 and r3[1] == 0 and r3[2] == 0,
+		"(29) la grabación de la noche apagada no lleva ningún renglón de mejoras (grabaciones %d, n_oferta %d, n_mejora %d)" % r3)
+
+## (29) Completa el CORO a mano (con mejoras, cogería; apagadas, solo paga).
+func _golpe_a_mano_estacion() -> void:
+	inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
 
 ## (28) Apaga la vela y espera al cartel del final. Devuelve [cartel visto, fotogramas del
 ## fin a oscuras (sin cartel) con el aire fundiéndose, dos fotogramas después del cartel: el
@@ -2962,6 +3110,19 @@ func _correr() -> void:
 	_escribir_cfg()
 	inst._ir_a_quien()
 	inst._son.oidos.clear()
+	await _cuadros(2)
+
+	# --- (29) LAS MEJORAS EN LA ESCENA DE VERDAD (tanda 3, 18-dic). Tres noches seguidas:
+	# encendidas hasta que se apaga la vela, encendidas dejada con ESC, y apagadas. Las
+	# grabaciones del bloque se borran al acabar.
+	var csv_antes_29 := _csvs()
+	await _mejoras_en_la_escena()
+	for f in _csvs():
+		if not (f in csv_antes_29):
+			DirAccess.remove_absolute(f)
+	_ok(_csvs() == csv_antes_29, "(29) las grabaciones del bloque se han borrado: quedan %s" % str(_csvs()))
+	_escribir_cfg()
+	inst._ir_a_quien()
 	await _cuadros(2)
 
 	# --- (25) LA GRABACIÓN DE SERIE, COMO ANOCHE. La última columna de cada renglón dice

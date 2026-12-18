@@ -30,6 +30,23 @@ extends SceneTree
 ##                     tandas lanzadas por separado
 ##   --resumir=F1,F2   no juega: lee esos ficheros de datos y saca el resumen de
 ##                     todas sus noches juntas (una noche repetida cuenta una vez)
+##   --con-mejora=M    SOLO DE ESTA SONDA (no es una opción del juego ni va a
+##                     numeros.cfg): con `[mejoras] encendidas = true`, la mejora M
+##                     (braseros, lapidas o vela) se lleva puesta desde el primer
+##                     segundo de cada noche y NO hay ofertas. Sirve para medir lo que
+##                     da cada mejora por separado, sin lo que cuesta coger su sitio.
+##                     El resumen lo dice.
+##   --vigilar-lapidas con las mejoras encendidas, en cada golpe de lápida o de fila
+##                     compara la cuenta de lápidas tumbadas de las reglas con las que
+##                     la mesa tiene tumbadas en ese banco, y dice los desajustes
+##
+## LAS MEJORAS: con `[mejoras] encendidas = true` en el fichero de `--numeros=`, cada
+## noche apunta además cuándo se abrió la primera oferta y qué mejoras se cogieron, en
+## qué sitio y cuándo, y el resumen dice quién se lleva la primera, cuándo y cuántas
+## noches la cogen antes de 2 minutos. Para medir una mejora sola, las líneas
+## `braseros`, `lapidas` y `vela` de ese fichero. Los jugadores NO apuntan a lo
+## encendido: lo que se coge es lo que cae sin querer. Con ellas apagadas, las líneas
+## de cada noche y el resumen son los de siempre.
 ##
 ## Las medidas largas se parten en tandas con `--desde`/`--noches` y `--datos` al
 ## mismo fichero, y al final `--resumir`: así ninguna tanda tiene el candado de
@@ -63,6 +80,8 @@ func _init() -> void:
 	var hilos := HILOS
 	var datos := ""
 	var resumir := ""
+	var con_mejora := ""
+	var vigilar := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--noches="):
 			noches = maxi(int(arg.trim_prefix("--noches=")), 0)
@@ -82,6 +101,10 @@ func _init() -> void:
 			datos = arg.trim_prefix("--datos=")
 		elif arg.begins_with("--resumir="):
 			resumir = arg.trim_prefix("--resumir=")
+		elif arg.begins_with("--con-mejora="):
+			con_mejora = arg.trim_prefix("--con-mejora=")
+		elif arg == "--vigilar-lapidas":
+			vigilar = true
 
 	if resumir != "":
 		var juntas := leer_datos(resumir)
@@ -100,6 +123,17 @@ func _init() -> void:
 			quit()
 			return
 		que = "números %s · huella %s" % [ruta, n.huella()]
+	var encendidas := n != null and bool(n.dame("mejoras", "encendidas", false))
+	if con_mejora != "" and (not encendidas or not (con_mejora in ["braseros", "lapidas", "vela"])):
+		print("NO SE PUEDE: --con-mejora=%s pide `[mejoras] encendidas = true` en los números y una de braseros, lapidas o vela" % con_mejora)
+		quit()
+		return
+	if vigilar and not encendidas:
+		print("NO SE PUEDE: --vigilar-lapidas pide `[mejoras] encendidas = true` en los números")
+		quit()
+		return
+	if con_mejora != "":
+		que += " · con la mejora %s PUESTA desde el primer segundo, sin ofertas (opción de la sonda)" % con_mejora
 	print("== NOCHES · %d desde la %d · %s · acierto %s · tope %s min · %d hilos ==" % [
 		noches, desde, que, str(acierto), str(tope_min), hilos])
 	var t0 := Time.get_ticks_msec()
@@ -109,7 +143,7 @@ func _init() -> void:
 		var lanzados: Array[Thread] = []
 		for j in mini(hilos, noches - i):
 			var hilo := Thread.new()
-			hilo.start(_una_noche.bind(desde + i + j, acierto, tope_min, n))
+			hilo.start(_una_noche.bind(desde + i + j, acierto, tope_min, n, con_mejora, vigilar))
 			lanzados.append(hilo)
 		for hilo in lanzados:
 			var r: Dictionary = hilo.wait_to_finish()
@@ -128,7 +162,8 @@ func _init() -> void:
 
 # ===================================================================== una noche
 
-func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros) -> Dictionary:
+func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora: String = "",
+		vigilar: bool = false) -> Dictionary:
 	var mesa: MesaGrande = MesaGrande.new()
 	mesa.campana_nueva = true
 	mesa.rng.seed = 7 + 100 * k
@@ -146,8 +181,10 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros) -> Dictiona
 	# (y la pieza como la pondrá la escena de la demo en `_golpe`).
 	var golpe := func(tipo: String, dato: Variant, donde: Vector2) -> void:
 		reglas.pieza = ReglasNoche.clave_de(tipo, dato, donde)
+		reglas.banco_golpe = ReglasNoche.banco_de(tipo, dato)
 		reglas.golpe(tipo)
 		reglas.pieza = ""
+		reglas.banco_golpe = -1
 	mesa.bumper_golpeado.connect(func(q: Vector2, _f: float) -> void: golpe.call("bumper", "", q))
 	mesa.slingshot_golpeado.connect(func(q: Vector2, _f: float) -> void: golpe.call("sling", "", q))
 	mesa.target_abatido.connect(func(q: Vector2, banco: int) -> void: golpe.call("diana", banco, q))
@@ -166,6 +203,37 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros) -> Dictiona
 	mesa.bola_drenada.connect(func() -> void:
 		st["pide"] = true
 		reglas.drena())
+	# La pala (como `una_noche.gd`): con mejoras corta la cuenta de braseros seguidos.
+	mesa.flipper_golpeado.connect(func(_q: Vector2, _f: float) -> void: reglas.toca_pala())
+	# LAS MEJORAS, solo encendidas: cuándo se abre cada oferta y qué se coge, dónde y cuándo.
+	var apunte := {}
+	if reglas.mejoras != null:
+		apunte = {"ofertas": [], "mejoras": []}
+		reglas.mejoras.oferta_abierta.connect(func(_num: int) -> void:
+			apunte["ofertas"].append(float(reglas.reloj)))
+		reglas.mejoras.mejora_cogida.connect(func(m: String, sitio: String) -> void:
+			apunte["mejoras"].append([m, sitio, float(reglas.reloj)]))
+	# `--vigilar-lapidas`: después de que las reglas cuenten el golpe (se conecta
+	# después), su cuenta de tumbadas contra la mesa. Tras la fila, las reglas ya están
+	# a cero y la mesa la tiene entera abajo medio segundo: ahí se mira que estén a cero.
+	var vig := {"mirados": 0, "mal": 0, "ej": ""}
+	if vigilar and reglas.mejoras != null:
+		var mirar := func(banco: int, fila: bool) -> void:
+			if reglas.terminada or banco < 0 or banco >= reglas.mejoras.tumbadas.size():
+				return
+			var abajo := 0
+			for c in mesa.bancos[banco]:
+				if not c.activo:
+					abajo += 1
+			var quiere := 0 if fila else abajo
+			vig["mirados"] += 1
+			if reglas.mejoras.tumbadas[banco] != quiere:
+				vig["mal"] += 1
+				if vig["ej"] == "":
+					vig["ej"] = "a los %.1f s, %s del banco %d: reglas %d, mesa %d abajo" % [
+						reglas.reloj, "fila" if fila else "lápida", banco, reglas.mejoras.tumbadas[banco], abajo]
+		mesa.target_abatido.connect(func(_q: Vector2, banco: int) -> void: mirar.call(banco, false))
+		mesa.banco_completado.connect(func(_p: Vector2, banco: int) -> void: mirar.call(banco, true))
 	# --- y las reglas le escriben a la mesa la campana que se ve, como
 	# `prueba.gd:_reflejar_campana` y `_al_tocar`.
 	var reflejar := func() -> void:
@@ -196,6 +264,14 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros) -> Dictiona
 	mesa.reiniciar_carga()
 	mesa.nueva_bola()
 	reglas.reiniciar()
+	if con_mejora != "" and reglas.mejoras != null:
+		# `--con-mejora`: la lleva desde el primer segundo y no se ofrece ninguna.
+		for m: String in ["braseros", "lapidas", "vela"]:
+			reglas.mejoras.ofrecer[m] = false
+		reglas.mejoras.cogidas.append(con_mejora)
+		apunte["con_mejora"] = con_mejora
+	if vigilar:
+		apunte["vigilar"] = vig
 	reglas.saque()
 
 	var dt := DT
@@ -275,7 +351,7 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros) -> Dictiona
 				if mesa.zona_de(bp.pos) == "abside":
 					t_abside += dt
 	return resultado(k, reglas, t_fuera, t_abside, not reglas.terminada, tope_min, segundos,
-		horas_toque)
+		horas_toque, apunte)
 
 ## `prueba.gd:_bola_en_saque`.
 static func _bola_en_saque(mesa: MesaGrande) -> bool:
@@ -287,16 +363,18 @@ static func _bola_en_saque(mesa: MesaGrande) -> bool:
 ## Lo que se guarda de una noche (lo usa también `repetir.gd`). `segundos`: los
 ## de vela de cada toque, en orden, y `horas_toque`, las horas que cumplió cada
 ## uno; con ellos y los cortes de [sonido] del fichero se cuenta de qué tamaño fue
-## cada campanada.
+## cada campanada. `apunte` (solo con mejoras): `ofertas`, el reloj de cada una, y
+## `mejoras`, [mejora, sitio, reloj] de cada una cogida; sin él, nada nuevo.
 static func resultado(k: int, reglas: ReglasNoche, t_fuera: float, t_abside: float,
-		cortada: bool, tope_min: float, segundos: Array = [], horas_toque: Array = []) -> Dictionary:
+		cortada: bool, tope_min: float, segundos: Array = [], horas_toque: Array = [],
+		apunte: Dictionary = {}) -> Dictionary:
 	var toques: Array = []
 	for x in reglas.instantes_toque:
 		toques.append(float(x))
 	var horas: Array = []
 	for x in reglas.instantes_hora:
 		horas.append(float(x))
-	return {"k": k, "dur": float(reglas.reloj), "reloj_juego": float(reglas.reloj_juego),
+	var r := {"k": k, "dur": float(reglas.reloj), "reloj_juego": float(reglas.reloj_juego),
 		"horas": int(reglas.horas_cumplidas), "alba": bool(reglas.alba),
 		"t_hora1": horas[0] if horas.size() >= 1 else -1.0,
 		"t_alba": horas[reglas.horas_alba - 1] if reglas.alba and horas.size() >= reglas.horas_alba else -1.0,
@@ -310,6 +388,19 @@ static func resultado(k: int, reglas: ReglasNoche, t_fuera: float, t_abside: flo
 		"segundos_toque": segundos.duplicate(), "horas_toque": horas_toque.duplicate(),
 		"cortes": [float(reglas._otros.get("sonido.toque_mediano_s", 8.0)),
 			float(reglas._otros.get("sonido.toque_grande_s", 20.0))]}
+	if apunte.has("mejoras"):
+		var of: Array = apunte["ofertas"]
+		r["t_oferta1"] = float(of[0]) if not of.is_empty() else -1.0
+		r["ofertas"] = of.duplicate()
+		r["mejoras"] = (apunte["mejoras"] as Array).duplicate(true)
+	if apunte.has("con_mejora"):
+		r["con_mejora"] = str(apunte["con_mejora"])
+	if apunte.has("vigilar"):
+		var v: Dictionary = apunte["vigilar"]
+		r["lapidas_mirados"] = int(v["mirados"])
+		r["lapidas_mal"] = int(v["mal"])
+		r["lapidas_ej"] = str(v["ej"])
+	return r
 
 ## «chica», «mediana» o «grande»: la campanada de un toque que da `s` segundos de
 ## vela, con los cortes de [sonido] (como `sonido_noche.gd::campanada`).
@@ -338,6 +429,18 @@ static func linea_noche(r: Dictionary) -> String:
 		100.0 * float(r["t_abside"]) / maxf(float(r["t_fuera"]), 0.001)]
 	if bool(r["tope"]):
 		txt += " · CORTADA AL TOPE"
+	if r.has("mejoras"):
+		var cog := PackedStringArray()
+		for x: Array in r["mejoras"]:
+			cog.append("%s en %s a los %.1f min" % [str(x[0]), str(x[1]), float(x[2]) / 60.0])
+		txt += " · MEJORAS: 1.ª oferta %s · %s" % [
+			("a los %.1f min" % (float(r["t_oferta1"]) / 60.0)) if float(r["t_oferta1"]) >= 0.0 else "nunca",
+			", ".join(cog) if not cog.is_empty() else "ninguna cogida"]
+		if r.has("con_mejora"):
+			txt += " (PUESTA desde el principio: %s)" % str(r["con_mejora"])
+	if r.has("lapidas_mirados"):
+		txt += " · LÁPIDAS reglas/mesa: %d golpes mirados, %d desajustes%s" % [int(r["lapidas_mirados"]),
+			int(r["lapidas_mal"]), (" (" + str(r["lapidas_ej"]) + ")") if int(r["lapidas_mal"]) > 0 else ""]
 	return txt
 
 ## El resumen de unas noches, en renglones.
@@ -461,6 +564,9 @@ static func resumen(res: Array) -> PackedStringArray:
 			" / ".join(cortes_vistos.keys()), de_hora, 100.0 * tam["chica"] / ts,
 			100.0 * tam["mediana"] / ts, 100.0 * tam["grande"] / ts, _q(segs, 0.25), _q(segs, 0.5),
 			_q(segs, 0.8)])
+	# --- las mejoras (solo si las noches las traen: con ellas encendidas)
+	for linea in _resumen_mejoras(res):
+		L.append(linea)
 	# --- los objetivos del contrato (apartado 8), uno por uno
 	var med := _q(dur, 0.5)
 	var p_alba := 100.0 * albas / fn
@@ -487,6 +593,87 @@ static func resumen(res: Array) -> PackedStringArray:
 	L.append("    el raíl que más toca, %s, %.0f %% (≤ %.0f %%): %s" % [
 		nombre_mayor if nombre_mayor != "" else "ninguno", mayor_rail, OBJ_RAIL_MAX,
 		_dentro(mayor_rail <= OBJ_RAIL_MAX)])
+	return L
+
+## Las líneas del resumen de las mejoras: quién se lleva la primera (y todas),
+## cuándo la primera y cuántas noches la cogen antes de 2 min (el umbral del paso 1
+## de la propuesta: ningún sitio más de la mitad; antes de 2 min en 9 de cada 10
+## noches del que juega mal). Vacío si ninguna noche trae mejoras.
+static func _resumen_mejoras(res: Array) -> PackedStringArray:
+	var L := PackedStringArray()
+	var con := 0
+	var t_of1: Array = []
+	var t_pri: Array = []
+	var espera: Array = []
+	var antes_2 := 0
+	var sin_primera := 0
+	var pri_sitio := {}
+	var todas_sitio := {}
+	var cuantas := {}
+	for r: Dictionary in res:
+		if not r.has("mejoras"):
+			continue
+		con += 1
+		var cog: Array = r["mejoras"]
+		cuantas[cog.size()] = int(cuantas.get(cog.size(), 0)) + 1
+		var of1 := float(r.get("t_oferta1", -1.0))
+		if of1 >= 0.0:
+			t_of1.append(of1 / 60.0)
+		if cog.is_empty():
+			sin_primera += 1
+			continue
+		var t1 := float(cog[0][2])
+		t_pri.append(t1 / 60.0)
+		if of1 >= 0.0:
+			espera.append((t1 - of1) / 60.0)
+		if t1 < 120.0:
+			antes_2 += 1
+		pri_sitio[str(cog[0][1])] = int(pri_sitio.get(str(cog[0][1]), 0)) + 1
+		for x: Array in cog:
+			todas_sitio[str(x[1])] = int(todas_sitio.get(str(x[1]), 0)) + 1
+	if con == 0:
+		return L
+	var puestas := {}
+	var mirados := 0
+	var mal := 0
+	var noches_vig := 0
+	for r: Dictionary in res:
+		if r.has("con_mejora"):
+			puestas[str(r["con_mejora"])] = int(puestas.get(str(r["con_mejora"]), 0)) + 1
+		if r.has("lapidas_mirados"):
+			noches_vig += 1
+			mirados += int(r["lapidas_mirados"])
+			mal += int(r["lapidas_mal"])
+	if not puestas.is_empty():
+		L.append("  OJO: mejora PUESTA desde el primer segundo y SIN ofertas (opción --con-mejora de la sonda, no del juego): %s" % str(puestas))
+	if noches_vig > 0:
+		L.append("  LÁPIDAS, la cuenta de las reglas contra la mesa: %d golpes mirados en %d noches, %d desajustes: %s" % [
+			mirados, noches_vig, mal, "BIEN" if mal == 0 and mirados > 0 else "FALLA"])
+	var reparto := func(d: Dictionary, total: int) -> String:
+		var p := PackedStringArray()
+		var ks := d.keys()
+		ks.sort()
+		for s in ks:
+			p.append("%s %d (%.0f %%)" % [str(s), int(d[s]), 100.0 * float(d[s]) / float(maxi(total, 1))])
+		return " · ".join(p) if not p.is_empty() else "ninguno"
+	var con_pri := con - sin_primera
+	L.append("  MEJORAS (%d noches con ellas encendidas):" % con)
+	L.append("    se abre la 1.ª oferta: en %d de %d · a los %.1f min (mediana)" % [t_of1.size(), con, _q(t_of1, 0.5)])
+	L.append("    cogen la 1.ª mejora: %d de %d · a los %.1f min de la noche (mediana; p90 %.1f) · %.1f min después de abrirse (mediana)" % [
+		con_pri, con, _q(t_pri, 0.5), _q(t_pri, 0.9), _q(espera, 0.5)])
+	L.append("    la 1.ª antes de 2 min de noche: %d de %d (%.0f %%; el umbral pide 9 de cada 10 del que juega mal)" % [
+		antes_2, con, 100.0 * float(antes_2) / float(con)])
+	L.append("    quién se lleva la 1.ª: %s (el umbral: ningún sitio más de la mitad)" % reparto.call(pri_sitio, con_pri))
+	var tot := 0
+	for s in todas_sitio:
+		tot += int(todas_sitio[s])
+	L.append("    todas las cogidas por sitio: %s" % reparto.call(todas_sitio, tot))
+	var cu := PackedStringArray()
+	var cks := cuantas.keys()
+	cks.sort()
+	for c in cks:
+		cu.append("%d cogidas: %d noches" % [int(c), int(cuantas[c])])
+	L.append("    mejoras por noche: %s" % " · ".join(cu))
 	return L
 
 static func _dentro(si: bool) -> String:
@@ -524,8 +711,10 @@ static func leer_datos(rutas: String) -> Array:
 			if typeof(v) != TYPE_DICTIONARY:
 				continue
 			var r: Dictionary = v
-			var clave := "%s|%s|%s|%s" % [str(r.get("k", "")), str(r.get("acierto", "")),
-				str(r.get("huella", "")), str(r.get("fuente", ""))]
+			# `con_mejora` entra en la clave: la misma noche con una mejora PUESTA (opción
+			# --con-mejora) es otra medida y no pisa a la normal ni a la de otra mejora.
+			var clave := "%s|%s|%s|%s|%s" % [str(r.get("k", "")), str(r.get("acierto", "")),
+				str(r.get("huella", "")), str(r.get("fuente", "")), str(r.get("con_mejora", ""))]
 			if not por_clave.has(clave):
 				orden.append(clave)
 			por_clave[clave] = r

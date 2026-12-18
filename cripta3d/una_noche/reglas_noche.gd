@@ -1,7 +1,7 @@
 extends "res://cripta3d/prueba/noche.gd"
 
 ## LAS REGLAS DE «UNA NOCHE» sobre la mesa grande. Es `noche.gd` (la campana, la
-## vela, las horas y el alba, que no se tocan) con cuatro cosas encima:
+## vela, las horas y el alba, que no se tocan) con esto encima:
 ##
 ##   · LAS TABLAS. Lo que paga cada raíl al completarlo (`pagan`), cuáles tocan la
 ##     campana armada (`tocan`), por cuánto se multiplica lo que carga cada uno
@@ -14,6 +14,12 @@ extends "res://cripta3d/prueba/noche.gd"
 ##   · LO QUE SE APUNTA de los toques (`mayor_toque_s`, `toques_por_rail`,
 ##     `toques_mismo_rail`), el alba que acaba la noche si `alba_termina`, y
 ##     `apagar_ya()` para quien tenga que cortar una noche.
+##   · LAS MEJORAS (`mejoras_noche.gd`), solo con `[mejoras] encendidas = true`:
+##     entonces `aplicar()` crea `mejoras` y `golpe`, `completa_rail`, `_tocar`,
+##     `drena` y `toca_pala` le cuentan lo que pasa (quien llama pone también
+##     `banco_golpe` con `pieza`). Apagadas, `mejoras` es null, nada de eso corre
+##     y la noche es la de siempre. Lo único nuevo que pueden emitir es un
+##     `vela_golpe` positivo (los segundos de la mejora de la vela).
 ##   · EL TOPE DE HORAS POR TOQUE, solo con números del fichero (`aplicar()`):
 ##     un toque no cumple más de `TOPE_HORAS_TOQUE` horas de golpe. El reparto
 ##     «hora por hora» de `noche.gd::_tocar` no tiene tope de vueltas; con lo que
@@ -23,10 +29,12 @@ extends "res://cripta3d/prueba/noche.gd"
 ##
 ## SIN `aplicar()`, con las tablas de abajo, da EXACTAMENTE lo mismo que
 ## `noche.gd`, suceso a suceso, estado y señales: lo comprueba `sonda_reglas.gd`.
-## Las señales son las de `noche.gd`, sin ninguna nueva.
+## Las señales son las de `noche.gd`, sin ninguna nueva (las de las mejoras son de
+## `mejoras_noche.gd`).
 
 const Numeros := preload("res://cripta3d/una_noche/numeros.gd")
 const MesaGrande := preload("res://cripta3d/grande/mesa_grande.gd")
+const MejorasNoche := preload("res://cripta3d/una_noche/mejoras_noche.gd")
 
 ## Las tablas por defecto son las de `noche.gd` (`RAILES_QUE_PAGAN`, `PUNTOS`,
 ## `SARCOFAGO`), y cada pieza nueva vale lo que la vieja de la que sale.
@@ -39,6 +47,7 @@ var valor: Dictionary = {"bumper": 100.0, "incensario": 100.0, "sling": 30.0,
 var relicario_aparte := false
 var alba_termina := false
 var pieza := ""                  # la pone quien llama justo antes de golpe() y la borra después
+var banco_golpe := -1            # el banco de una diana o una fila; lo pone quien llama con `pieza`
 var visitas_relicario := 0
 var mayor_toque_s := 0.0         # los segundos de vela del toque que más dio
 var toques_por_rail: Dictionary = {}    # nombre de raíl -> cuántas veces tocó
@@ -52,14 +61,18 @@ const TOPE_HORAS_TOQUE := 100
 ## mismo que ella); `aplicar()` lo pone a `TOPE_HORAS_TOQUE`.
 var tope_horas_toque := 0
 ## Lo que viene de `numeros.cfg` y no son reglas de la noche ([vela] baja,
-## [sonido], [fin], [ayuda], [pantalla], [sala]): solo para `cabecera()`. Lo usan la sala, el sonido
+## [sonido], [fin], [ayuda], [pantalla], [sala], y [mejoras] tal cual): solo para `cabecera()`. Lo usan la sala, el sonido
 ## y la escena, que lo leen ellos del mismo `Numeros`.
 var _otros: Dictionary = {}
 
-# Etapa 2, los dones: aquí iría `func aplicar_don(clave: String) -> void`.
+## LAS MEJORAS (`mejoras_noche.gd`): null = apagadas, que es lo de serie. Solo
+## `aplicar()` con `[mejoras] encendidas = true` la crea, y reutiliza la que haya
+## (la escena se queda conectada a sus señales de una noche a otra).
+var mejoras: MejorasNoche = null
 
 ## Pasa los números del fichero a las reglas. Los de `noche.gd` van a sus
-## variables; las tablas se SUSTITUYEN (no se mezclan) por las del fichero. No
+## variables; los de `[mejoras]`, a `_otros` (para la cabecera) y, si están
+## encendidas, a `mejoras`; las tablas se SUSTITUYEN (no se mezclan) por las del fichero. No
 ## llama a `reiniciar()`: lo hace quien llama. Con un `Numeros` que nunca se leyó
 ## bien (sin valores), no hace nada.
 func aplicar(n: Numeros) -> void:
@@ -96,6 +109,15 @@ func aplicar(n: Numeros) -> void:
 			_otros["%s.%s" % [s, k]] = tabla[k]
 	if n.valores.has("vela.baja"):
 		_otros["vela.baja"] = n.valores["vela.baja"]
+	var tabla_mejoras := n.tabla("mejoras")
+	for k: String in tabla_mejoras:
+		_otros["mejoras." + k] = tabla_mejoras[k]
+	if bool(tabla_mejoras.get("encendidas", false)):
+		if mejoras == null:
+			mejoras = MejorasNoche.new()
+		mejoras.aplicar(n)
+	else:
+		mejoras = null
 
 ## "n.seccion.clave" -> valor EFECTIVO, uno por clave del fichero: números como
 ## números y sí/no como 1/0. Es lo que lleva la cabecera de la grabación.
@@ -157,6 +179,8 @@ func reiniciar() -> void:
 	toques_por_rail = {}
 	toques_mismo_rail = 0
 	armada_por = ""
+	if mejoras != null:
+		mejoras.reiniciar()
 
 ## Lo que suma un golpe. La clave es `pieza` si la hay; si no, el tipo.
 func golpe(tipo: String) -> float:
@@ -173,8 +197,21 @@ func golpe(tipo: String) -> float:
 		visitas_sarcofago += 1
 	else:
 		suma = float(valor.get(clave, 0.0))
+	var vela_fila := 0.0
+	if mejoras != null:
+		# Con el estado de ANTES de coger: la mejora vale desde el golpe siguiente.
+		if clave == "bumper":
+			suma = mejoras.al_brasero(suma)
+		elif tipo == "diana":
+			suma = mejoras.al_diana(banco_golpe, suma)
+		elif tipo == "banco":
+			suma = mejoras.al_fila(banco_golpe, suma)
+			vela_fila = mejoras.vela_de_fila(banco_golpe)
 	if suma > 0.0:
 		_sumar(suma)
+	if mejoras != null and tipo == "banco":
+		mejoras.vela_entro(_dar_vela(vela_fila))
+		mejoras.al_banco(banco_golpe)
 	return suma
 
 func entra_rail(nombre: String, ratio2: float) -> void:
@@ -183,6 +220,9 @@ func entra_rail(nombre: String, ratio2: float) -> void:
 func completa_rail(nombre: String) -> void:
 	if terminada:
 		return
+	if mejoras != null:
+		# ANTES de pagar y tocar: el toque que dé este raíl no coge la oferta que abra.
+		mejoras.al_rail(nombre)
 	var paga := float(pagan.get(nombre, 0.0))
 	if paga > 0.0:
 		_sumar(paga)
@@ -194,6 +234,17 @@ func completa_rail(nombre: String) -> void:
 		armada_por = nombre
 		llena_por = ""
 		_avisar_campana()
+
+func drena() -> void:
+	super.drena()
+	if mejoras != null:
+		mejoras.al_drenar()
+
+## La bola ha tocado una pala (la mesa solo avisa de golpes con fuerza). Sin
+## mejoras no hace nada.
+func toca_pala() -> void:
+	if mejoras != null:
+		mejoras.al_pala()
 
 ## Vela a cero y se apaga, si no estaba terminada.
 func apagar_ya() -> void:
@@ -210,12 +261,34 @@ func _tocar(rail: String) -> void:
 	if tope_horas_toque > 0:
 		repique = _hasta_el_tope(repique)
 	var antes := vela
+	var horas_antes := horas_cumplidas
 	super._tocar(rail)
 	mayor_toque_s = maxf(mayor_toque_s, vela - antes)
 	if alba_termina and alba and not terminada:
 		apagar_ya()
+	if mejoras != null and not terminada:
+		mejoras.tras_toque(toques == 1, horas_cumplidas - horas_antes)
 
 # ------------------------------------------------------------------- por dentro
+
+## Segundos sueltos a la vela (la mejora de la vela), sin pasar del tope y sin
+## contar para la hora (no son ánimas). Sale por `vela_golpe(+lo dado)`.
+## Devuelve lo que ha entrado de verdad (0 con la vela en su tope).
+func _dar_vela(s: float) -> float:
+	if s <= 0.0 or terminada or not con_vela:
+		return 0.0
+	var antes := vela
+	vela = minf(vela + s, maxf(vela_tope, vela))
+	if vela != antes:
+		vela_golpe.emit(vela - antes)
+	return maxf(vela - antes, 0.0)
+
+## La vela se apaga (se acabó la noche): con mejoras, la oferta abierta y la cola
+## se apagan con ella. Sin mejoras, lo de `noche.gd` tal cual.
+func _apagar() -> void:
+	super._apagar()
+	if mejoras != null:
+		mejoras.cerrar()
 
 ## El repique que cabe en `tope_horas_toque` horas desde donde está la noche (lo
 ## que sobre se pierde); si no llega al tope, el mismo. Recorre las horas igual
@@ -236,6 +309,12 @@ func _hasta_el_tope(rep: float) -> float:
 		an = 0.0
 		pr *= subida_precio
 	return cabe
+
+## El banco de un golpe de diana o de fila (el dato que trae la mesa); −1 si no lo es.
+static func banco_de(tipo: String, dato: Variant) -> int:
+	if tipo == "diana" or tipo == "banco":
+		return _entero(dato)
+	return -1
 
 static func _entero(dato: Variant) -> int:
 	match typeof(dato):

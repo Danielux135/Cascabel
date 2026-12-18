@@ -6,7 +6,9 @@ ya no sale en la pantalla: la portada dice ahora el gesto y la meta (ver «El te
 de la portada»). Es la **etapa 1** de tres: aquí están la vela, la campana, las
 horas, el alba, el final de la noche y «otra noche» enseguida. No están todavía los
 dones (elegir una mejora al cumplir cada hora) ni la BRASA que parte la bola: se
-replantean después de lo jugado (apartado UNA NOCHE de `ESTADO.md`).
+replantean después de lo jugado (apartado UNA NOCHE de `ESTADO.md`). El 18-dic se
+añadieron, apagadas y sin jugar, las «mejoras» de la propuesta elegida el 10-dic, que
+ocupan el sitio de los dones: se ganan en la mesa, no se eligen en un menú.
 
 Es un **boceto para decidir jugando**. No cierra nada del juego 2D ni de las
 mesas que ya había: vive en su carpeta y no cambia ninguna.
@@ -62,6 +64,13 @@ algunos avisos del fichero de números mal escrito (ver «Lo que cambió el 17-d
 hallazgos, ninguno grave; los que había que arreglar se arreglaron, tres se
 quedaron como preguntas (50, 51 y 52) y uno como nota. Hay también una medida de dificultad
 («Lo medido antes de que juguéis»).
+
+**El 18-dic**, otra vez sin jugar ni oír, se añadieron **las mejoras**, apagadas de
+serie: con la primera campanada se encienden tres sitios de la mesa (y con cada hora, los de las mejoras que queden), y
+el primero que completes te da su mejora. Son nueve líneas nuevas en el apartado
+`[mejoras]` de `numeros.cfg`. **Apagadas, la noche es la de siempre** (se comparó con lo
+grabado anoche). Qué hacen, cómo se prueban y qué no está, en «Lo que cambió el 18-dic»,
+dentro de «Los números»; sus preguntas son la 60 a la 82.
 
 ## Cómo se abre
 
@@ -697,6 +706,228 @@ qué se oye): `espera_portada = 1.0`, `mejores_de_ahora = true`, `agache_hora = 
 `aire_calla_al_final = true`, `primera_bola_suena = true`, `dianas_sueltas = true`,
 `campanada_por_valor = true`. Para volver: `0.0` y `false`.
 
+### Lo que cambió el 18-dic: las mejoras (apagadas)
+
+Hecho el 18-dic por la mañana, sin nadie delante y en la misma copia aparte. **Las
+mejoras vienen apagadas** (`[mejoras] encendidas = false` en `numeros.cfg`) y, apagadas,
+la noche es la de siempre. Son la segunda mitad del primer paso de la propuesta que
+eligió Daniel el 10-dic (la primera mitad, la campana en el suelo, es de la noche del 10
+al 11). **Nadie las ha jugado ni visto moverse, y no suenan a nada nuevo.**
+
+**Lo que pasa encendidas.** En `numeros.cfg`, apartado `[mejoras]`, `encendidas =
+true` (vale desde la noche siguiente):
+
+1. Con la primera campanada de la noche se abre una **oferta**: se encienden tres
+   sitios de la mesa, cada uno con una mejora. El raíl del CORO da la de los braseros,
+   la CATACUMBA da la de la vela y la fila de LÁPIDAS (las tres de abajo) da la de las
+   lápidas.
+2. **El primero que completes se lleva su mejora** y los otros dos se apagan. Completar
+   es entero: el raíl de punta a punta (entrar y caerse no vale), o las tres lápidas
+   tumbadas. Si ya había lápidas tumbadas al abrirse la oferta, faltan menos. Los
+   ESCUDOS y los EXVOTOS no son sitio.
+3. El raíl que da la campanada no se lleva la oferta que esa campanada abre: hay que
+   volver a completar un sitio encendido.
+4. Con la campana lista, el raíl que se lleva la mejora también toca la campana: pasan
+   las dos cosas.
+5. Con cada hora cumplida, otra oferta con las mejoras que queden: la primera es entre
+   tres sitios, la segunda entre dos y la tercera ya no elige (un sitio, y hay que
+   acertarlo). Después no hay más. Si se cumple una hora con una oferta abierta, la
+   nueva espera y se abre en cuanto cojas la de ahora. El alba, con `[horas]
+   alba_termina = false` (lo de serie), cuenta como cualquier otra hora: si quedan
+   mejoras, trae su oferta y la noche sigue.
+6. Si pierdes la bola con sitios encendidos, siguen encendidos. La pausa tampoco los
+   apaga.
+7. Una mejora empieza a valer en el golpe siguiente al que te la da. Al acabar la noche
+   (se apaga la vela, llega el alba con `alba_termina = true` o dejas la noche con ESC)
+   los sitios se apagan y la oferta que esperaba se pierde; lo que ya habías cogido se
+   sigue viendo junto a la vela en el cartel del final. La noche siguiente empieza sin
+   nada.
+
+**Las tres mejoras:**
+
+- **Braseros:** cada brasero de abajo que das seguido vale 100 más que el anterior (100,
+  200, 300…), hasta 1.000. «Seguido» es sin que la bola choque con una pala (aunque no la mováis: basta que caiga sobre ella con algo de fuerza) y sin perderla.
+  La cuenta empieza al coger la mejora: los braseros de antes no cuentan. Los
+  incensarios de arriba pagan lo de siempre y no cortan la cuenta.
+- **Lápidas:** cada lápida vale más cuantas más haya ya tumbadas en su fila (250, 500 y
+  750), y la fila entera el doble (5.000 en vez de 2.500). Los escudos no cambian.
+- **Vela:** cada fila completa de lápidas o de escudos da 12 segundos de vela, sin pasar
+  del tope. Esos segundos no acercan la hora. Los exvotos de arriba no dan. Con la vela
+  llena no entra nada.
+
+**Lo que se ve.** Son luces lisas de color, sin dibujo ni letras; la bola no choca con
+ellas. Cada mejora tiene su color y ninguno es dorado, para no confundirse con las
+bocas que arden cuando la campana está lista: braseros, rojo carmesí; lápidas, verde;
+vela, lila.
+
+1. **Los sitios encendidos**: un aro de luz en el suelo alrededor de la flecha del CORO
+   y de la CATACUMBA, y un charco al pie de cada una de las tres lápidas. Laten una vez
+   cada dos segundos. Al coger una mejora, se apagan las otras.
+2. **La mejora que llevas**: una ficha redonda de luz de su color junto a la vela, a la
+   derecha del cirio, en fila (la primera que cogiste, a la izquierda).
+3. **Los braseros** (con su mejora): con cada brasero seguido, bajo los tres de abajo
+   se enciende un charco que va del rojo al blanco, y sus brasas brillan más. A los diez
+   seguidos, blanco del todo. Cuando la bola choca con una pala o se pierde, se apaga.
+4. **Los huecos de las lápidas** (con su mejora): cada lápida tumbada deja su hueco
+   encendido en verde mientras está tumbada.
+5. **La gota** (con la mejora de la vela): cuando una fila os da sus segundos, una gota
+   lila sube por el cirio, del plato a la punta, en poco más de un segundo.
+
+Los colores, los tamaños y el latido no tienen líneas en `numeros.cfg`: están al
+principio de `cripta3d/una_noche/mundo/mejoras.gd`, cada uno con su explicación.
+
+**Cómo se prueba jugando:**
+
+1. Poner `encendidas = true`, guardar y empezar una noche.
+2. Llenar y tocar la campana una vez. Tienen que salir el aro rojo carmesí del CORO (en las fotos se ve más bien rosa), el aro lila
+   de la CATACUMBA y los tres charcos verdes de las lápidas. Mirad si se ven desde la
+   vista de jugar y si se distinguen de las flechas que arden con la campana lista.
+3. Completar uno de los tres. Las otras luces se apagan y sale la ficha junto a la vela.
+4. Con la de los braseros: dad a los braseros de seguido y mirad el charco pasar de rojo
+   a blanco; cuando la bola vuelva a chocar con una pala, mirad que se apaga.
+5. Con la de las lápidas: tumbad lápidas y mirad el hueco verde; la tercera y la fila
+   tienen que sumar mucho más.
+6. Con la de la vela: completad una fila de lápidas o de escudos y mirad subir la gota.
+7. Para probar una sola mejora, dejad `encendidas = true` y poned a `false` las otras
+   dos líneas (`braseros`, `lapidas`, `vela`): las ofertas solo traen esa.
+8. Al acabar, `encendidas = false`.
+
+**Las nueve líneas de `[mejoras]`.** Como todas, tienen que estar las nueve en el
+fichero (pregunta 52).
+
+| Línea | De serie | Qué hace | Se puede poner |
+|---|---|---|---|
+| `encendidas` | `false` | el interruptor: apagada, la noche de siempre | true o false |
+| `braseros` | `true` | `false`: la de los braseros no sale en las ofertas | true o false |
+| `lapidas` | `true` | `false`: la de las lápidas no sale | true o false |
+| `vela` | `true` | `false`: la de la vela no sale | true o false |
+| `mas_brasero` | `100` | cuánto más vale cada brasero seguido que el anterior | 0 a 1000 |
+| `tope_brasero` | `1000` | lo más que vale un brasero seguido (nunca baja de lo que vale un brasero normal) | 100 a 10000 |
+| `paso_lapida` | `1.0` | cuánto más vale cada lápida por cada una ya tumbada en su fila | 0 a 5 |
+| `fila_doble` | `2.0` | por cuánto se multiplica la fila entera de lápidas | 1 a 5 |
+| `vela_fila` | `12.0` | segundos de vela por cada fila completa | 0 a 60 |
+
+Con `mas_brasero = 0`, con `paso_lapida = 0` y `fila_doble = 1`, o con `vela_fila = 0`,
+esa mejora se ofrece y se ve, pero no da nada. Con `encendidas = false`, las otras
+ocho líneas no cambian la noche, pero tienen que estar bien escritas (una mal escrita no
+deja empezar) y cuentan para la huella de los números.
+
+Con las mejoras encendidas, la grabación de cada noche lleva dos renglones nuevos: uno
+al abrirse cada oferta y otro al coger cada mejora (cuál, en qué sitio y de qué oferta).
+Apagadas, no.
+
+**Lo que cambia aunque estén apagadas.** La noche se juega y suena igual: se comparó con
+lo que se grabó anoche con el código de antes. Una noche de 10 minutos sin manos: los
+2.013 sonidos y los 11.092 cambios de volumen o tono, iguales uno por uno. 16 noches
+enteras de los jugadores automáticos (6 bien jugadas y 10 mal): las 16 iguales, dato a
+dato (26 datos por noche). Los 6.718 sucesos de la noche grabada, iguales (solo
+cambian los 60 renglones de la hora del reloj de pared). Y las tres noches grabadas de
+anoche, repetidas con las reglas nuevas: 0 diferencias. Esto se hizo sobre el primer
+punto de control. Después de los arreglos se repitió lo gordo con el código del juego
+que se entrega (la noche de 10 minutos sin manos, las 16 noches, una sesión entera a
+teclazos de 40.302 fotogramas y la noche grabada de anoche): todo igual otra vez.
+Solo cambian tres cosas, que no tocan el juego:
+
+1. **La huella de los números** pasa de `84940653` a `f66dfc42`. La hoja de resultados
+   pone aparte las noches jugadas con el parche, aunque se juegue igual; y con
+   `mejores_de_ahora` encendido, las mejores noches de la portada empiezan de cero.
+2. **Cada noche grabada lleva nueve renglones más** al principio (los números de las
+   mejoras).
+3. **Un fichero de números sin el apartado `[mejoras]` no deja empezar.** El aviso dice
+   las nueve líneas que faltan, pero no qué valor poner. El `numeros.cfg` del parche ya
+   las trae. Pasa con cualquier otro fichero que se use con `--numeros=`; para jugar
+   como antes basta añadirle las nueve líneas con `encendidas = false`.
+
+Las grabaciones de antes se siguen pudiendo repetir y comprobar. Apagadas, el juego hace
+un poco más de trabajo que antes, que no se nota (dos apuntes por golpe, una llamada
+vacía por golpe de pala y, en cada fotograma, una llamada al dibujo de las mejoras que
+mira dos datos y sale); está leído en el código, el tiempo no se ha medido. Y se probaron 28 ficheros
+de números con `[mejoras]` tocado: los 26 mal escritos (texto por número, fuera de rango, líneas
+repetidas, de más o de menos) se rechazan, todos, con un aviso que dice qué línea está mal; los otros dos (el de serie y uno raro pero válido) se aceptan.
+
+**Lo que dicen las medidas** (las tres, de un programa o de lectores que no son
+personas; ninguna es una mano):
+
+- **¿Se pueden apuntar los tres sitios?** Un programa movió la mesa grande con la bola
+  parada en la pala. Sí se pueden, **cada uno desde una sola pala**. El CORO, solo
+  desde la derecha, con 56 milésimas de segundo de margen (unos 6 fotogramas de la
+  física). La CATACUMBA, solo desde la derecha, 60 milésimas. Una LÁPIDA, solo desde la
+  izquierda, 150 milésimas (fácil). La fila ENTERA de lápidas casi nunca cae de un tiro:
+  lo mínimo son dos, y repitiendo el mismo tiro sale en dos o tres más o menos la
+  mitad de las veces; la última, si es de un lado, tiene entre 33 y 108 milésimas. Con
+  la bola en la pala izquierda solo hay una mejora a la que apuntar (las lápidas). Sale
+  casi igual que lo que midió el rumbo el 3-dic en la mesa pequeña. **Esto es un
+  programa, no una mano**: no mide el error de una mano de verdad, ni que la bola pare
+  siempre en el mismo punto de la pala, ni que se vea dónde ha parado, ni los tiros al
+  vuelo. Informe: `C:\dev\cascabel-rumbo\mejoras_18dic\apuntar\INFORME.md`.
+- **¿Se entiende mirando?** Tres lectores (un modelo, no personas) que no sabían nada
+  miraron las diez capturas. Los tres vieron los tres sitios encendidos y dijeron que la
+  mesa les proponía ir ahí; los tres unieron por el color las fichas de junto a la vela
+  con los sitios. **Ninguno supo decir qué hace cada mejora.** Lo más flojo: la gota de
+  la vela (dos «ni idea») y el cambio de los braseros («muy pequeño», dos de tres).
+  **Esto es un programa, no una mano**, con dos pegas: los nombres de los ficheros daban
+  pistas, y son fotos quietas y elegidas. No sustituye a que lo miréis jugando. Salió
+  además que los dos agujeros del suelo, que se ven teñidos de rojo y de morado, se
+  confunden con las luces de la oferta. Ese brillo no lo ponen las mejoras: sale
+  también sin oferta, y en una captura de anoche, con el código de antes, los agujeros
+  ya se ven con brillo morado. Por qué el de la izquierda sale rojo en las capturas de
+  hoy no se ha mirado.
+  Resultado: `C:\dev\cascabel-rumbo\mejoras_18dic\examen_fotos\RESULTADO.md`.
+- **¿Qué les pasa a los jugadores automáticos con las mejoras encendidas?** Las mismas
+  16 noches de la medida de anoche (6 del que juega bien y 10 del que juega mal), ahora
+  con las tres mejoras encendidas y los números de serie:
+  - **El que juega bien**: la noche pasa de 15,5 a **18,7 minutos** (la del medio de las
+    seis; antes iban de 14,5 a 16,0 y ahora de 17,2 a 21,3) y cumple **5 horas en vez de
+    4, en las 6 noches**. Las 6 siguen viendo el alba. Coge la primera mejora a los 0,9
+    minutos la del medio (la que más tarda, 1,8) y acaba las 6 noches con las tres.
+  - **El que juega mal**: la del medio, de 8,8 a **10,1 minutos** (antes iban de 6,4 a
+    10,7; ahora de 7,6 a 15,4). Las 10 noches duran más; cumple más horas en 6 de las 10 y menos en ninguna;
+    ve el alba en 1 de 10 (antes, en ninguna). Coge la primera mejora en las 10 noches,
+    a los 1,1 minutos la del medio (la que más tarda, 2,1): **antes de los 2 minutos en 9
+    de 10**, que es justo lo que pedía la propuesta. Acaba con las tres en 7 noches y con
+    dos en 3 (la que se queda sin coger es siempre la de la CATACUMBA).
+  - **Qué sitio se lleva la primera.** Al que juega bien: la CATACUMBA 3 veces, las
+    LÁPIDAS 2 y el CORO 1. Al que juega mal: las LÁPIDAS 5, la CATACUMBA 4 y el CORO 1.
+    La propuesta pedía que ningún sitio se llevara más de la mitad: las lápidas se
+    llevan justo la mitad en el que juega mal. **El CORO casi nunca es la primera** (1
+    de 6 y 1 de 10).
+
+  **Esto es un programa, no una mano**, y son pocas noches: con 6 y con 10, los números
+  bailan. Lo que sí dice es que las mejoras, con estos números, **alargan la noche**
+  (pregunta 82): al que juega bien le dan una hora más siempre. No dice si eso gusta, ni
+  si se entiende. Cada mejora por separado no se midió. Los datos:
+  `C:\dev\cascabel-rumbo\mejoras_18dic\medida\`.
+
+**Lo que se deja como está, sabiéndolo** (lo encontró una revisión; lo de la pausa está leído en el código, no visto; lo que tenía arreglo se arregló, y esto queda):
+
+- Al completar la fila de lápidas con la mejora de las lápidas, los tres huecos se ven
+  encendidos medio segundo, hasta que la mesa levanta la fila.
+- Las luces de los sitios siguen latiendo con el juego en pausa.
+- Los segundos de la mejora de la vela no salen escritos en pantalla (pregunta 81).
+- La gota sube igual entren los 12 segundos o uno solo.
+- La cuenta de braseros seguidos se corta cuando la bola choca con una pala con algo de
+  fuerza (la mováis o no), no cuando se posa en ella despacio o se queda parada
+  (pregunta 65). En una noche de 5 minutos no hubo ningún
+  brasero contado de más por eso (33 braseros, 6 paradas); no está descartado en otras.
+
+**Lo que NO está:**
+
+- **Nadie las ha jugado ni las ha visto moverse.** Lo que se ve está juzgado sobre diez
+  fotos quietas. Con la vela en 2D un programa jugó dos noches en la escena de verdad
+  sin un error, pero cómo se ve (sin fichas y sin gota) y las cámaras que no enseñan el
+  candelero solo están leídos en el código, no vistos. Dejar la noche con ESC lo mira una comprobación nueva
+  de la escena; a mano, nadie lo ha visto.
+- **Sin sonido**: ni al encenderse los sitios, ni al coger una mejora, ni lo que hace
+  cada una (pregunta 70).
+- **Luces lisas, sin figura.** La propuesta hablaba de figuras de cera (pregunta 71).
+- **No se dice en ningún sitio qué hace cada mejora**, ni en la portada ni al cogerla
+  (pregunta 69).
+- Las otras maneras de la propuesta no están construidas, van como pregunta: la primera
+  mejora regalada o los sitios encendidos desde el primer segundo (61); al perder la
+  bola, una al azar (62); repartir al azar qué mejora da cada sitio (60).
+- La «puerta» de la propuesta (que el disco del suelo se lea como campana) no se pasó
+  en el examen con fotos del 11-dic y sigue sin juzgarla una persona.
+
 ## Dónde queda lo jugado
 
 En la misma carpeta que la prueba de manos, **`C:\dev\cascabel-prueba\`**: un
@@ -1031,6 +1262,109 @@ revisores. Las opciones que se pueden probar están en «Lo que cambió el 17-di
     punto en los decimales)» aunque ahí no van decimales; el aviso que sigue sí dice
     «entero». ¿Se cambia esa frase para las líneas de entero? **Hoy: se queda.**
 
+**Las mejoras (18-dic, apagadas; se cuentan en «Lo que cambió el 18-dic»)**
+Ninguna hace falta contestarla para probar: las mejoras vienen apagadas, y
+encendidas hacen en cada punto lo que pone «Hoy». Las que se miran con los ojos
+(68, 69, 71, 75 y 76) solo se saben jugando.
+60. **¿Qué mejora da cada sitio?** Hoy: siempre la misma. El raíl del CORO da la de los braseros, la CATACUMBA da la
+    de la vela y la fila de LÁPIDAS da la de las lápidas. Está fijo en el programa: no
+    hay línea para cambiarlo.
+    (a) Así, siempre igual. (b) Que cada noche se repartan al azar.
+    Ojo: la mejora que vaya en las lápidas será casi siempre la primera que cojáis (en
+    vuestras noches del 7-dic, la fila de lápidas habría sido el primer sitio completo
+    5 veces de 7).
+61. **¿Cuándo llega la primera mejora?** Hoy: con la primera campanada de la noche se encienden los tres sitios; después,
+    con cada hora cumplida, los que queden. Esto lo puso quien coordina para empezar:
+    ninguno de los dos lo ha elegido todavía.
+    (a) Así. (b) Como decía el rumbo: la primera se regala al cumplir la primera hora y
+    se elige desde la segunda. (c) Los tres sitios encendidos desde el primer segundo.
+    (Es la pregunta 3 de la propuesta, que quedó sin contestar.)
+62. **Si pierdes la bola con los sitios encendidos…**: Hoy: esperan encendidos. Con la bola esperando en el saque la vela no arde, así que
+    se puede mirar con calma qué hay encendido.
+    (a) Así. (b) Como decía el rumbo: te toca una al azar, para que no convenga dejar
+    caer la bola y mirar con calma.
+63. **Si cumples una hora y aún no has cogido la mejora de antes…**: Hoy: la nueva espera, y sus sitios se encienden en cuanto coges la de ahora.
+    (a) Así. (b) La nueva se pierde (y puede que no lleguéis a coger las tres).
+64. **La última mejora (cuando ya solo queda una):** Hoy: se enciende su sitio y hay que acertarlo, como las otras.
+    (a) Así. (b) Te la llevas sin más al cumplir la hora.
+65. **La de los braseros: ¿qué cuenta como «seguido»?** Hoy: cada brasero de abajo vale 100 más que el anterior, hasta 1.000, y la cuenta
+    vuelve a empezar cuando la bola choca con una pala (la mováis o no) o cuando la bola se pierde. Si la bola llega despacio a la pala y se queda parada, la cuenta sigue hasta que la golpeéis. Los de
+    arriba (los incensarios) ni cuentan ni cortan la cuenta. El rumbo decía «cuando la
+    bola llega a una pala».
+    (a) Así. (b) Que corte también en cuanto la bola se pare en la pala (se apagarían
+    antes los braseros; lo que valen sería casi siempre lo mismo). (c) Que cuenten
+    también los de arriba.
+    Los números son las líneas `mas_brasero` y `tope_brasero`.
+66. **La de las lápidas: ¿cuánto más vale cada una?** Hoy: la primera lápida que se tumba de la fila vale lo normal (250), la segunda el
+    doble y la tercera el triple, y la fila entera vale el doble (5.000). Los escudos
+    de la derecha no cambian. El rumbo no daba cifras: son una propuesta.
+    (a) Así. (b) Otra cantidad: la línea `paso_lapida` para cada lápida y `fila_doble`
+    para la fila entera. (c) Que valga también para los escudos.
+67. **La de la vela: ¿esos 12 segundos acercan la hora?** Hoy: no. Cada fila completa de lápidas o de escudos alarga la vela 12 segundos
+    (sin pasar de su tope), pero la hora solo la acercan las campanadas.
+    (a) Así. (b) Que también cuenten para la hora.
+68. **¿Cómo se distingue un sitio con mejora de una entrada con la campana lista?** Las dos cosas encienden el coro y la catacumba. Hoy: con la campana lista arde la
+    flecha de la entrada (crema y ascua); la mejora es una mancha de luz de otro color
+    en el suelo, que late despacio.
+    (a) Se distingue. (b) Se confunde: hay que cambiarlo.
+    Esto solo se sabe mirándolo.
+69. **¿Hay que decir en algún sitio qué hace cada mejora?** Hoy: en ninguno. Se ve lo que hace (braseros al rojo blanco, huecos de lápida
+    encendidos, una gota que sube por la vela) y nada más. La portada tampoco habla de
+    mejoras.
+    (a) Así, se descubre jugando. (b) Dos o tres palabras al cogerla. (c) Que la
+    portada diga que hay mejoras.
+70. **¿Deberían sonar?** Hoy: coger una mejora y lo que hace cada una no suenan a nada nuevo. El rumbo
+    decía que cada mejora tiene que verse y oírse.
+    (a) Así por ahora. (b) Un sonido al cogerla. (c) Un sonido también para lo que hace
+    cada una (el rumbo proponía «huesos que caen» para la fila de lápidas).
+71. **Las figuras.** Hoy: luces lisas (manchas de color), sin figura. La propuesta decía figuras de
+    cera y avisaba de que se podían recortar para salir antes.
+    (a) Valen las luces. (b) Hacen falta figuras.
+72. **El raíl que hace sonar la campana y enciende los sitios, ¿se lleva ya la mejora?** Hoy: no. Si la primera campanada la das por el coro, el coro se enciende pero hay
+    que volver a completarlo (o completar otro sitio) para llevarse la mejora.
+    (a) Así. (b) Que ese mismo acierto ya se la lleve.
+73. **La mejora, ¿vale ya en el acierto que te la da?** Hoy: no, empieza en el siguiente. La fila de lápidas que te da la de las lápidas
+    se paga como siempre.
+    (a) Así. (b) Que valga ya en ese acierto.
+74. **La fila de lápidas a medias.** Hoy: cuenta. Si al encenderse los sitios ya había lápidas tumbadas, faltan menos
+    para llevarse la mejora. Por eso las lápidas se la llevan casi siempre.
+    (a) Así. (b) Que la fila se levante entera al encenderse los sitios (más justo
+    para los otros dos; sobre vuestras noches, la primera mejora de Fátima habría
+    llegado al 4:23 en vez de al 2:14). (c) Cambiar el tercer sitio por otro.
+75. **La mejora que llevas, ¿se ve en todas las cámaras?** Hoy: se ve junto a la vela del candelero. En las cámaras que no enseñan el
+    candelero, y con la vela en 2D (`[ayuda] vela_2d = true`), no se ve en ningún sitio. (Esto está leído en el código, no visto.)
+    (a) Vale así. (b) Hay que enseñarla también ahí.
+76. **Las fichas junto a la vela solo cambian de color.** ¿Se sabe qué mejora lleváis mirándolas? (a) Sí. (b) No: hace falta figura o letra.
+    Esto solo se sabe mirándolo.
+77. **La cuenta de braseros, ¿empieza al coger la mejora?** Hoy: sí. Los braseros que llevaras seguidos antes de cogerla no cuentan.
+    (a) Así. (b) Que cuenten los de antes.
+78. **Con la vela llena, la de la vela no puede dar nada.** Hoy: la fila no da segundos si no caben, y entonces la gota no sube. Si cabe solo
+    una parte (un segundo de los doce), la gota sube igual que si entraran los doce.
+    (a) Así. (b) Que lo que no quepa se guarde para cuando haya sitio.
+79. **Los tres sitios no cuestan lo mismo, y cada uno se apunta desde una sola pala.** Medido con la bola parada en la pala (un programa, no una mano): el coro y la
+    catacumba salen de un tiro, pero solo desde la pala derecha y con poco margen (unas
+    6 centésimas de segundo); a una lápida es fácil darle, pero solo desde la pala
+    izquierda, y tumbar la fila ENTERA pide dos o tres tiros. Con la bola en la pala
+    izquierda solo hay una mejora a la que apuntar.
+    (a) Vale así. (b) Que para la de las lápidas baste con tumbar UNA (el rumbo decía
+    «el primero al que le des»). (c) Cambiar algún sitio.
+    La medida entera: `C:\dev\cascabel-rumbo\mejoras_18dic\apuntar\INFORME.md`.
+80. **Lo que solo dirán vuestras manos.** ¿Se entiende que se elige dándole con la bola? ¿Se entiende qué hace cada mejora
+    por lo que se ve? ¿Debería pararse la vela mientras hay sitios encendidos? Una
+    prueba que propone la propuesta: cinco minutos «ve a por esta» y cinco «a tu
+    aire», y decir si se nota la diferencia.
+81. **Los segundos de la mejora de la vela, ¿se escriben en pantalla?** Hoy: no. Cuando una fila os da sus segundos solo sube la gota por la vela; no sale
+    un «+12 s» como sale el «−4 s» al perder la bola. Y con la vela en 2D
+    (`[ayuda] vela_2d = true`) no se ve ni la gota. (Lo de la vela en 2D está leído en el código, no visto.)
+    (a) Así. (b) Que salga escrito.
+82. **Las mejoras alargan la noche. ¿Lo queréis así?** Con los jugadores automáticos (un
+    programa, no una mano) y las tres mejoras encendidas, la noche del medio del que
+    juega bien pasa de 15,5 a 18,7 minutos y cumple una hora más en las 6 noches; la del
+    que juega mal, de 8,8 a 10,1 minutos.
+    (a) Así: que una mejora se note en que la noche dura más. (b) Que no la alarguen: se
+    ajustan los números hasta que la noche dure lo de antes. (c) Lo decidimos después de
+    jugarlas.
+
 ## Lo medido antes de que juguéis
 
 Sin manos, con dos jugadores automáticos (un bueno y un torpe). **Son programas,
@@ -1184,7 +1518,68 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
 
 ## Lo que se ha comprobado sin manos
 
-**Lo de la tarde del 17-dic (lo más reciente; lo de antes sigue debajo):**
+**Lo de las mejoras, 18-dic (apagadas; lo de antes sigue debajo):**
+
+- **Las seis comprobaciones**, sobre lo que se entrega (18-dic, de 12:01 a 12:15), con
+  0 fallos: reglas 800.439, sonido 375, escena 512, batería 647 de 647, disco 146 y
+  bocas 160.
+- **Apagadas, la noche es la de siempre.** Comparada con lo que se grabó anoche con
+  el código de antes: una noche de 10 minutos sin manos (2.013 sonidos y 11.092
+  cambios de volumen o tono, iguales uno por uno), 16 noches enteras de los jugadores
+  automáticos (las 16 iguales, 26 datos por noche), los 6.718 sucesos de la noche
+  grabada y las tres noches grabadas de anoche repetidas con las reglas nuevas (0
+  diferencias). 28 ficheros de números con `[mejoras]` tocado: los 26 mal escritos se
+  rechazan, con el aviso y la línea, y los dos válidos se aceptan. Lo hizo un revisor
+  aparte sobre el primer punto de control
+  (`C:\dev\cascabel-rumbo\mejoras_18dic\revision\apagado\`). Después de los arreglos,
+  quien coordina repitió la comparación con el código del juego que se entrega: la
+  noche sin manos (14.970 líneas de sonido, iguales), las 16 noches (iguales salvo la
+  huella), una sesión entera a teclazos (40.302 fotogramas; 14.374 de 14.374 líneas de
+  sonido, y en las grabaciones solo cambian los nueve renglones de los números de las
+  mejoras y la línea de la huella; la comparación deja aparte, además, la línea del azar
+  del sonido del primer fotograma) y la noche grabada de anoche repetida (0
+  diferencias). Salidas:
+  `C:\dev\cascabel-rumbo\mejoras_18dic\cierre\tras_foto2.txt` y `final.txt`.
+- **Encendidas**, otro revisor: dos noches seguidas en la escena de verdad con el
+  jugador automático, 0 errores, 6 ofertas y 5 mejoras apuntadas en la grabación; el
+  número de piezas en pantalla no crece de una noche a otra y la noche siguiente
+  empieza sin heredar nada. Esta revisión fue antes de los últimos arreglos. **Después
+  de los arreglos**: otras cuatro noches en la escena de verdad (dos con los números de
+  serie y dos con la vela en 2D), cortadas a los 5 minutos: 0 errores, las mismas 664
+  piezas en pantalla en todas las tomas, y cada noche acaba sin oferta abierta. Y las
+  tres grabaciones encendidas (seis noches), repetidas con las reglas solas, que ahora
+  comparan también las ofertas y las mejoras: 0 diferencias (6 ofertas y 5 mejoras en
+  cada una). Esa comparación se vio fallar con el código roto a propósito (un sitio que
+  da otra mejora): 57 diferencias.
+- **Los jugadores automáticos con las mejoras encendidas** (16 noches): en «Lo que
+  cambió el 18-dic», «Lo que dicen las medidas».
+- **Los arreglos de después de esa revisión** llevan comprobaciones nuevas en las
+  reglas y en la escena. Se vieron fallar con el código de antes los tres de las
+  reglas (la cuenta de braseros al coger la mejora, la gota con la vela llena, el fin
+  de la noche con una oferta abierta) y, en la escena de verdad, el de las luces que se
+  quedaban detrás del cartel del final (4 luces con el código de antes; ninguna con el
+  de ahora, con el cartel ya puesto). Justo al acabar la noche sí se ve todavía, a
+  veces, un sitio: el programa que vigila la escena lo vio en dos de las cuatro noches
+  de arriba. Para saber cuánto dura se contó fotograma a fotograma en otras tres noches
+  (acaban por el tope de tiempo del jugador automático; 0 errores): en la que acabó con
+  una oferta abierta, un sitio siguió a la vista un fotograma (lo que tarda el dibujo
+  en ponerse al día) y ninguno de los 54 siguientes. Con el código roto a propósito se vieron fallar «otra noche no hereda»,
+  «apagarlas entre dos noches deja la noche de siempre» y «encenderlas entre dos noches
+  funciona»; y en la escena, otras seis de sus doce comprobaciones nuevas (los
+  renglones de la grabación, que otra noche no herede, que al apagarlas no queden ni
+  mejoras ni luces). **La comprobación de «apagadas = lo de antes»** de las reglas
+  compara ahora con una referencia sacada del código de antes de las mejoras (240
+  noches de 400 sucesos; el código de ahora, apagado, da exactamente lo mismo), y se
+  vio fallar con tres roturas a propósito de lo que es común a jugar con y sin mejoras
+  (un golpe que paga de más, una bola perdida que quema de más y un toque que cuenta de
+  más). **La cuenta de lápidas
+  tumbadas de las reglas, contra la mesa de verdad**: 149 golpes mirados en 4 noches,
+  0 desajustes (solo se separa durante el medio segundo que tarda la fila en
+  levantarse).
+- **Apuntar y el examen con fotos**: en «Lo que cambió el 18-dic», con lo que miden
+  y sus pegas (un programa, no una mano).
+
+**Lo de la tarde del 17-dic (lo de antes sigue debajo):**
 
 - **Las seis comprobaciones, con 0 fallos, tras añadir las siete líneas y arreglar lo
   que encontró la revisión**: reglas 800.357, sonido 375, escena 500, batería 647 de
@@ -1371,6 +1766,33 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
 
 ## Lo que no está comprobado
 
+- **Las mejoras (18-dic): nadie las ha jugado, visto moverse ni oído.** Lo que se ve
+  está juzgado sobre diez fotos quietas y por tres lectores que no son personas. La
+  vela en 2D corrió dos noches en la escena de verdad sin un error (un programa); cómo
+  se ve, y las cámaras que no enseñan el candelero, solo están leídos en el código.
+  Dejar la noche con ESC lo mira una comprobación nueva de la escena, pero nadie lo
+  ha visto. Apuntar los tres sitios se midió con un programa: no se sabe cuánto falla
+  una mano de verdad. El trabajo extra que hace el juego con las mejoras apagadas está
+  leído, no medido en tiempo. Dos comprobaciones nuevas de las reglas (que un primer
+  toque que es el alba no abre oferta, y que con `alba_termina = false` el alba la
+  abre) no fallan con el código de antes, porque ya era cierto: valen para que no se
+  rompa, no se vieron en rojo. De las doce comprobaciones nuevas de la escena, cinco no
+  se vieron en rojo: tres miran la oferta (que con las mejoras encendidas la noche
+  empieza con ellas, que el primer toque abre la oferta y se ve, y que el CORO da la de
+  los braseros; eso lo vigilan también las de las reglas, y esas sí se vieron) y dos no
+  tienen que ver con la oferta (que la grabación de una noche apagada no lleve
+  renglones de mejoras, y que las grabaciones de prueba se borren al acabar). **Dejar
+  la noche con ESC**: su
+  comprobación pasa, pero pasa también con el código de antes de los arreglos, porque
+  al volver a la portada las reglas se ponen a cero; o sea, con ESC la oferta ya se
+  apagaba, y las líneas que se añadieron en `una_noche.gd` para cerrar la oferta acabe
+  como acabe la noche no las vigila ninguna de las seis. Donde cuentan es cuando la
+  noche acaba por el tope de tiempo (solo pasa con el jugador automático), y ahí lo
+  único que hay es la cuenta de fotogramas de arriba, que no se repitió con el código
+  de antes. Y la
+  comprobación «apagadas después de una noche encendida, ni una luz» no vigila que el
+  dibujo esconda lo que quedara de la noche anterior (esa noche se deja sin haber
+  cogido nada); sí cae si las mejoras siguen vivas.
 - **Nadie ha jugado, visto moverse ni oído lo nuevo.** El latido, el oro que se
   llena y el que corre a la vela, la onda, el temblor de las flechas y todos los
   sonidos de la campana están comprobados con números, no con ojos ni oídos. **Lo
@@ -1710,6 +2132,45 @@ enchufó en los cinco sitios de siempre: `numeros.cfg`, `CERRADAS` y `EJEMPLOS` 
   ahora) y el (28) (de serie, la primera bola y el aire con el cartel; y con
   `aire_calla_al_final`).
 
+**Lo que añadió el 18-dic** (las mejoras, apagadas; nueve líneas en `[mejoras]` de
+`numeros.cfg`, enchufadas en los mismos cinco sitios que las del 17-dic):
+
+- **`mejoras_noche.gd`** (nuevo): las reglas de las mejoras, sin escena. La oferta, los
+  sitios, qué se coge, la cuenta de braseros seguidos y de lápidas, la vela. Solo existe
+  con `encendidas = true`: `reglas_noche.gd` crea una en `aplicar()` y le cuenta los
+  sucesos; apagadas, `mejoras` es `null` y nada de esto corre. `cerrar()` apaga las luces y
+  vacía la cola al acabar la noche.
+- **`mundo/mejoras.gd`** (nuevo): lo que se ve. Solo dibuja: lee el estado y no lo cambia.
+  Apagadas, `actualizar` sale en su primera línea y no crea ningún nodo. Los colores, los
+  tamaños y el latido están arriba, con su explicación. `mundo_noche.gd` lo carga como
+  los demás módulos.
+- Tocados: `reglas_noche.gd` (crea las mejoras, `_apagar`, `_dar_vela`), `una_noche.gd`
+  (`_conectar_mejoras`, los renglones `n_oferta` y `n_mejora`, `_acabar_tramo` cierra la
+  oferta, la pala avisa con `toca_pala()`), `numeros.gd`, `repetir.gd` (el suceso `toque`
+  y el banco del golpe) y las sondas.
+- **Opciones nuevas de `sonda_noches.gd`** (solo de las pruebas, no del juego, no están en
+  `numeros.cfg`): `--con-mejora=braseros|lapidas|vela` (con `encendidas = true`, esa
+  mejora puesta desde el primer segundo y sin ofertas, para medir cada una por separado;
+  el resumen lo avisa con una línea «OJO»; al juntar ficheros de datos, las noches con
+  una mejora puesta no pisan a las normales) y `--vigilar-lapidas` (en cada golpe de
+  lápida compara la cuenta de las reglas con las lápidas que la mesa tiene tumbadas).
+- **`repetir.gd --cruzar`** compara también cada oferta y cada mejora cogida con lo que
+  apuntó la grabación (renglones `n_oferta` y `n_mejora`), y escribe esas diferencias
+  delante de las demás. No compara cuándo se apagan los sitios que pierden.
+- **La comprobación «apagadas = lo de antes»** de `sonda_reglas.gd`
+  (`_casos_referencia_congelada`) juega 240 noches de 400 sucesos y compara su resumen
+  con `REFERENCIA_ANTES`, que se sacó con el código de antes de las mejoras. Esa
+  constante solo se cambia si alguien cambia las reglas de la noche a propósito; el
+  comentario de encima dice cómo volver a sacarla.
+- **Tres cosas que un repaso dejó dichas y no se tocaron**: `vela_apagada` sale antes de
+  que se cierre la oferta (quien escuche esa señal ve todavía los sitios encendidos); al
+  dejar la noche con ESC las reglas no quedan terminadas: la oferta está cerrada porque
+  al volver a la portada las reglas se ponen a cero, y no se vuelve a abrir porque la
+  escena deja de mandar casi todos los sucesos (el golpe de pala sí sigue llegando
+  detrás de la portada, y hoy solo pone a cero la cuenta de braseros; un suceso nuevo
+  que se conecte a las reglas tiene que mirar `_jugando()`); y una grabación puede llevar el renglón de una oferta
+  que no llegó a verse (se abre y la noche acaba en el mismo golpe).
+
 Fuera de la carpeta se tocan estos ficheros, y con sus valores por defecto no
 cambian nada de lo de siempre: `cripta3d/marcador.gd` (seis variables: cuatro
 quitan la caza, el sello de lugar, la lista corta de teclas y las cuentas de la
@@ -1727,11 +2188,12 @@ otra** (Godot corre de uno en uno), en este orden. Con el código del commit
 escena 463, batería 647 de 647, disco 71 y bocas 160. (La de la escena y la
 batería acaban con «1 con ERROR», a propósito: ver los detalles de abajo.) Con lo
 de la mañana del 11-dic, dieron, todas con 0 fallos: reglas
-800.324, sonido 318, escena 475, batería 647 de 647, disco 109 y bocas 160. **Con lo
-del 17-dic, la última vez** (de 23:50 a 23:57, sobre lo que se entrega; las mismas
-cuentas que de 22:34 a 22:42 y de 22:46 a 22:56), también todas con
-0 fallos: **reglas 800.357, sonido 375, escena 500, batería 647 de 647, disco 109 y
-bocas 160**. (Cuando las cuentas cambien, hay que cambiarlas aquí.)
+800.324, sonido 318, escena 475, batería 647 de 647, disco 109 y bocas 160. Con lo
+del 17-dic (de 23:50 a 23:57), también todas con 0 fallos: reglas 800.357, sonido 375,
+escena 500, batería 647 de 647, disco 109 y bocas 160. **Con lo del 18-dic (las
+mejoras, apagadas), la última vez** (de 12:01 a 12:15, sobre lo que se entrega), todas
+con 0 fallos: **reglas 800.439, sonido 375, escena 512, batería 647 de 647, disco 146
+y bocas 160**. (Cuando las cuentas cambien, hay que cambiarlas aquí.)
 
 ```powershell
 python -X utf8 cripta3d/herramientas/godot3d.py guion res://cripta3d/una_noche/sonda_reglas.gd --tiempo 900 --lineas 0

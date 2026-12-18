@@ -10,7 +10,11 @@ extends SceneTree
 ##                   apuntó: cada toque (`n_toca`: raíl, repique y segundos), cada
 ##                   hora (`n_hora`), el alba (`n_alba`), cuándo se encendió la vela
 ##                   (`n_luz`), cómo iba la vela cada 5 s (`n_vela`) y el final
-##                   (`n_fin`). Es lo que dice si la repetición es fiel. Acaba con
+##                   (`n_fin`); con las mejoras encendidas, también cada oferta
+##                   (`n_oferta`: número, sitios y lo que ofrecen) y cada mejora
+##                   cogida (`n_mejora`: mejora, sitio y número de oferta), en orden
+##                   (sin esos renglones ni mejoras, la salida es la de siempre).
+##                   Es lo que dice si la repetición es fiel. Acaba con
 ##                   «cruce: N noches, D diferencias» y, si alguna grabación no se
 ##                   cruzó (otra huella, sin números, no es de la demo), «, S SIN
 ##                   CRUZAR». Sale con código 1 si hay diferencias o alguna sin
@@ -64,12 +68,16 @@ const TOL_REPIQUE := 1.0
 const MAX_ESCRITAS := 40
 const MOSTRAR_NOCHES := 20
 
-## Los sucesos que mueven las reglas.
+## Los sucesos que mueven las reglas. `toque` (la pala) solo mueve algo con las
+## mejoras encendidas: corta los braseros seguidos.
 const DE_REGLAS := ["bumper", "sling", "diana", "banco", "torno", "plat_in", "r_in", "r_out",
-	"r_fail", "r_dev", "drena", "saque"]
+	"r_fail", "r_dev", "drena", "saque", "toque"]
 
 ## raíl → velocidad de escape, para una entrada apuntada sin su cociente.
 var _escape := {}
+## Al cruzar: las ofertas y las mejoras cogidas comparadas (solo con las mejoras encendidas).
+var _ofertas_cruzadas := 0
+var _mejoras_cruzadas := 0
 
 func _init() -> void:
 	var cruzar := false
@@ -245,11 +253,16 @@ func _aplicar(reglas: ReglasNoche, ev: Array, st: Dictionary) -> void:
 		"saque":
 			reglas.saque()
 			st["saque"] = true
+		"toque":
+			# La pala: solo cuenta con las mejoras encendidas (corta los braseros seguidos).
+			reglas.toca_pala()
 
 static func _golpe(reglas: ReglasNoche, tipo: String, dato: Variant, donde: Vector2) -> void:
 	reglas.pieza = ReglasNoche.clave_de(tipo, dato, donde)
+	reglas.banco_golpe = ReglasNoche.banco_de(tipo, dato)
 	reglas.golpe(tipo)
 	reglas.pieza = ""
+	reglas.banco_golpe = -1
 
 static func _sitio(x: String, y: String) -> Vector2:
 	if x.is_valid_float() and y.is_valid_float():
@@ -363,6 +376,8 @@ func _cruzar(ficheros: PackedStringArray, n_fijo: Numeros, ruta: String, de_cabe
 	# Lo que no se cruzó va en la última línea: «0 diferencias» de nada no es un
 	# cruce bueno.
 	var linea := "cruce: %d noches, %d diferencias" % [noches, difs]
+	if _ofertas_cruzadas > 0 or _mejoras_cruzadas > 0:
+		linea += " (con %d ofertas y %d mejoras cogidas comparadas)" % [_ofertas_cruzadas, _mejoras_cruzadas]
 	if sin_cruzar > 0:
 		linea += ", %d SIN CRUZAR" % sin_cruzar
 	print(linea)
@@ -382,6 +397,16 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 	reglas.hora_cumplida.connect(func(h: int) -> void: horas.append([tic[0], h]))
 	reglas.amanece.connect(func() -> void: albas.append(tic[0]))
 	reglas.vela_encendida.connect(func() -> void: luces.append(tic[0]))
+	# Las mejoras (solo encendidas): cada oferta que se abre y cada mejora que se coge.
+	var ofertas: Array = []    # [número, sitios, mejoras]
+	var cogidas: Array = []    # [mejora, sitio, número de oferta]
+	var m = reglas.mejoras
+	if m != null:
+		m.oferta_abierta.connect(func(num: int) -> void:
+			ofertas.append([num, "+".join(PackedStringArray(m.encendidos.keys())),
+				"+".join(PackedStringArray(m.encendidos.values()))]))
+		m.mejora_cogida.connect(func(mejora: String, sitio: String) -> void:
+			cogidas.append([mejora, sitio, m.ofertas_hechas]))
 
 	var por_tic := {}
 	var k_max := 0
@@ -390,6 +415,8 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 	var g_alba: Array = []
 	var g_luz: Array = []
 	var g_fin: Array = []
+	var g_oferta: Array = []
+	var g_mejora: Array = []
 	var eventos: Array = (tr["eventos"] as Array).duplicate()
 	if not (tr["fin"] as Array).is_empty():
 		eventos.append(tr["fin"])
@@ -410,6 +437,10 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 				g_luz.append(k)
 			"n_fin":
 				g_fin = [k, float(ev[3]), int(ev[4]), str(ev[5]).strip_edges() == "1"]
+			"n_oferta":
+				g_oferta.append([int(ev[3]), str(ev[4]).strip_edges(), str(ev[5]).strip_edges()])
+			"n_mejora":
+				g_mejora.append([str(ev[3]).strip_edges(), str(ev[4]).strip_edges(), int(ev[5])])
 
 	var dif := PackedStringArray()
 	var st := {"saque": true}
@@ -480,6 +511,30 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 				int(g[1]), float(r[0]) / hz, float(g[0]) / hz])
 	_comparar_instantes(dif, "alba", albas, g_alba, hz)
 	_comparar_instantes(dif, "la vela se enciende", luces, g_luz, hz)
+	# --- las mejoras: cada oferta (número, sitios y lo que ofrecen) y cada mejora cogida
+	# (la mejora, el sitio y el número de su oferta), en orden. Sin renglones ni mejoras,
+	# nada (y el renglón de la noche es el de siempre).
+	# Van DELANTE de las demás diferencias: si no, las de la vela (hasta 60 por noche)
+	# las dejan fuera de las MAX_ESCRITAS que se escriben y no se ven.
+	var dif_m := PackedStringArray()
+	for i in maxi(ofertas.size(), g_oferta.size()):
+		if i >= ofertas.size() or i >= g_oferta.size():
+			dif_m.append("oferta %d: %s" % [i + 1, "el juego la apuntó (%s) y la repetición no la abre" % _linea_m(g_oferta[i])
+				if i >= ofertas.size() else "la repetición la abre (%s) y el juego no la apuntó" % _linea_m(ofertas[i])])
+		elif str(ofertas[i]) != str(g_oferta[i]):
+			dif_m.append("oferta %d: la repetición abre %s y el juego apuntó %s" % [i + 1, _linea_m(ofertas[i]),
+				_linea_m(g_oferta[i])])
+	for i in maxi(cogidas.size(), g_mejora.size()):
+		if i >= cogidas.size() or i >= g_mejora.size():
+			dif_m.append("mejora %d: %s" % [i + 1, "el juego apuntó que se cogió (%s) y la repetición no la coge" % _linea_m(g_mejora[i])
+				if i >= cogidas.size() else "la repetición la coge (%s) y el juego no lo apuntó" % _linea_m(cogidas[i])])
+		elif str(cogidas[i]) != str(g_mejora[i]):
+			dif_m.append("mejora %d: la repetición coge %s y el juego apuntó %s" % [i + 1, _linea_m(cogidas[i]),
+				_linea_m(g_mejora[i])])
+	_ofertas_cruzadas += maxi(ofertas.size(), g_oferta.size())
+	_mejoras_cruzadas += maxi(cogidas.size(), g_mejora.size())
+	if not dif_m.is_empty():
+		dif = dif_m + dif
 	# --- el final
 	var como := ""
 	if not g_fin.is_empty():
@@ -502,10 +557,21 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 		if not fin.is_empty():
 			dif.append("final: la repetición apaga la vela a los %.2f s y el juego siguió hasta los %.2f" % [
 				fin[1], float(k_max) / hz])
-	print("  %s: %s · toques %d (grabados %d) · horas %d (grabadas %d) · alba %s · %d «n_vela» comprobados · %d diferencias" % [
+	var de_mejoras := ""
+	if not (ofertas.is_empty() and g_oferta.is_empty() and cogidas.is_empty() and g_mejora.is_empty()):
+		de_mejoras = " · ofertas %d (grabadas %d) · mejoras cogidas %d (grabadas %d)" % [ofertas.size(),
+			g_oferta.size(), cogidas.size(), g_mejora.size()]
+	print("  %s: %s · toques %d (grabados %d) · horas %d (grabadas %d) · alba %s%s · %d «n_vela» comprobados · %d diferencias" % [
 		nombre, como, toques.size(), g_toca.size(), horas.size(), g_hora.size(),
-		"sí" if not albas.is_empty() else "no", velas, dif.size()])
+		"sí" if not albas.is_empty() else "no", de_mejoras, velas, dif.size()])
 	return dif
+
+## Una oferta o una mejora cogida, para los renglones de diferencias.
+static func _linea_m(x: Array) -> String:
+	var t := PackedStringArray()
+	for v: Variant in x:
+		t.append(str(v))
+	return " · ".join(t)
 
 func _comparar_instantes(dif: PackedStringArray, que: String, rep: Array, gra: Array, hz: float) -> void:
 	for i in maxi(rep.size(), gra.size()):

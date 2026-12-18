@@ -39,6 +39,11 @@ extends SceneTree
 ##      con 0 el oro no sale de ella; con 1, mirando al ábside, tampoco quedan sus
 ##      cenefas flotando. El rótulo, solo con true y con disco: dos, junto a sus
 ##      discos y fuera de ellos, a ras de suelo; de serie, ni se crea.
+##  10. LO QUE SE VE DE LAS MEJORAS (`mundo/mejoras.gd`): apagadas, ni un nodo y
+##      el motor dibuja lo mismo; encendidas (estado puesto a mano), los sitios
+##      de la oferta, las fichas junto a la vela, los braseros, los huecos de las
+##      lápidas y el goterón (ver `_mejoras_encendidas`). Con `--capturas=CARPETA`
+##      saca una foto de cada estado.
 ##
 ## Los interruptores se fuerzan con unos números de mentira (no lee los valores
 ## de `numeros.cfg`, que se afinan jugando). Una línea por fallo y, al final,
@@ -549,8 +554,415 @@ func _correr() -> void:
 	mn.noche = r
 	await _segundos(0.5)
 	_comprobar("(7) con la noche de vuelta, los dos", int(disco.call("visibles")) == 2)
+
+	# ---- 10. LAS MEJORAS: apagadas (aún no se han encendido en toda la sonda; va
+	# al final para no mover los tiempos de lo de arriba) y luego encendidas, con un
+	# estado puesto a mano.
+	await _mejoras_apagadas()
+	await _mejoras_encendidas()
 	mn.numeros = buenos
 	_acabar()
+
+# ------------------------------------------------------------ (10) LAS MEJORAS
+#
+## (10) Lo que se ve de las mejoras (`mundo/mejoras.gd`). Apagadas (`noche.mejoras`
+## null, lo de serie): el módulo no ha creado ni un nodo, no cuenta ninguna llamada
+## de dibujo y el motor dibuja lo mismo con él que sin él. Encendidas, con un
+## estado puesto a mano (un `mejoras_noche.gd` de verdad, con sus variables
+## escritas aquí): luz en los sitios encendidos y en ninguno más; la ficha de cada
+## mejora cogida junto a la vela, dentro de la pantalla y sin tapar el cirio ni
+## la bola; los braseros de la nave según la cuenta de seguidos; el hueco de cada
+## lápida tumbada; el goterón que sube por el cirio. Lo esperado va escrito a mano.
+## Con `--capturas=CARPETA`, saca una foto de cada estado.
+const RUTA_MEJORAS_NOCHE := "res://cripta3d/una_noche/mejoras_noche.gd"
+## Los colores de cada mejora, escritos a mano (los de `mundo/mejoras.gd`).
+const COLOR_MEJORA := {
+	"braseros": Vector3(1.0, 0.10, 0.22),
+	"lapidas": Vector3(0.20, 1.0, 0.52),
+	"vela": Vector3(0.62, 0.42, 1.0),
+}
+## Las medidas del candelero escritas a mano: el radio del plato (lo más ancho
+## del cirio) y el alto del plato, en sus unidades.
+const PLATO_R := 0.063
+const PLATO_Y := 0.20
+
+func _mejoras_apagadas() -> void:
+	var mej: Object = mn.get("_mejoras")
+	_comprobar("(10) hay módulo «mejoras»", mej != null and mej.has_method("creados"))
+	if mej == null:
+		return
+	_comprobar("(10) apagadas: las reglas no tienen mejoras (numeros.cfg trae encendidas = false)",
+		r.get("mejoras") == null, str(r.get("mejoras")))
+	# Que la escena se asiente (lo que se enciende o se va en los primeros segundos).
+	await _segundos(3.0)
+	# Lo que se dibuja: las piezas visibles de la escena (cada una, sus llamadas). Las
+	# del motor se imprimen para mirarlas, pero bailan de un cuadro a otro (llamas).
+	var con: Array[int] = []
+	var geo_con := -1
+	for _k in 12:
+		await _cuadros(1)
+		con.append(_llamadas_motor())
+		geo_con = _geometrias(root)
+	# El mismo mundo sin el módulo (no se le llama): lo que se dibujaría sin él.
+	mn.set("_mejoras", null)
+	var sin: Array[int] = []
+	var geo_sin := -1
+	for _k in 12:
+		await _cuadros(1)
+		sin.append(_llamadas_motor())
+		geo_sin = _geometrias(root)
+	mn.set("_mejoras", mej)
+	# Y otra vez con él: si cambia algo con el paso del tiempo, se ve aquí.
+	var geo_otra := -1
+	for _k in 12:
+		await _cuadros(1)
+		geo_otra = _geometrias(root)
+	con.sort()
+	sin.sort()
+	print("sonda_disco: (10) apagadas · piezas visibles con el módulo %d, sin él %d · llamadas del motor (bailan) con %s · sin %s" % [
+		geo_con, geo_sin, str(con), str(sin)])
+	_comprobar("(10) apagadas: el módulo no ha creado ni un nodo", int(mej.call("creados")) == 0,
+		"%d" % int(mej.call("creados")))
+	_comprobar("(10) apagadas: en la escena no hay ni un nodo de las mejoras (ninguno se llama «Mejora…»)",
+		_de_mejoras(root) == 0, "%d" % _de_mejoras(root))
+	_comprobar("(10) apagadas: el módulo no cuenta ninguna llamada de dibujo",
+		int((mej.call("contar") as Dictionary)["llamadas"]) == 0)
+	# (Lo que dibuja el motor con el módulo y sin él se imprime arriba para mirarlo; no
+	# es comprobación: el módulo existe desde que se monta la escena, y lo que hubiera
+	# creado al montar saldría igual en los dos lados. Lo vigilan las tres de arriba.)
+	if geo_con != geo_sin or geo_sin != geo_otra:
+		print("sonda_disco: (10) OJO: las piezas visibles cambian con el tiempo: %d / %d / %d" % [geo_con, geo_sin, geo_otra])
+
+## Las piezas que se dibujan: cada GeometryInstance3D visible del árbol.
+func _geometrias(n: Node) -> int:
+	var k := 1 if (n is GeometryInstance3D and (n as GeometryInstance3D).is_visible_in_tree()) else 0
+	for h in n.get_children():
+		k += _geometrias(h)
+	return k
+
+## Los nodos del árbol cuyo nombre empieza por «Mejora».
+func _de_mejoras(n: Node) -> int:
+	var k := 1 if String(n.name).begins_with("Mejora") else 0
+	for h in n.get_children():
+		k += _de_mejoras(h)
+	return k
+
+func _nodos(n: Node) -> int:
+	var k := 1
+	for h in n.get_children():
+		k += _nodos(h)
+	return k
+
+static func _llamadas_motor() -> int:
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+
+func _carpeta_capturas() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--capturas="):
+			return a.trim_prefix("--capturas=")
+	return ""
+
+func _captura(nombre: String) -> void:
+	var dir := _carpeta_capturas()
+	if dir == "":
+		return
+	var f: Array = await _foto()
+	if f[0] == null:
+		return
+	(f[0] as Image).save_png(dir.path_join(nombre + ".png"))
+
+static func _color_de(mi: MeshInstance3D) -> Vector3:
+	return (mi.material_override as ShaderMaterial).get_shader_parameter("color")
+
+## La claridad media (0..1) de un cuadrado de la imagen alrededor de un punto del
+## mundo, de `lado` unidades del mundo de ancho.
+func _claridad(img: Image, cam: Camera3D, p: Vector3, lado: float) -> float:
+	var c := _en_imagen(img, cam, p)
+	var medio := maxi(int(c.distance_to(_en_imagen(img, cam, p + Vector3(lado * 0.5, 0.0, 0.0)))), 3)
+	var suma := 0.0
+	var n := 0
+	for y in range(int(c.y) - medio, int(c.y) + medio + 1):
+		for x in range(int(c.x) - medio, int(c.x) + medio + 1):
+			if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+				suma += img.get_pixel(x, y).get_luminance()
+				n += 1
+	return suma / maxf(n, 1.0)
+
+## Lo que suma a la imagen una luz del suelo: claridad con ella y, en el cuadro de
+## al lado, escondida a mano.
+func _aporte(mi: MeshInstance3D, lado: float) -> Vector2:
+	var f: Array = await _foto()
+	if f[0] == null:
+		return Vector2(-1.0, -1.0)
+	var con := _claridad(f[0], f[1], mi.global_position, lado)
+	mi.visible = false
+	var g: Array = await _foto()
+	mi.visible = true
+	var sin := _claridad(g[0], g[1], mi.global_position, lado)
+	return Vector2(con, sin)
+
+## Espera a que el latido de los sitios esté arriba.
+func _cresta_sitios(nodos: Dictionary) -> void:
+	var mat := ((nodos["coro"] as Array)[0] as MeshInstance3D).material_override as ShaderMaterial
+	for _i in 200:
+		await _cuadros(1)
+		if float(mat.get_shader_parameter("fuerza")) > 1.5:
+			return
+
+func _mejoras_encendidas() -> void:
+	var mej: Object = mn.get("_mejoras")
+	if mej == null or not ResourceLoader.exists(RUTA_MEJORAS_NOCHE):
+		_comprobar("(10) hay módulo «mejoras» y estado de las mejoras", false)
+		return
+	if not ("mejoras" in r):
+		_comprobar("(10) las reglas tienen la variable «mejoras»", false)
+		return
+	var m: Object = (load(RUTA_MEJORAS_NOCHE) as GDScript).new()
+	sitio = BOLA_NAVE
+	falsos.tabla = {}
+	_campana(0.0, false)
+	r.mejoras = m
+	await _segundos(0.5)
+	_comprobar("(10) encendidas sin oferta: ninguna luz", (mej.call("sitios_vistos") as Dictionary).is_empty()
+		and (mej.call("fichas_vistas") as Array).is_empty() and int(mej.call("huecos_vistos")) == 0
+		and (mej.call("braseros_vistos") as Array).is_empty() and mej.call("goteron") == null,
+		str(mej.call("sitios_vistos")))
+	_comprobar("(10) las luces son lisas: sin sombra, fuera del reflejo",
+		_todas_lisas(mej), "")
+
+	# --- la oferta, con los tres sitios
+	m.encendidos = {"coro": "braseros", "catacumba": "vela", "lapidas": "lapidas"}
+	await _segundos(0.3)
+	var vistos: Dictionary = mej.call("sitios_vistos")
+	_comprobar("(10) oferta de tres: luz en el coro, en la catacumba y en las tres lápidas, y en nada más",
+		vistos == {"coro": 1, "catacumba": 1, "lapidas": 3} and int(mej.call("huecos_vistos")) == 0
+		and (mej.call("fichas_vistas") as Array).is_empty() and (mej.call("braseros_vistos") as Array).is_empty(),
+		str(vistos))
+	var nodos: Dictionary = mej.call("nodos_sitio")
+	var colores_bien := true
+	for s: String in ["coro", "catacumba", "lapidas"]:
+		for mi: MeshInstance3D in nodos.get(s, []):
+			if _color_de(mi) != COLOR_MEJORA[m.encendidos[s]]:
+				colores_bien = false
+	_comprobar("(10) cada sitio, del color de la mejora que ofrece", colores_bien)
+	# Dónde: el aro del coro junto a la boca del raíl «estacion», el de la catacumba
+	# junto a la de «gusano» (a menos de 60 px de mesa) y cada charco en su lápida.
+	var cerca := true
+	for par: Array in [["coro", "estacion"], ["catacumba", "gusano"]]:
+		var aro: MeshInstance3D = (nodos[par[0]] as Array)[0]
+		var boca := Vector2.ZERO
+		for rr in inst.mesa.rampas:
+			if rr.nombre == par[1]:
+				boca = rr.puntos[0]
+		var en := Vector2(aro.global_position.x, aro.global_position.z) / Nucleo.E
+		if en.distance_to(boca) > 60.0:
+			cerca = false
+	var charcos: Array = nodos["lapidas"]
+	for k in charcos.size():
+		var c: Vector2 = inst.mesa.bancos[0][k].centro()
+		var mi: MeshInstance3D = charcos[k]
+		if Vector2(mi.global_position.x, mi.global_position.z).distance_to(c * Nucleo.E) > 0.02:
+			cerca = false
+	_comprobar("(10) cada luz en su sitio (junto a su boca, al pie de su lápida)", cerca)
+	# Y salen en la pantalla: con la vista de jugar, cada una suma luz a la imagen.
+	# (Se miran en lo alto del latido: el módulo pinta cada cuadro, así que para
+	# quitarlas se cierra la oferta, no se esconden a mano.)
+	var cam: Camera3D = mn.get("_candelero").get("_cam")
+	var todas_se_ven := true
+	var detalle := ""
+	await _cresta_sitios(nodos)
+	var foto_con: Array = await _foto()
+	var oferta: Dictionary = m.encendidos
+	m.encendidos = {}
+	await _cuadros(1)
+	var foto_sin: Array = await _foto()
+	m.encendidos = oferta
+	await _cuadros(1)
+	for s: String in ["coro", "catacumba", "lapidas"]:
+		for mi: MeshInstance3D in nodos[s]:
+			var en_pantalla := cam != null and cam.is_position_in_frustum(mi.global_position)
+			var lado := float((mi.mesh as PlaneMesh).size.x)
+			var a := Vector2(_claridad(foto_con[0], foto_con[1], mi.global_position, lado),
+				_claridad(foto_sin[0], foto_sin[1], mi.global_position, lado))
+			detalle += "%s %.3f/%.3f · " % [s, a.x, a.y]
+			if not en_pantalla or a.x - a.y < 0.02:
+				todas_se_ven = false
+	print("sonda_disco: (10) luz de cada sitio (con / sin) · " + detalle)
+	_comprobar("(10) oferta: cada sitio encendido está en la pantalla y luce en ella", todas_se_ven, detalle)
+	await _captura("01_oferta_tres_sitios")
+	# Late despacio: cambia, y no a la vez que el disco armado.
+	var lates: Array[float] = []
+	for _k in 60:
+		await _cuadros(2)
+		lates.append(float(((nodos["coro"] as Array)[0].material_override as ShaderMaterial).get_shader_parameter("fuerza")))
+	_comprobar("(10) los sitios laten", lates.max() - lates.min() > 0.3, "%.2f a %.2f" % [lates.min(), lates.max()])
+	# Con la campana armada a la vez (las bocas arden en ascua): las luces siguen ahí
+	# con su color, que no es el del ascua.
+	_campana(1.0, true)
+	await _segundos(1.5)
+	vistos = mej.call("sitios_vistos")
+	_comprobar("(10) oferta y campana armada: siguen los tres sitios, con su color",
+		vistos == {"coro": 1, "catacumba": 1, "lapidas": 3}
+		and _color_de((nodos["coro"] as Array)[0]) == COLOR_MEJORA["braseros"], str(vistos))
+	await _captura("02_oferta_y_campana_armada")
+	_campana(0.0, false)
+	await _segundos(1.0)
+	# Oferta de uno: solo ese sitio.
+	m.encendidos = {"catacumba": "vela"}
+	await _cuadros(2)
+	vistos = mej.call("sitios_vistos")
+	_comprobar("(10) oferta de uno: solo la catacumba", vistos == {"catacumba": 1}, str(vistos))
+	m.encendidos = {}
+	await _cuadros(2)
+	_comprobar("(10) sin oferta: ningún sitio", (mej.call("sitios_vistos") as Dictionary).is_empty())
+
+	# --- las mejoras cogidas, junto a la vela
+	var cand: Object = mn.get("_candelero")
+	var caja: Rect2 = mn.candelero_en_pantalla()
+	for cuantas in [1, 2, 3]:
+		var lista: Array[String] = []
+		for k in cuantas:
+			lista.append(["braseros", "vela", "lapidas"][k])
+		m.cogidas = lista
+		await _cuadros(3)
+		var fichas: Array = mej.call("fichas_vistas")
+		_comprobar("(10) con %d cogidas, %d fichas" % [cuantas, cuantas], fichas.size() == cuantas, "%d" % fichas.size())
+		var bien: bool = fichas.size() == cuantas
+		var det := ""
+		var x_antes := -1.0
+		var bola_px := cam.unproject_position(mn.posicion_bola(inst.mesa.bola_en_peligro())) if cam != null else Vector2(-1e6, -1e6)
+		var tam_px := cam.get_viewport().get_visible_rect().size if cam != null else Vector2.ONE
+		for k in fichas.size():
+			var fi: MeshInstance3D = fichas[k]
+			# En el marco del candelero: a la derecha del plato, por encima de él.
+			var local := fi.position
+			var medio := float((fi.mesh as QuadMesh).size.x) * 0.5
+			var px := cam.unproject_position(fi.global_position) if cam != null else Vector2(-1.0, -1.0)
+			var fr := px / tam_px
+			det += "ficha %d: marco (%.3f, %.3f) · pantalla (%.3f, %.3f) · " % [k, local.x, local.y, fr.x, fr.y]
+			if local.x - medio <= PLATO_R or local.y - medio <= PLATO_Y:
+				bien = false
+			if fr.x < 0.0 or fr.x > 1.0 or fr.y < 0.0 or fr.y > 1.0 or not caja.grow(0.002).has_point(fr):
+				bien = false
+			if px.distance_to(bola_px) < 0.1 * tam_px.y:
+				bien = false
+			if px.x <= x_antes:
+				bien = false
+			x_antes = px.x
+			if _color_de(fi) != COLOR_MEJORA[lista[k]]:
+				bien = false
+		print("sonda_disco: (10) %s" % det)
+		_comprobar("(10) con %d cogidas: en fila (la más antigua a la izquierda), de su color, dentro de la pantalla y de la caja del candelero, sin tapar el cirio ni la bola" % cuantas,
+			bien, det)
+		await _captura("03_cogidas_%d" % cuantas)
+	_comprobar("(10) las fichas van colgadas del candelero (se mueven con él)",
+		(mej.call("fichas_vistas") as Array).size() == 3
+		and ((mej.call("fichas_vistas") as Array)[0] as Node).get_parent() == (cand.get("_mios") as Array)[0])
+	# (La escena vuelve a enseñar el candelero cada cuadro: se mira en el mismo.)
+	mn.ver_candelero(false)
+	var escondidas: bool = (mej.call("fichas_vistas") as Array).is_empty()
+	mn.ver_candelero(true)
+	_comprobar("(10) con el candelero escondido, las fichas tampoco se ven", escondidas)
+	await _cuadros(2)
+
+	# --- los braseros de la nave, según la cuenta de seguidos
+	m.cogidas = _lista(["braseros"])
+	var piezas: Object = mn.modulo("piezas")
+	var brs: Array = []
+	for s: Dictionary in piezas.get("_braseros"):
+		if (s["centro"] as Vector2).y > 570.0:
+			brs.append(s)
+	_comprobar("(10) hay tres braseros en la nave", brs.size() == 3, "%d" % brs.size())
+	var colores: Array[Vector3] = []
+	var energias: Array[float] = []
+	for racha in [0, 3, 9]:
+		m.racha_braseros = racha
+		await _cuadros(3)
+		var bv: Array = mej.call("braseros_vistos")
+		var energia := 0.0
+		for s: Dictionary in brs:
+			energia = maxf(energia, float((s["ascua"] as ShaderMaterial).get_shader_parameter("energia")))
+		print("sonda_disco: (10) braseros con %d seguidos · luces %d · ascua %.2f" % [racha, bv.size(), energia])
+		energias.append(energia)
+		if racha == 0:
+			# La bola está clavada: ningún golpe, el ascua en reposo (2,4).
+			_comprobar("(10) braseros con 0 seguidos: nada encendido y el ascua en reposo",
+				bv.is_empty() and absf(energia - 2.4) < 0.01, "%d luces · ascua %.2f" % [bv.size(), energia])
+		else:
+			_comprobar("(10) braseros con %d seguidos: los tres encendidos, y el ascua más fuerte" % racha,
+				bv.size() == 3 and energia > energias[energias.size() - 2] + 1.0,
+				"%d luces · ascua %s" % [bv.size(), str(energias)])
+			colores.append(_color_de(bv[0]))
+		await _captura("04_braseros_%d_seguidos" % racha)
+	_comprobar("(10) con 9 seguidos, más blanco que con 3 (más azul y verde en su color)",
+		colores.size() == 2 and colores[1].y > colores[0].y + 0.2 and colores[1].z > colores[0].z + 0.2,
+		str(colores))
+	m.racha_braseros = 0
+	await _cuadros(2)
+	_comprobar("(10) braseros: al tocar pala (cuenta a 0) se apagan", (mej.call("braseros_vistos") as Array).is_empty())
+	m.cogidas = _lista([])
+	m.racha_braseros = 6
+	await _cuadros(2)
+	_comprobar("(10) braseros: sin la mejora, la cuenta no enciende nada", (mej.call("braseros_vistos") as Array).is_empty())
+	m.racha_braseros = 0
+
+	# --- los huecos de las lápidas tumbadas
+	var lapidas: Array = inst.mesa.bancos[0]
+	lapidas[0].activo = false
+	lapidas[2].activo = false
+	await _cuadros(2)
+	_comprobar("(10) huecos: sin la mejora de las lápidas, ninguno", int(mej.call("huecos_vistos")) == 0)
+	m.cogidas = _lista(["lapidas"])
+	await _segundos(0.6)
+	_comprobar("(10) huecos: con la mejora, uno por lápida tumbada (dos de tres)", int(mej.call("huecos_vistos")) == 2,
+		"%d" % int(mej.call("huecos_vistos")))
+	await _captura("05_huecos_dos_lapidas")
+	lapidas[0].activo = true
+	lapidas[2].activo = true
+	await _cuadros(2)
+	_comprobar("(10) huecos: levantadas, ninguno", int(mej.call("huecos_vistos")) == 0)
+
+	# --- el goterón
+	m.cogidas = _lista(["vela"])
+	await _cuadros(2)
+	_comprobar("(10) goterón: no hay sin que una fila dé vela", mej.call("goteron") == null)
+	m.velas_dadas += 1
+	await _segundos(0.25)
+	var g1: MeshInstance3D = mej.call("goteron")
+	var y1 := g1.position.y if g1 != null else -1.0
+	await _segundos(0.35)
+	var g2: MeshInstance3D = mej.call("goteron")
+	var y2 := g2.position.y if g2 != null else -1.0
+	await _captura("06_goteron_a_medio_subir")
+	_comprobar("(10) goterón: sale al dar vela una fila y sube por el cirio, por encima del plato",
+		g1 != null and g2 != null and y2 > y1 + 0.02 and y1 > PLATO_Y and g1.get_parent() == (cand.get("_mios") as Array)[0]
+		and _color_de(g1) == COLOR_MEJORA["vela"], "%.3f → %.3f" % [y1, y2])
+	await _segundos(1.5)
+	_comprobar("(10) goterón: acaba y se va", mej.call("goteron") == null)
+
+	# --- y al apagarlas otra vez, nada a la vista
+	m.encendidos = {"coro": "braseros", "lapidas": "lapidas"}
+	m.cogidas = _lista(["vela", "braseros"])
+	m.racha_braseros = 4
+	await _cuadros(2)
+	r.mejoras = null
+	await _cuadros(2)
+	_comprobar("(10) apagadas otra vez: ninguna luz de las mejoras a la vista",
+		int((mej.call("contar") as Dictionary)["llamadas"]) == 0, str(mej.call("contar")))
+
+static func _lista(a: Array) -> Array[String]:
+	var l: Array[String] = []
+	for x in a:
+		l.append(str(x))
+	return l
+
+func _todas_lisas(mej: Object) -> bool:
+	for gi: GeometryInstance3D in mej.get("_mios"):
+		if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or gi.layers != Nucleo.CAPA_SIN_REFLEJO:
+			return false
+		if gi.get_child_count() > 0:
+			return false
+	return true
 
 ## (9) `[sala] campana_grande` (2 entera, 1 apagada, 0 fuera) y `[sala]
 ## rotulo_campana`. Con la campana ARMADA, que es cuando la entera se ladea, tiembla
