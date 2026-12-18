@@ -134,6 +134,11 @@ const CHORRO_TRAS_S := 0.5
 const AGACHE_S := 0.4
 const AGACHE_VUELTA_S := 0.4
 const CAMPANADAS: Array[String] = ["campanada_chica", "campanada_mediana", "campanada_grande"]
+## Con `agache_hora` (17-dic), estos también agachan, con el mismo agache y los mismos tiempos.
+const AGACHAN_CON_HORA: Array[String] = ["hora", "alba"]
+## Con `aire_calla_al_final` (17-dic): lo que tarda el aire en callar del todo (s), bajando
+## en línea recta de su volumen a nada. Elegido aquí, sin oírlo.
+const FUNDIDO_AIRE_S := 1.0
 ## LOS DE LA MESA (paso 4). Solo suenan con `cripta` y `mesa_cripta`.
 const MESA_CRIPTA: Array[String] = ["rail_entrar", "saque", "sumidero", "brasero_sin_nota",
 	"incensario_sin_nota", "brasero_afinado_re4", "brasero_afinado_la4", "brasero_afinado_fa4",
@@ -238,6 +243,19 @@ var tope_rafaga := 3
 ## nombre. Para las sondas.
 var saltados := 0
 var saltados_por: Dictionary = {}
+## `[sonido]` de numeros.cfg, las opciones del 17-dic. Todas en false de serie, que deja
+## el sonido como estaba; el juego las pone desde el fichero.
+## `agache_hora`: el golpe de la hora y el alba también agachan la mesa (como una campanada).
+var agache_hora := false
+## `aire_calla_al_final`: la escena pide el aire en false con el cartel del final, y aquí se
+## funde en `FUNDIDO_AIRE_S` en vez de cortarse.
+var aire_calla_al_final := false
+## `primera_bola_suena`, `dianas_sueltas` y `campanada_por_valor`: los mira la escena
+## (`una_noche.gd`), que es quien sabe cuándo sale la primera bola, qué diana es y lo que
+## vale el toque. Aquí solo se guardan.
+var primera_bola_suena := false
+var dianas_sueltas := false
+var campanada_por_valor := false
 
 var _nuevos: Dictionary = {}
 var _propios_noche: Dictionary = {}
@@ -288,6 +306,8 @@ var _t_pieza: Dictionary = {}
 var _rafaga: Array[float] = []
 var _v_aire: AudioStreamPlayer = null
 var _v_llama: AudioStreamPlayer = null
+## Lo que lleva fundiéndose el aire (s); −1 si no se funde (`aire_calla_al_final`).
+var _t_fundido_aire := -1.0
 
 func _ready() -> void:
 	super()
@@ -487,12 +507,25 @@ func _sonar_mesa(nombre: String, pieza: String) -> void:
 ## `llama`, si toca la llama (la vela encendida). Suenan solo con `cripta` y `mesa_cripta`
 ## y fuera de la portada (`mudo`); lo que no toca, se para. En pausa no se mira (la pausa
 ## ya los tiene parados donde iban).
+##
+## El aire, pedido en false con el sonido activo (solo pasa con `aire_calla_al_final`, en el
+## cartel del final: de serie la escena lo pide siempre en true), no se corta: se funde en
+## `FUNDIDO_AIRE_S` (`_process`) y luego se para. Pedido otra vez en true, vuelve entero.
 func mirar_sala(aire: bool, llama: bool) -> void:
 	if _pausado:
 		return
 	var activo := cripta and mesa_cripta and not mudo
-	_bucle(_v_aire, "aire_sala_bucle", activo and aire)
+	if activo and not aire and _v_aire != null and _v_aire.playing:
+		if _t_fundido_aire < 0.0:
+			_t_fundido_aire = 0.0
+	else:
+		_t_fundido_aire = -1.0
+		_bucle(_v_aire, "aire_sala_bucle", activo and aire)
 	_bucle(_v_llama, "llama_bucle", activo and llama)
+
+## ¿Se está fundiendo el aire? Para las sondas.
+func aire_fundiendo() -> bool:
+	return _t_fundido_aire >= 0.0
 
 func _bucle(v: AudioStreamPlayer, nombre: String, quiere: bool) -> void:
 	if v == null:
@@ -546,8 +579,9 @@ func _sonar_nuevo(nombre: String, tono_extra: float, mas_db: float = 0.0) -> voi
 	v.pitch_scale = clampf(base * clampf(tono_extra, TONO_MIN, TONO_MAX), TONO_MIN, TONO_MAX)
 	v.play()
 	_apuntar(nombre)
-	# Con `cripta`, una campanada que arranca agacha los golpes de la mesa.
-	if cripta and nombre in CAMPANADAS:
+	# Con `cripta`, una campanada que arranca agacha los golpes de la mesa; con
+	# `agache_hora`, también el golpe de la hora y el alba.
+	if cripta and (nombre in CAMPANADAS or (agache_hora and nombre in AGACHAN_CON_HORA)):
 		_t_agache = 0.0
 		_agachar_mesa()
 
@@ -720,6 +754,7 @@ func callar_todo() -> void:
 	_t_granos = -1.0
 	_t_pieza.clear()
 	_rafaga.clear()
+	_t_fundido_aire = -1.0
 	if _t_agache >= 0.0:
 		_t_agache = -1.0
 		_agachar_mesa()
@@ -767,6 +802,16 @@ func _process(delta: float) -> void:
 		if _t_agache > AGACHE_S + AGACHE_VUELTA_S:
 			_t_agache = -1.0
 		_agachar_mesa()
+	# El aire que se funde (`aire_calla_al_final`): de su volumen a nada, y se para.
+	if _t_fundido_aire >= 0.0:
+		_t_fundido_aire += delta
+		if _v_aire == null or not _v_aire.playing or _t_fundido_aire >= FUNDIDO_AIRE_S - 1.0e-6:
+			if _v_aire != null:
+				_v_aire.stop()
+			_t_fundido_aire = -1.0
+		else:
+			_v_aire.volume_db = _db_mesa("aire_sala_bucle") \
+				+ linear_to_db(1.0 - _t_fundido_aire / FUNDIDO_AIRE_S)
 	# El chorro, a su medio segundo.
 	if _chorro_pendiente != "":
 		_chorro_espera -= delta

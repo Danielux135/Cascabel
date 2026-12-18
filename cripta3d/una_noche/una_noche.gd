@@ -202,6 +202,22 @@ var _espera_en := -1
 ## Lo que ha pasado desde la última tecla de empezar en ese cartel, o desde que se
 ## abrió la espera (s).
 var _t_espera := 0.0
+## LA ESPERA AL LLEGAR A LA PORTADA (`[ayuda] espera_portada`, de serie 0 = no hay). La
+## D es también la pala derecha: quien se sienta y prueba la pala empezaba una noche
+## como DANIEL. La portada no hace caso a las teclas de empezar (D, F, O, ENTER) hasta
+## que lleva `_espera_portada` segundos a la vista, contados desde que se llegó a ella
+## (`_ir_a_quien`: al abrir, al acabar la noche, al dejarla) y SIN reabrirse con cada
+## pulsación. Va en el mismo sitio que la espera del aviso (`_tecla_tragada`), y las
+## dos a la vez: una tecla se traga si la traga cualquiera de las dos, así que manda la
+## que acabe más tarde (no se suman ni se pisan). Una tecla tragada por esta también
+## reabre la del aviso, si corre (la del aviso pide su rato sin pulsar). ESC, la P, las
+## teclas de mirar y Alt + F4 no pasan por aquí. Sin manos, no espera.
+var _espera_portada := 0.0
+## Lo que lleva la portada a la vista desde que se llegó a ella (s).
+var _t_portada := 0.0
+## `[ayuda] mejores_de_ahora`: la portada cuenta solo las noches jugadas con la huella
+## de los números de ahora (`_huellas_de_ahora`). false (de serie): todas, como antes.
+var _mejores_de_ahora := false
 
 # --- récords y pistas
 var _records: Dictionary = {}
@@ -395,6 +411,28 @@ func _tecla_tragada() -> bool:
 	_espera_en = -1
 	return false
 
+## ¿La portada acaba de salir y todavía no hace caso a las teclas de empezar?
+## (`[ayuda] espera_portada`.) No cambia nada: solo mira. Con 0, nunca; sin manos,
+## nunca. El mismo margen de redondeo que `_tecla_tragada`.
+func _portada_recien_llegada() -> bool:
+	return not _automatico and _estado == Estado.QUIEN and _espera_portada > 0.0 \
+		and _t_portada + 1.0e-4 < _espera_portada
+
+## Las huellas de las noches que cuentan para las mejores de la portada con
+## `[ayuda] mejores_de_ahora`: la de los números de ahora con esa línea en false Y en
+## true (encenderla o apagarla cambia la huella, y no por eso son otros números).
+## Vacía si está apagada o no hay números buenos: entonces `Records.leer` es el de antes.
+func _huellas_de_ahora() -> PackedStringArray:
+	if not _mejores_de_ahora or not _hay_numeros():
+		return PackedStringArray()
+	return PackedStringArray([_num.huella_con({"ayuda.mejores_de_ahora": false}),
+		_num.huella_con({"ayuda.mejores_de_ahora": true})])
+
+## Las mejores noches de las grabaciones (`records.gd`), con las huellas de ahora si
+## `[ayuda] mejores_de_ahora` está encendida.
+func _leer_records() -> Dictionary:
+	return Records.leer(_dir_registro, _huellas_de_ahora())
+
 ## Los párrafos `p` con el del error detrás, si hay error. Una copia: los de la
 ## noche se guardan aparte sin tocar.
 func _con_error(p: PackedStringArray, error: String) -> PackedStringArray:
@@ -416,6 +454,8 @@ func _aplicar_numeros() -> void:
 	_pistas_noches = int(_num.dame("ayuda", "pistas_noches", _pistas_noches))
 	_pistas_campana = bool(_num.dame("ayuda", "pistas_campana", _pistas_campana))
 	_vela_2d = bool(_num.dame("ayuda", "vela_2d", _vela_2d))
+	_espera_portada = float(_num.dame("ayuda", "espera_portada", _espera_portada))
+	_mejores_de_ahora = bool(_num.dame("ayuda", "mejores_de_ahora", _mejores_de_ahora))
 	_letrero_campana = bool(_num.dame("pantalla", "letrero_campana", _letrero_campana))
 	_segundos_vela = bool(_num.dame("pantalla", "segundos_vela", _segundos_vela))
 	if marcador != null:
@@ -443,6 +483,12 @@ func _aplicar_numeros() -> void:
 		_son.pala_db = float(_num.dame("sonido", "pala_db", _son.pala_db))
 		_son.sala_db = float(_num.dame("sonido", "sala_db", _son.sala_db))
 		_son.tope_rafaga = int(_num.dame("sonido", "tope_rafaga", _son.tope_rafaga))
+		# Las cinco opciones del 17-dic, en false de serie (el sonido de antes).
+		_son.agache_hora = bool(_num.dame("sonido", "agache_hora", _son.agache_hora))
+		_son.aire_calla_al_final = bool(_num.dame("sonido", "aire_calla_al_final", _son.aire_calla_al_final))
+		_son.primera_bola_suena = bool(_num.dame("sonido", "primera_bola_suena", _son.primera_bola_suena))
+		_son.dianas_sueltas = bool(_num.dame("sonido", "dianas_sueltas", _son.dianas_sueltas))
+		_son.campanada_por_valor = bool(_num.dame("sonido", "campanada_por_valor", _son.campanada_por_valor))
 
 # ------------------------------------------------------- la escena de siempre
 
@@ -528,9 +574,10 @@ func _conectar_prueba() -> void:
 		_golpe_mesa("goma", "goma@izq" if q.x < MITAD_MESA_X else "goma@der"))
 	mesa.poste_golpeado.connect(func(q: Vector2, _f: float) -> void:
 		_golpe_mesa("poste", "poste@%d" % _cercano(mesa.postes, q)))
-	# Las dianas comparten la clave de los 70 ms con su banco entero (no cada una la suya).
-	mesa.target_abatido.connect(func(_q: Vector2, banco: int) -> void:
-		_golpe_mesa(PIEZA_DE_BANCO.get(_clave_banco(banco), "lapida"), "banco@%d" % banco))
+	# Las dianas comparten la clave de los 70 ms con su banco entero (no cada una la suya);
+	# con `[sonido] dianas_sueltas` (17-dic), cada una la suya (`_clave_diana`).
+	mesa.target_abatido.connect(func(q: Vector2, banco: int) -> void:
+		_golpe_mesa(PIEZA_DE_BANCO.get(_clave_banco(banco), "lapida"), _clave_diana(q, banco)))
 	mesa.girador_girado.connect(func(_q: Vector2, i: int, _f: float) -> void:
 		_golpe_mesa("torno", "torno@%d" % i))
 	mesa.platillo_capturado.connect(func(_q: Vector2, i: int) -> void:
@@ -578,6 +625,21 @@ func _al_cumplir(n: int) -> void:
 func _golpe_mesa(nombre: String, pieza: String) -> void:
 	if _son != null:
 		_son.golpe_mesa(nombre, pieza)
+
+## La clave de los 70 ms de una diana abatida en `q` (el centro de la diana, que es lo que
+## manda la mesa) del banco `banco`: la del banco entero («banco@N», de serie) o, con
+## `[sonido] dianas_sueltas`, la de esa diana sola («diana@K», K su número en `mesa.targets`).
+func _clave_diana(q: Vector2, banco: int) -> String:
+	if _son == null or not _son.dianas_sueltas:
+		return "banco@%d" % banco
+	var mejor := -1
+	var d_mejor := INF
+	for k in mesa.targets.size():
+		var d := mesa.targets[k].centro().distance_squared_to(q)
+		if d < d_mejor:
+			d_mejor = d
+			mejor = k
+	return "diana@%d" % mejor
 
 ## Un bumper: BRASERO abajo e INCENSARIO arriba (la misma raya que las reglas,
 ## `ReglasNoche.clave_de`), cada uno con su número (0, 1, 2) para los afinados.
@@ -634,17 +696,29 @@ func _al_tocar(rail: String, soltado: float, segundos: float) -> void:
 	if not _es_noche():
 		return
 	if not con_hora and _son != null:
-		_son.campanada(segundos)
+		var de_oido := _segundos_de_oido(soltado, segundos)
+		_son.campanada(de_oido)
 		# Con `[sonido] cripta`, el chorro de cascabeles medio segundo después, en la
 		# talla de la campanada. Un toque que cumple la hora no da campanada suelta, ni
 		# chorro: suena como el 7-dic.
-		_son.chorro(segundos)
+		_son.chorro(de_oido)
 	if _mundo_n != null:
 		_mundo_n.toque(segundos)
 	_pista(PISTA_TOQUE)
 	# Si el toque ha encendido un ánima (o ha cumplido la hora), se dice qué son.
 	if con_hora or _animas_que_faltan() < ANIMAS:
 		_pista(PISTA_ANIMA)
+
+## Los segundos por los que suenan la campanada y el chorro de un toque SIN hora: los que
+## entraron en la vela (`segundos`, de serie) o, con `[sonido] campanada_por_valor`
+## (17-dic) y la vela en su tope tras el toque, lo que valía el toque entero. Sin hora el
+## precio no cambia con el toque, así que lo que valía es `soltado / precio` (la misma
+## cuenta que `noche.gd::_tocar`, antes del tope). La vela no se toca: solo el oído.
+func _segundos_de_oido(soltado: float, segundos: float) -> float:
+	if _son == null or not _son.campanada_por_valor or not _noche.con_vela \
+			or _noche.vela < _noche.vela_tope or not (_noche.precio > 0.0):
+		return segundos
+	return maxf(segundos, soltado / _noche.precio)
 
 ## Los avisos de la prueba y de la escena de siempre no salen: aquí hablan la
 ## sala, el sonido y, en las primeras noches, las pistas.
@@ -901,6 +975,9 @@ func _process(delta: float) -> void:
 	# llegar) corre con el reloj del juego.
 	if _espera_en >= 0:
 		_t_espera += delta
+	# Y la de llegar a la portada (`[ayuda] espera_portada`), con el mismo reloj.
+	if _estado == Estado.QUIEN:
+		_t_portada += delta
 	if _vista == null:
 		return
 	var plana := _vela_plana()
@@ -926,9 +1003,9 @@ func _process(delta: float) -> void:
 		_son.mirar_campana(_es_noche() and _noche.armada and not _noche.terminada,
 			_noche.en_saque, _bola_arriba(), delta)
 		# El aire de la sala y la llama (`mesa_cripta`): también se preguntan cada
-		# fotograma. El aire, siempre (en la portada el sonido está mudo); la llama, con
-		# la vela encendida.
-		_son.mirar_sala(true, _es_noche() and _noche.encendida and not _noche.terminada)
+		# fotograma. El aire, siempre (en la portada el sonido está mudo; con
+		# `aire_calla_al_final`, no en el cartel del final); la llama, con la vela encendida.
+		_son.mirar_sala(_aire_de_sala(), _es_noche() and _noche.encendida and not _noche.terminada)
 	# El pie de la campana deja de nombrar el raíl un poco después de salir de él.
 	if _rail_pie != "" and not _rail_dentro:
 		_rail_t += delta
@@ -1003,6 +1080,13 @@ func _process(delta: float) -> void:
 				print("UNA NOCHE: cartel de fin (%s)" % _fin_titulo)
 		if _t_fin >= _fin_apagado + _fin_espera:
 			_fin_corre = false
+
+## ¿Pide la escena el aire de la sala? Siempre, salvo con `[sonido] aire_calla_al_final`
+## (17-dic) y el cartel del final en pantalla (el de la noche acabada, con o sin aviso de
+## error): entonces no, y el sonido lo funde. Al empezar otra noche el estado deja de ser
+## FIN y el aire vuelve.
+func _aire_de_sala() -> bool:
+	return not (_son != null and _son.aire_calla_al_final and _estado == Estado.FIN and _fin_cartel)
 
 ## Sin `[pantalla] segundos_vela` no salen los «+N s» ni los «−N s» junto a la vela
 ## (la prueba de manos los saca sola y no tiene interruptor: aquí se quitan nada más
@@ -1088,6 +1172,8 @@ func _ir_a_quien() -> void:
 	var t_antes := _t_espera
 	_estado = Estado.QUIEN
 	_espera_en = -1
+	# Se llega a la portada: su espera al llegar (`[ayuda] espera_portada`) cuenta desde aquí.
+	_t_portada = 0.0
 	_sesion = ""
 	_anular_fin()
 	_pistas_cola.clear()
@@ -1098,7 +1184,7 @@ func _ir_a_quien() -> void:
 	# Si la portada va a esperar se mira AQUÍ, recién releído el fichero y antes de
 	# pintarla: al pintarla, su error queda apuntado como dicho.
 	var espera := _espera_de_la_portada(espera_antes, t_antes)
-	_records = Records.leer(_dir_registro)
+	_records = _leer_records()
 	# La noche, como antes de empezar: el candelero, apagado.
 	_reglas.reiniciar()
 	_carga_antes = 0.0
@@ -1139,7 +1225,11 @@ func _mostrar_portada() -> void:
 	var horas_alba := int(_num.dame("horas", "horas_alba", float(_noche.horas_alba)))
 	# Lo primero, el texto de `portada.txt` (el gesto y la meta, con la hora del alba).
 	var parrafos := _portada_parrafos(horas_alba)
-	var personas: Dictionary = _records.get("personas", {})
+	# Con `[ayuda] mejores_de_ahora`, solo las noches con la huella de ahora (si los
+	# récords se leyeron sin ellas, ninguna: mejor nada que mezclar). La ENTER de abajo
+	# («JUGAR COMO…») sale de todas, como siempre.
+	var personas: Dictionary = _records.get("personas_ahora", {}) if _mejores_de_ahora \
+		else _records.get("personas", {})
 	var orden: Array[String] = []
 	for n in _nombres:
 		if personas.has(n):
@@ -1181,7 +1271,7 @@ func _ir_a_que() -> void:
 			_ir_a_quien()
 			return
 	if _records.is_empty():
-		_records = Records.leer(_dir_registro)
+		_records = _leer_records()
 	_empezar_sesion("noche")
 	_empezar_tramo()
 
@@ -1229,6 +1319,10 @@ func _preparar_mesa() -> void:
 	if _son != null:
 		_son.mudo = false
 		_son.callar_todo()
+		# Con `[sonido] primera_bola_suena` (17-dic), la primera bola de la noche (la sirve
+		# `super._preparar_mesa()`, sin pasar por `_pide_bola`) suena como las demás.
+		if _son.primera_bola_suena:
+			_golpe_mesa("bola_nueva", "bola_nueva")
 	_anular_fin()
 	_pistas_dadas.clear()
 	_quitar_pistas()
@@ -1470,7 +1564,12 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 			# pantalla), si al llegar enseñó un error sin leer (con ESC y D seguidas
 			# desde un cartel de fin que no lo enseñaba, tampoco) o si se llevó la
 			# espera a medias del cartel de fin que retuvo (`_ir_a_quien`).
-			if _tecla_tragada():
+			#
+			# Y si la portada acaba de salir (`[ayuda] espera_portada`), también se traga.
+			# `_tecla_tragada` va PRIMERO y siempre: así una tecla tragada por la espera al
+			# llegar reabre también la del aviso, si corre.
+			var por_aviso := _tecla_tragada()
+			if por_aviso or _portada_recien_llegada():
 				return
 			_releer()
 			if not _hay_numeros():

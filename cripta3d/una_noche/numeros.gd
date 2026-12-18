@@ -71,9 +71,11 @@ const CERRADAS := {
 		"llamada_db": NUMERO, "llamada_arriba": SI_NO, "latido_en_saque": SI_NO,
 		"ensena_db": NUMERO, "agache_db": NUMERO, "mesa_cripta": SI_NO,
 		"braseros_afinados": SI_NO, "mesa_db": NUMERO, "pala_db": NUMERO, "sala_db": NUMERO,
-		"tope_rafaga": NUMERO},
+		"tope_rafaga": NUMERO, "agache_hora": SI_NO, "aire_calla_al_final": SI_NO,
+		"primera_bola_suena": SI_NO, "dianas_sueltas": SI_NO, "campanada_por_valor": SI_NO},
 	"fin": {"apagado": NUMERO, "espera": NUMERO},
-	"ayuda": {"pistas_noches": NUMERO, "pistas_campana": SI_NO, "vela_2d": SI_NO},
+	"ayuda": {"pistas_noches": NUMERO, "pistas_campana": SI_NO, "vela_2d": SI_NO,
+		"espera_portada": NUMERO, "mejores_de_ahora": SI_NO},
 	"pantalla": {"letrero_campana": SI_NO, "segundos_vela": SI_NO},
 	"sala": {"disco": SI_NO, "bocas_arden": SI_NO, "campanilla": SI_NO,
 		"campana_grande": NUMERO, "rotulo_campana": SI_NO},
@@ -105,8 +107,12 @@ const EJEMPLOS := {
 	"sonido.ensena_db": "0.0", "sonido.agache_db": "-8.0",
 	"sonido.mesa_cripta": "true", "sonido.braseros_afinados": "false", "sonido.mesa_db": "0.0",
 	"sonido.pala_db": "0.0", "sonido.sala_db": "0.0", "sonido.tope_rafaga": "3",
+	"sonido.agache_hora": "false", "sonido.aire_calla_al_final": "false",
+	"sonido.primera_bola_suena": "false", "sonido.dianas_sueltas": "false",
+	"sonido.campanada_por_valor": "false",
 	"fin.apagado": "1.0", "fin.espera": "0.5",
 	"ayuda.pistas_noches": "3", "ayuda.pistas_campana": "false", "ayuda.vela_2d": "false",
+	"ayuda.espera_portada": "0.0", "ayuda.mejores_de_ahora": "false",
 	"pantalla.letrero_campana": "false", "pantalla.segundos_vela": "false",
 	"sala.disco": "true", "sala.bocas_arden": "true", "sala.campanilla": "false",
 	"sala.campana_grande": "2", "sala.rotulo_campana": "false",
@@ -153,7 +159,8 @@ const MAXIMOS := {"vela.tope": 3600.0, "vela.encendido_solo": 3600.0, "fin.apaga
 	"fin.espera": 10.0, "horas.horas_alba": 6.0, "sonido.campanas_db": 12.0,
 	"sonido.esquila_db": 12.0, "sonido.vela_db": 12.0, "sonido.llamada_db": 12.0,
 	"sonido.ensena_db": 12.0, "sonido.agache_db": 0.0, "sonido.mesa_db": 12.0,
-	"sonido.pala_db": 12.0, "sonido.sala_db": 12.0, "sala.campana_grande": 2.0}
+	"sonido.pala_db": 12.0, "sonido.sala_db": 12.0, "sala.campana_grande": 2.0,
+	"ayuda.espera_portada": 5.0}
 ## Por qué no se puede pasar del máximo, cuando no se ve solo: va detrás del error.
 const POR_QUE_MAXIMO := {
 	"horas.horas_alba": "el candelero solo tiene cinco velitas de hora y la del alba",
@@ -166,7 +173,14 @@ const POR_QUE_MAXIMO := {
 	"sonido.mesa_db": "más fuerte, el sonido se rompe",
 	"sonido.pala_db": "más fuerte, el sonido se rompe",
 	"sonido.sala_db": "más fuerte, el sonido se rompe",
-	"sala.campana_grande": "2 es la campana entera, 1 apagada y 0 fuera"}
+	"sala.campana_grande": "2 es la campana entera, 1 apagada y 0 fuera",
+	"ayuda.espera_portada": "más, la portada tardaría demasiado en dejar empezar"}
+## LO QUE VALE, dicho detrás de CUALQUIER error de su línea (negativo, con decimales,
+## de otro tipo o mal escrito), cuando lo que pide el error no basta para acertar. Con
+## `campana_grande` = -1, 1.5 o «si» el aviso decía qué estaba mal, pero no qué valía (y
+## con «si» proponía «true / false», que ahí no vale). Con 3 lo dice ya `POR_QUE_MAXIMO`.
+const LO_QUE_VALE := {
+	"sala.campana_grande": "Vale 0, 1 o 2: 2, la campana grande entera; 1, apagada; 0, fuera"}
 ## O 0 o desde un mínimo (incluido). `llamada_cada_s`: 0 es «no repite»; entre 0 y 1 el
 ## tintín (0,8 s) se pisaría a sí mismo y, con muy poco, repetiría cada fotograma y les
 ## quitaría la voz a las campanadas, que van en su misma rueda. `tope_rafaga`: 0 es «sin
@@ -243,9 +257,21 @@ func tabla(seccion: String) -> Dictionary:
 ## con el valor en forma canónica: no cambia con comentarios, espacios ni orden,
 ## y `4` y `4.0` dan lo mismo.
 func huella() -> String:
+	return _huella_de(valores)
+
+## La huella que tendrían los números de ahora con `cambios` ("seccion.clave" -> valor)
+## puestos encima: la de serie no cambia. La usa `[ayuda] mejores_de_ahora`, que cambia
+## la huella ella sola: así se sabe la de los mismos números con ella encendida y apagada.
+func huella_con(cambios: Dictionary) -> String:
+	var v := valores.duplicate()
+	for k: String in cambios:
+		v[k] = cambios[k]
+	return _huella_de(v)
+
+static func _huella_de(vals: Dictionary) -> String:
 	var lineas := PackedStringArray()
-	for k: String in valores:
-		lineas.append("%s=%s" % [k, canonico(valores[k])])
+	for k: String in vals:
+		lineas.append("%s=%s" % [k, canonico(vals[k])])
 	lineas.sort()
 	return "\n".join(lineas).sha256_text().substr(0, 8)
 
@@ -365,7 +391,20 @@ func _de_railes(cfg: ConfigFile, s: String, f: String, lista: PackedStringArray,
 			continue
 		_valor(s, k, cfg.get_value(s, k), int(DE_RAILES[s]), f, lista, nuevos)
 
+## Mira un valor y, si está mal, apunta el error en `lista`. Detrás del error de una
+## línea con `LO_QUE_VALE` va lo que vale (salvo en el de pasarse del máximo, que ya
+## lo dice con su `POR_QUE_MAXIMO`).
 func _valor(s: String, k: String, v: Variant, tipo: int, f: String, lista: PackedStringArray,
+		nuevos: Dictionary) -> void:
+	var antes := lista.size()
+	_valor_sin_mas(s, k, v, tipo, f, lista, nuevos)
+	var clave := "%s.%s" % [s, k]
+	if lista.size() > antes and LO_QUE_VALE.has(clave):
+		var ultimo := lista[lista.size() - 1]
+		if not (POR_QUE_MAXIMO.has(clave) and ultimo.ends_with(str(POR_QUE_MAXIMO[clave]) + ".")):
+			lista[lista.size() - 1] = ultimo + " " + str(LO_QUE_VALE[clave]) + "."
+
+func _valor_sin_mas(s: String, k: String, v: Variant, tipo: int, f: String, lista: PackedStringArray,
 		nuevos: Dictionary) -> void:
 	var donde := f + "en [%s], %s" % [s, k]
 	var clave := "%s.%s" % [s, k]
@@ -529,8 +568,19 @@ func _linea_mala(texto: String) -> String:
 				return que + "Escrito bien sería «%s = %s», y tampoco vale ahí. Por ejemplo: %s = %s." % [
 					nombre, bueno, nombre, _ejemplo_en(apartado, nombre)]
 			return que + "Escríbelo así: %s = %s." % [nombre, bueno]
-		return que + "Ahí va un número (con punto en los decimales) o true / false. Por ejemplo: %s = %s." % [
-			nombre, _ejemplo_en(apartado, nombre)]
+		# Una línea que dice lo que vale (`LO_QUE_VALE`): eso, y no «un número o true / false».
+		var vale := str(LO_QUE_VALE.get("%s.%s" % [apartado.to_lower(), nombre.to_lower()], ""))
+		if vale != "":
+			return que + "%s. Por ejemplo: %s = %s." % [vale, nombre, _ejemplo_en(apartado, nombre)]
+		# Lo que va ahí según la línea (17-dic): en una de sí o no, true o false; en una de
+		# número, un número. Solo si no se sabe de qué es la línea, las dos cosas.
+		var tipo := _tipo_de(apartado, nombre)
+		var va := "un número (con punto en los decimales) o true / false"
+		if tipo == SI_NO:
+			va = "true o false"
+		elif tipo == NUMERO:
+			va = "un número (con punto en los decimales)"
+		return que + "Ahí va %s. Por ejemplo: %s = %s." % [va, nombre, _ejemplo_en(apartado, nombre)]
 	return ""
 
 ## ¿El número `bueno` (ya arreglado) pasa las comprobaciones de la línea `nombre` de
@@ -613,6 +663,17 @@ static func _ejemplo_de(nombre: String) -> String:
 static func _ejemplo_en(apartado: String, nombre: String) -> String:
 	var s := apartado.to_lower()
 	return str(EJEMPLOS.get("%s.%s" % [s, nombre.to_lower()], EJEMPLOS.get(s, _ejemplo_de(nombre))))
+
+## De qué es la línea `nombre` de `apartado`: `NUMERO` o `SI_NO` (las de los apartados
+## cerrados y las de los raíles), o −1 si no se sabe.
+static func _tipo_de(apartado: String, nombre: String) -> int:
+	var s := apartado.to_lower()
+	var k := nombre.to_lower()
+	if CERRADAS.has(s) and (CERRADAS[s] as Dictionary).has(k):
+		return int((CERRADAS[s] as Dictionary)[k])
+	if DE_RAILES.has(s):
+		return int(DE_RAILES[s])
+	return -1
 
 ## Lo que va en la línea `nombre` del apartado `apartado` cuando NO es un número
 ## con decimales, dicho como en los errores de tipo: «tiene que ser true (sí) o

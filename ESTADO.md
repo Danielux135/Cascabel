@@ -84,6 +84,41 @@ son las fases de la captura (§2) y las nueve criaturas.
 Lo dejó encargado Daniel el 10-dic y se hizo del 10 al 11 sin nadie delante.
 **Nadie lo ha jugado ni oído.** Manual al día: `cripta3d/una_noche/LEEME.md`.
 
+**LA TARDE DEL 17-DIC: otra vez hecho sin jugar ni oír, en la misma copia aparte**
+(`C:\dev\cascabel-rumbo\manana_11dic\arbol`). De ahí sale un parche, en
+`C:\dev\cascabel-rumbo\tarde_17dic\entrega\` (`tarde_17dic.patch`; qué trae y las
+órdenes para ponerlo y quitarlo, ensayadas, en `entrega\LEEME.md`; los informes, en
+`C:\dev\cascabel-rumbo\tarde_17dic\`). Cuando leas esto dentro de la carpeta de
+jugar (`C:\dev\tilt-os-3d`), el parche ya está aplicado; si además `git status`
+sale limpio, también está guardado.
+- **Qué se añadió, todo apagado de serie**: siete líneas de `numeros.cfg`, dos en
+  `[ayuda]` (`espera_portada`, `mejores_de_ahora`) y cinco en `[sonido]`
+  (`agache_hora`, `aire_calla_al_final`, `primera_bola_suena`, `dianas_sueltas`,
+  `campanada_por_valor`): la otra manera de las preguntas 35, 42, 43, 45, 46, 47 y 48.
+  El aviso de `campana_grande` ya dice qué vale, y el de una línea que no se entiende
+  dice si va true o false o un número. Se taparon los cinco huecos de las pruebas
+  del sonido, y se midió la dificultad sin tocar ningún número (si se os hace fácil,
+  lo que mueve el alba sin alargar la noche es `subida`: de serie, con 1.35, el
+  jugador automático bueno ve el alba 29 noches de 30, y con 1.45, 1.47 y 1.5, 15,
+  10 y 3 de 24; `precio_hora_1` también lo mueve, medido solo con 210 y 12 noches;
+  si se cambia, lo decidís vosotros).
+- **Con todo de serie, se juega y suena igual** (noche de 10 min sonido a sonido, 16
+  noches campo a campo, sesión a teclazos de 11 min). Cambian tres cosas que no tocan
+  el juego: la huella de los números, siete renglones más al principio de cada noche
+  grabada y los avisos de un `numeros.cfg` mal escrito (de 2.214 ficheros mal
+  escritos probados, 148 avisos dicen otra frase y otros 138 solo cambian el número
+  de línea o las líneas que nombran).
+  Lo repasaron tres revisores y un juez: diez hallazgos, ninguno grave. Las seis
+  comprobaciones, 0 fallos: reglas 800.357, sonido 375, escena 500, batería 647 de
+  647, disco 109 y bocas 160.
+- **Nadie lo ha jugado ni oído.** Ni las siete opciones encendidas, ni la espera, ni
+  el fundido del aire.
+- **Queda por decidir** (LEEME, preguntas 50 a 59 nuevas, y las 35, 42 a 48 con su
+  forma de probar): qué hace la losa del banco completo con `dianas_sueltas`; si el
+  cartel del final cuenta como la portada con `mejores_de_ahora`; si un
+  `numeros.cfg` de antes debe valer; y lo del fundido, la llama, la huella y los
+  avisos. **Que prueben Daniel y Fátima** las opciones que quieran, de una en una.
+
 **LA MAÑANA DEL 11-DIC: hecho sin jugar, en una copia aparte.**
 - **Dónde está.** El trabajo de la mañana no se hizo en la carpeta de jugar
   (`C:\dev\tilt-os-3d`): se hizo en la copia
@@ -93,7 +128,8 @@ Lo dejó encargado Daniel el 10-dic y se hizo del 10 al 11 sin nadie delante.
   ficheros, en `entrega\ficheros.txt`). Daniel dijo el 11-dic por la tarde que se
   pasara a la carpeta de jugar y se guardara, sin subir. Cuando leas
   esto dentro de la carpeta de jugar, el parche ya está aplicado; si además
-  `git status` sale limpio, también está guardado.
+  `git status` sale limpio, también está guardado. **Se subió a GitHub el 17-dic**
+  (rama `prueba-3d`, commit `212a085`; **sin publicar en la web**).
 - **Qué hay.** Defectos pequeños arreglados (la campana grande que se quedaba
   volteando en el cartel del final, el chorro con la vela apagada, el candelero de
   la portada con números viejos, un chorro cortado, el aviso de error con
@@ -115,7 +151,8 @@ Lo dejó encargado Daniel el 10-dic y se hizo del 10 al 11 sin nadie delante.
   sonido 318, escena 475, batería 647 de 647, disco 109, bocas 160).
 - **Bitácora de la mañana:** `C:\dev\cascabel-rumbo\manana_11dic\bitacora.md`.
 - **Nadie ha jugado ni oído nada** de la mañana.
-- **Pendiente:** tapar los cinco huecos de las pruebas del sonido
+- **Pendiente** (lo de la mañana; **lo tapado y preparado el 17-dic está justo
+  encima, en «LA TARDE DEL 17-DIC»**): tapar los cinco huecos de las pruebas del sonido
   (`manana_11dic\revision\D6_veredictos.md`); cuatro opciones de diseño sin
   preparar (la mesa que baja con la hora, el aire en el cartel del final, una
   espera al volver a la portada tras dejar una noche, las mejores noches solo con

@@ -90,8 +90,12 @@ const PARTIDA := {
 	"sonido.agache_db": -8.0,
 	"sonido.mesa_cripta": true, "sonido.braseros_afinados": false, "sonido.mesa_db": 0.0,
 	"sonido.pala_db": 0.0, "sonido.sala_db": 0.0, "sonido.tope_rafaga": 3.0,
+	"sonido.agache_hora": false, "sonido.aire_calla_al_final": false,
+	"sonido.primera_bola_suena": false, "sonido.dianas_sueltas": false,
+	"sonido.campanada_por_valor": false,
 	"fin.apagado": 1.0, "fin.espera": 0.5,
 	"ayuda.pistas_noches": 3.0, "ayuda.pistas_campana": false, "ayuda.vela_2d": false,
+	"ayuda.espera_portada": 0.0, "ayuda.mejores_de_ahora": false,
 	"pantalla.letrero_campana": false, "pantalla.segundos_vela": false,
 	"sala.disco": true, "sala.bocas_arden": true, "sala.campanilla": false,
 	"sala.campana_grande": 2.0, "sala.rotulo_campana": false,
@@ -432,6 +436,98 @@ func _casos(mesa: MesaGrande) -> void:
 	_casos_todo_distinto()
 	_casos_cuenta_exacta()
 	_casos_huella(_partida, "h", "partida")
+	_casos_mejores_de_ahora()
+
+# --- (17-dic) [ayuda] espera_portada y mejores_de_ahora: lo de serie y las mejores noches
+
+const Records := preload("res://cripta3d/una_noche/records.gd")
+## Las grabaciones fabricadas de `records.gd`, en su propia carpeta (nunca las de verdad).
+const CARPETA_MEJORES := "C:/dev/cascabel-rumbo/una_noche/sonda/mejores_de_ahora"
+
+## Una grabación inventada de UNA NOCHE, con su `# huella=` ("" = sin esa línea) y una
+## noche acabada (`horas` cumplidas en `segundos`).
+func _grabacion(nombre: String, persona: String, huella: String, segundos: float, horas: int) -> void:
+	var lineas := PackedStringArray(["# cascabel-cripta-prueba 1", "# sesion=%s" % nombre.substr(0, 15),
+		"# persona=%s" % persona, "# modo=noche", "# mesa=grande", "# automatico=0", "# juego=una_noche"])
+	if huella != "":
+		lineas.append("# huella=%s" % huella)
+	lineas.append("t;tramo;tipo;a;b;c;campana")
+	lineas.append("%.1f;noche1;n_fin;%.1f;%d;0;0" % [segundos, segundos, horas])
+	var f := FileAccess.open(CARPETA_MEJORES.path_join(nombre), FileAccess.WRITE)
+	f.store_string("\n".join(lineas) + "\n")
+	f.close()
+
+## Lo que dicen las mejores de `personas` de una persona: «2 h, 300 s, 1 noches» o «—».
+func _mejor_de(personas: Dictionary, quien: String) -> String:
+	if not personas.has(quien):
+		return "—"
+	var p: Dictionary = personas[quien]
+	return "%d h, %.0f s, %d noches" % [int(p["mejor_horas"]), float(p["mejor_segundos"]), int(p["noches"])]
+
+func _casos_mejores_de_ahora() -> void:
+	# De serie, las dos apagadas: el numeros.cfg de verdad (el del repo) las trae así.
+	var real := Numeros.new()
+	real.leer(Numeros.RUTA_POR_DEFECTO)
+	_comprobar("(17-dic) numeros.cfg trae espera_portada = 0 y mejores_de_ahora = false (de serie, como hoy)",
+		real.valores.get("ayuda.espera_portada", -1.0) == 0.0 and real.valores.get("ayuda.mejores_de_ahora", true) == false,
+		"espera_portada %s, mejores_de_ahora %s" % [real.valores.get("ayuda.espera_portada", "falta"),
+		real.valores.get("ayuda.mejores_de_ahora", "falta")])
+	# Y las cinco del sonido, en false (revisión del 17-dic: solo las sujetaba EJEMPLOS, que se
+	# calla si se cambian a la vez el fichero y su ejemplo).
+	var sonido_mal := PackedStringArray()
+	for k in ["agache_hora", "aire_calla_al_final", "primera_bola_suena", "dianas_sueltas", "campanada_por_valor"]:
+		var v: Variant = real.valores.get("sonido." + k, "falta")
+		if not (v is bool and v == false):
+			sonido_mal.append("%s = %s" % [k, str(v)])
+	_comprobar("(17-dic) numeros.cfg trae las cinco opciones del sonido en false (de serie, como hoy)",
+		sonido_mal.is_empty(), ", ".join(sonido_mal))
+	# La huella con una clave puesta encima: sin cambios, la misma; con mejores_de_ahora
+	# al revés, otra; y apagada y encendida son justo las de los dos ficheros.
+	var n := Numeros.new()
+	n.leer(_partida)
+	var h_off := n.huella_con({"ayuda.mejores_de_ahora": false})
+	var h_on := n.huella_con({"ayuda.mejores_de_ahora": true})
+	var n_on := Numeros.new()
+	n_on.leer(_variante("mda_on", [["ayuda", "mejores_de_ahora", true]]))
+	_comprobar("(17-dic) huella_con: sin cambios es la huella; con mejores_de_ahora en false, la de partida (que la trae en false); en true, la del fichero con true, y distinta",
+		n.huella_con({}) == n.huella() and h_off == n.huella() and h_on == n_on.huella() and h_on != h_off
+		and n_on.huella_con({"ayuda.mejores_de_ahora": false}) == h_off,
+		"huella %s, con {} %s, off %s, on %s, la del fichero con true %s" % [n.huella(), n.huella_con({}), h_off, h_on, n_on.huella()])
+	# Las grabaciones fabricadas (la más nueva, la de LUCÍA: el sello del nombre desempata).
+	DirAccess.make_dir_recursive_absolute(CARPETA_MEJORES)
+	for f in DirAccess.get_files_at(CARPETA_MEJORES):
+		DirAccess.remove_absolute(CARPETA_MEJORES.path_join(f))
+	_grabacion("20991201-100000_DANIEL_noche.csv", "DANIEL", h_off, 300.0, 2)
+	_grabacion("20991202-100000_DANIEL_noche.csv", "DANIEL", "deadbeef", 900.0, 4)
+	_grabacion("20991203-100000_FATIMA_noche.csv", "FÁTIMA", h_on, 100.0, 1)
+	_grabacion("20991204-100000_FATIMA_noche.csv", "FÁTIMA", "", 1200.0, 3)
+	_grabacion("20991205-100000_LUCIA_noche.csv", "LUCÍA", "", 50.0, 0)
+	var sin := Records.leer(CARPETA_MEJORES)
+	var vacia := Records.leer(CARPETA_MEJORES, PackedStringArray())
+	var con := Records.leer(CARPETA_MEJORES, PackedStringArray([h_off, h_on]))
+	var ps: Dictionary = sin["personas"]
+	var pa: Dictionary = con.get("personas_ahora", {})
+	# Apagada: lo de siempre, sin «personas_ahora», y con todas las noches.
+	_comprobar("(17-dic) Records.leer sin huellas: como siempre (sin «personas_ahora», mezcla todas: DANIEL 4 h, FÁTIMA 3 h, LUCÍA 0 h; la última, LUCÍA)",
+		not sin.has("personas_ahora") and sin == vacia and _mejor_de(ps, "DANIEL") == "4 h, 900 s, 2 noches"
+		and _mejor_de(ps, "FÁTIMA") == "3 h, 1200 s, 2 noches" and _mejor_de(ps, "LUCÍA") == "0 h, 50 s, 1 noches"
+		and str(sin["ultima"]) == "LUCÍA",
+		"%s · DANIEL %s · FÁTIMA %s · LUCÍA %s · última %s" % [str(sin.keys()), _mejor_de(ps, "DANIEL"),
+		_mejor_de(ps, "FÁTIMA"), _mejor_de(ps, "LUCÍA"), sin["ultima"]])
+	# Encendida: «personas_ahora» solo con las dos huellas de ahora (la de DANIEL con
+	# otros números fuera; las de FÁTIMA y LUCÍA sin huella, fuera); lo demás, igual.
+	_comprobar("(17-dic) Records.leer con las huellas de ahora: «personas_ahora» solo con las noches de esas dos huellas (DANIEL 2 h, FÁTIMA 1 h, sin LUCÍA); sin huella o con otra, no cuentan",
+		_mejor_de(pa, "DANIEL") == "2 h, 300 s, 1 noches" and _mejor_de(pa, "FÁTIMA") == "1 h, 100 s, 1 noches"
+		and not pa.has("LUCÍA") and pa.size() == 2,
+		"DANIEL %s · FÁTIMA %s · LUCÍA %s · %d personas" % [_mejor_de(pa, "DANIEL"), _mejor_de(pa, "FÁTIMA"),
+		_mejor_de(pa, "LUCÍA"), pa.size()])
+	var con_sin := con.duplicate()
+	con_sin.erase("personas_ahora")
+	_comprobar("(17-dic) Records.leer con huellas: «personas», «ultima» y «tres_horas» salen como sin ellas (la ENTER y las pistas no cambian)",
+		con_sin == sin, "%s / %s" % [str(con_sin), str(sin)])
+	for f in DirAccess.get_files_at(CARPETA_MEJORES):
+		DirAccess.remove_absolute(CARPETA_MEJORES.path_join(f))
+	DirAccess.remove_absolute(CARPETA_MEJORES)
 
 # --- lo que vale para cualquier fichero que se lea bien: aplicar y cabecera
 
@@ -1099,6 +1195,71 @@ func _casos_errores() -> void:
 	_admite("la campana grande en sus tres valores y el rótulo puesto",
 		_variante("campana_0", [["sala", "campana_grande", 0], ["sala", "rotulo_campana", true]]))
 	_admite("la campana grande apagada (1)", _variante("campana_1", [["sala", "campana_grande", 1]]))
+	# (17-dic) EL AVISO DE campana_grande DICE QUÉ VALE. Con -1, 1.5, «si» o «true» decía
+	# qué estaba mal, pero no qué valía (y con «si» proponía «true / false»). Ahora lleva
+	# detrás «Vale 0, 1 o 2…». Mensajes enteros, escritos a mano; con 3, el de antes, sin
+	# repetirlo. Y una línea de número cualquiera con «si» sigue diciendo lo de siempre.
+	var p_cg := FileAccess.get_file_as_string(_partida)
+	var vale_cg := "Vale 0, 1 o 2: 2, la campana grande entera; 1, apagada; 0, fuera."
+	# (Si la copia de partida no trajera «campana_grande = 2.0», el texto no cambiaría,
+	# se leería sin error y los cuatro de abajo saldrían en rojo.)
+	_error_exacto("(17-dic) «campana_grande = -1»", "cg_negativa", p_cg.replace("campana_grande = 2.0\n", "campana_grande = -1\n"),
+		"en [sala], campana_grande no puede ser negativo, y pone -1. " + vale_cg)
+	_error_exacto("(17-dic) «campana_grande = 1.5»", "cg_medio", p_cg.replace("campana_grande = 2.0\n", "campana_grande = 1.5\n"),
+		"en [sala], campana_grande tiene que ser un número entero (sin decimales), y pone 1.5. " + vale_cg)
+	var t_si := p_cg.replace("campana_grande = 2.0\n", "campana_grande = si\n")
+	_error_exacto("(17-dic) «campana_grande = si»", "cg_si", t_si,
+		"la línea %d, «campana_grande = si», no se entiende. %s Por ejemplo: campana_grande = 2." % [
+		_linea_de(t_si, "campana_grande = si"), vale_cg])
+	_error_exacto("(17-dic) «campana_grande = true»", "cg_true", p_cg.replace("campana_grande = 2.0\n", "campana_grande = true\n"),
+		"en [sala], campana_grande tiene que ser un número, y pone «true». Por ejemplo: campana_grande = 2. " + vale_cg)
+	_error_exacto("(17-dic) «campana_grande = 3» (el de antes, sin repetir lo que vale)", "cg_tres",
+		p_cg.replace("campana_grande = 2.0\n", "campana_grande = 3\n"),
+		"en [sala], campana_grande no puede pasar de 2, y pone 3: 2 es la campana entera, 1 apagada y 0 fuera.")
+	var t_alba_si := p_cg.replace("horas_alba = 4\n", "horas_alba = si\n")
+	# (Tarde del 17-dic) Una línea que no se entiende dice lo que va según la línea: en una de
+	# número, un número (ya no «o true / false»); en una de sí o no, true o false. Una vieja
+	# y una nueva de cada tipo.
+	_error_exacto("(17-dic) «horas_alba = si» (número, vieja): ahí va un número", "alba_si", t_alba_si,
+		"la línea %d, «horas_alba = si», no se entiende. Ahí va un número (con punto en los decimales). Por ejemplo: horas_alba = 4." % _linea_de(t_alba_si, "horas_alba = si"))
+	var t_ep_si := p_cg.replace("espera_portada = 0.0\n", "espera_portada = si\n")
+	_error_exacto("(17-dic) «espera_portada = si» (número, nueva): ahí va un número, sin «true»", "ep_si", t_ep_si,
+		"la línea %d, «espera_portada = si», no se entiende. Ahí va un número (con punto en los decimales). Por ejemplo: espera_portada = 0.0." % _linea_de(t_ep_si, "espera_portada = si"))
+	var t_ah_si := p_cg.replace("agache_hora = false\n", "agache_hora = si\n")
+	_error_exacto("(17-dic) «agache_hora = si» (sí o no, nueva): ahí va true o false, sin «número»", "ah_si", t_ah_si,
+		"la línea %d, «agache_hora = si», no se entiende. Ahí va true o false. Por ejemplo: agache_hora = false." % _linea_de(t_ah_si, "agache_hora = si"))
+	var t_vela2d_si := p_cg.replace("vela_2d = false\n", "vela_2d = si\n")
+	_error_exacto("(17-dic) «vela_2d = si» (sí o no, vieja): ahí va true o false", "vela2d_si", t_vela2d_si,
+		"la línea %d, «vela_2d = si», no se entiende. Ahí va true o false. Por ejemplo: vela_2d = false." % _linea_de(t_vela2d_si, "vela_2d = si"))
+	var avisos_tipo := PackedStringArray()
+	for par: Array in [["ep_si", t_ep_si, "true"], ["ah_si", t_ah_si, "número"], ["alba_si", t_alba_si, "true"], ["vela2d_si", t_vela2d_si, "número"]]:
+		var nt := Numeros.new()
+		nt.leer(_escribir(str(par[0]) + "_tipo", str(par[1])))
+		if nt.error.contains(str(par[2])) or nt.error == "":
+			avisos_tipo.append("%s: «%s»" % [par[0], nt.error])
+	_comprobar("(17-dic) el aviso de una línea que no se entiende no dice «número» en las de sí o no, ni «true» en las de número",
+		avisos_tipo.is_empty(), "; ".join(avisos_tipo))
+	# (17-dic) Las dos claves de la portada en [ayuda]: espera_portada, un número de 0 a 5;
+	# mejores_de_ahora, un sí/no.
+	_error_exacto("(17-dic) «espera_portada = 6» (más de 5)", "ep_seis",
+		p_cg.replace("espera_portada = 0.0\n", "espera_portada = 6\n"),
+		"en [ayuda], espera_portada no puede pasar de 5, y pone 6: más, la portada tardaría demasiado en dejar empezar.")
+	_error_es("(17-dic) espera_portada negativa",
+		_variante("ep_negativa", [["ayuda", "espera_portada", -0.5]]), ["en [ayuda], espera_portada no puede ser negativo, y pone -0.5."])
+	_error_es("(17-dic) espera_portada que falta",
+		_variante("sin_ep", [["ayuda", "espera_portada", null]]),
+		["falta la línea «espera_portada» en [ayuda]. Añádela, por ejemplo: espera_portada = 0.0."])
+	_error_es("(17-dic) mejores_de_ahora con un número",
+		_variante("mda_1", [["ayuda", "mejores_de_ahora", 1]]),
+		["en [ayuda], mejores_de_ahora tiene que ser true (sí) o false (no), y pone «1». Por ejemplo: mejores_de_ahora = false."])
+	_error_es("(17-dic) mejores_de_ahora que falta",
+		_variante("sin_mda", [["ayuda", "mejores_de_ahora", null]]),
+		["falta la línea «mejores_de_ahora» en [ayuda]. Añádela, por ejemplo: mejores_de_ahora = false."])
+	var n_ep := _admite("(17-dic) espera_portada = 5 y mejores_de_ahora = true",
+		_variante("ep_cinco", [["ayuda", "espera_portada", 5.0], ["ayuda", "mejores_de_ahora", true]]))
+	_comprobar("(17-dic) espera_portada = 5 y mejores_de_ahora = true se leen tal cual",
+		float(n_ep.dame("ayuda", "espera_portada", -1.0)) == 5.0 and n_ep.dame("ayuda", "mejores_de_ahora", false) == true,
+		"%s, %s" % [n_ep.dame("ayuda", "espera_portada", -1.0), n_ep.dame("ayuda", "mejores_de_ahora", false)])
 	# Los bordes que sí valen.
 	_admite("los máximos justos", _variante("maximos", [["vela", "tope", 3600.0],
 		["vela", "inicial", 3600.0], ["vela", "encendido_solo", 3600.0], ["fin", "apagado", 10.0],
@@ -1400,7 +1561,7 @@ func _casos_escritura() -> void:
 	# En [tocan] (sí/no), una línea mal escrita o sin valor propone un sí/no, no «1.0».
 	t = p.replace("orbita = true\n", "orbita = True\n")
 	_error_exacto("«orbita = True» en [tocan]", "tocan_mayuscula", t,
-		"la línea %d, «orbita = True», no se entiende. Ahí va un número (con punto en los decimales) o true / false. Por ejemplo: orbita = true." % _linea_de(t,
+		"la línea %d, «orbita = True», no se entiende. Ahí va true o false. Por ejemplo: orbita = true." % _linea_de(t,
 		"orbita = True"))
 	t = p.replace("orbita = true\n", "orbita =\n")
 	_error_exacto("«orbita =» en [tocan]", "tocan_sin_valor", t,
@@ -1501,8 +1662,12 @@ const TODO_DISTINTO := {
 	"sonido.agache_db": -5.0,
 	"sonido.mesa_cripta": false, "sonido.braseros_afinados": true, "sonido.mesa_db": -2.0,
 	"sonido.pala_db": -4.5, "sonido.sala_db": 3.0, "sonido.tope_rafaga": 5.0,
+	"sonido.agache_hora": true, "sonido.aire_calla_al_final": true,
+	"sonido.primera_bola_suena": true, "sonido.dianas_sueltas": true,
+	"sonido.campanada_por_valor": true,
 	"fin.apagado": 2.0, "fin.espera": 0.8,
 	"ayuda.pistas_noches": 2.0, "ayuda.pistas_campana": true, "ayuda.vela_2d": true,
+	"ayuda.espera_portada": 1.5, "ayuda.mejores_de_ahora": true,
 	"pantalla.letrero_campana": true, "pantalla.segundos_vela": true,
 	"sala.disco": false, "sala.bocas_arden": false, "sala.campanilla": true,
 	"sala.campana_grande": 0.0, "sala.rotulo_campana": true,

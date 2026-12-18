@@ -96,6 +96,8 @@ var _f := 0
 ## Lo que se vigila en cada cuadro (el resplandor viejo con el disco puesto).
 var _vigilar_resplandor := false
 var _resplandor_visto := 0
+## Hubo un `--sustituir=` que no se sabe usar: la sonda para en rojo sin abrir la escena.
+var _sustituir_mal := false
 
 func _initialize() -> void:
 	_correr()
@@ -158,8 +160,17 @@ func _sustituir() -> void:
 			continue
 		var par := a.trim_prefix("--sustituir=")
 		var corte := par.find("=", 6)
-		var ruta := par.substr(0, corte)
-		var copia := par.substr(corte + 1)
+		var ruta := par.substr(0, corte) if corte > 0 else ""
+		var copia := par.substr(corte + 1) if corte > 0 else ""
+		# Lo que no se sabe usar (sin «res://…=», el formato de la sonda de la escena; un
+		# guion del repo que no existe; una copia que no existe) para en rojo: si no, se
+		# probaría el juego de verdad creyendo que es la copia rota.
+		if not ruta.begins_with("res://") or not FileAccess.file_exists(ruta) or not FileAccess.file_exists(copia):
+			print("FALLO: no sé qué sustituir: «%s» (aquí va --sustituir=res://ruta.gd=RUTA de una copia que exista)" % a)
+			_n += 1
+			_f += 1
+			_sustituir_mal = true
+			continue
 		var res := load(copia)
 		if res == null:
 			print("FALLO: no carga la copia %s" % copia)
@@ -170,6 +181,10 @@ func _sustituir() -> void:
 
 func _correr() -> void:
 	_sustituir()
+	if _sustituir_mal:
+		print("sonda_disco: %d comprobaciones, %d fallos" % [_n, _f])
+		quit(1)
+		return
 	inst = (load(ESCENA) as PackedScene).instantiate()
 	root.add_child(inst)
 	for _i in 6000:

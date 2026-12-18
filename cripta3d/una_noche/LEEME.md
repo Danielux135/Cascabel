@@ -46,6 +46,23 @@ y escribir CAMPANA en el suelo. De serie dejan todo como estaba. Una noche norma
 se juega y suena igual que antes. Está en «Lo que cambió la
 mañana del 11-dic», dentro de «Los números».
 
+**La tarde del 17-dic**, otra vez sin jugar ni oír, se añadieron **siete líneas
+nuevas a `numeros.cfg`, todas apagadas de serie**: dos en `[ayuda]`
+(`espera_portada`, `mejores_de_ahora`) y cinco en `[sonido]` (`agache_hora`,
+`aire_calla_al_final`, `primera_bola_suena`, `dianas_sueltas`,
+`campanada_por_valor`). Cada una deja probar «la otra manera» de una pregunta que
+estaba abierta (35, 42, 43, 45, 46, 47 y 48), sin que nadie decida por vosotros.
+Además, el aviso de `campana_grande` mal escrita ya dice qué valores valen, y el
+de una línea que no se entiende dice si va «true o false» o un número. **Con todo de
+serie el juego se juega y suena igual que el que ya tenéis**: se comparó una noche
+de 10 minutos sin manos sonido a sonido, 16 noches enteras y una sesión a
+teclazos de 11 minutos. Lo único que cambia es lo que se escribe: la huella de los
+números y siete renglones más en la cabecera de lo que se graba, y la frase de
+algunos avisos del fichero de números mal escrito (ver «Lo que cambió el 17-dic»). Lo repasaron tres revisores y un juez: diez
+hallazgos, ninguno grave; los que había que arreglar se arreglaron, tres se
+quedaron como preguntas (50, 51 y 52) y uno como nota. Hay también una medida de dificultad
+(«Lo medido antes de que juguéis»).
+
 ## Cómo se abre
 
 Hay **dos accesos**, los dos con doble clic, en `cripta3d\una_noche\`:
@@ -293,16 +310,48 @@ Qué hay que saber:
 - **Cuando arranca una campanada** bajan los golpes de la mesa, los raíles y la
   pala (el agache de la campana). El aire y la llama no bajan. **Al cumplir una
   hora y al amanecer, no**: el golpe de la hora y el alba no bajan la mesa; las
-  campanadas que cuentan la hora, que llegan después, sí.
+  campanadas que cuentan la hora, que llegan después, sí. (`agache_hora = true` lo
+  cambia: ver abajo.)
 - **En la portada no suena nada** (la mesa juega sola y en silencio). **En la
   pausa**, todo se para donde iba, el aire y la llama también. **El aire sigue
-  sonando con el cartel del final**; la llama no (sin vela, no hay llama).
+  sonando con el cartel del final** (`aire_calla_al_final = true` lo apaga, ver
+  abajo); la llama no (sin vela, no hay llama).
 - Un raíl fallado **sin** la soga tensa no suena a nada propio: lo de antes se
   calla y no hay otro en su lugar (con la soga tensa suena la soga que resbala, de
   la campana).
 - Los 26 sonidos nuevos de la mesa los genera `herramientas/sonidos_cripta.py`,
   igual que los de la campana (sin voz y sin azar). Uno solo no es síntesis: el de
   la bola nueva lee un cascabel del banco de pruebas del 2D.
+
+### Cinco maneras más de oír la mesa (17-dic, apagadas)
+
+Nadie las ha oído. Las cinco están en `[sonido]`, vienen en `false` y **de serie no
+cambian nada de lo que suena** (una noche de 10 minutos sin manos suena igual, sonido
+a sonido). Cada una es «la otra manera» de una pregunta abierta; las cinco
+necesitan `cripta = true`, salvo una que se dice abajo. Con `cripta = false` todo
+sigue como el 7-dic.
+
+- **`agache_hora`** (pregunta 47): encendida, el golpe de la hora cumplida y el del
+  alba también bajan la mesa (los golpes, la entrada a los raíles y la pala; el aire
+  y la llama no), igual que una campanada: lo que diga `agache_db`, casi un segundo.
+  Apagada, solo bajan con las campanadas.
+- **`aire_calla_al_final`** (pregunta 35): encendida, cuando sale el cartel del
+  final el aire de la sala se apaga poco a poco, en un segundo, y vuelve entero al
+  empezar otra noche. Necesita también `mesa_cripta = true`. Durante la sala a
+  oscuras de antes del cartel sigue sonando. Apagada, el aire sigue con el cartel,
+  como hoy.
+- **`primera_bola_suena`** (pregunta 46): encendida, la primera bola de cada noche
+  suena al salir, con el mismo cascabel flojo que las que salen después de perder
+  una. Necesita `mesa_cripta = true`. Apagada, la primera sale callada.
+- **`dianas_sueltas`** (pregunta 45): encendida, cada diana de un banco guarda sus 70
+  milésimas por su lado, y dos dianas distintas seguidas suenan las dos. Ojo: puede
+  hacer que el sonido de banco completo se pierda (pregunta 50). Necesita
+  `mesa_cripta = true`.
+- **`campanada_por_valor`** (pregunta 48): encendida, con la vela casi llena la
+  campanada y los cascabeles suenan por lo que vale el toque, no por los segundos
+  que caben. La vela gana lo mismo y no cambia nada de lo que se ve: solo lo que
+  suena. **La campanada cambia también con `cripta = false`**; los cascabeles solo
+  suenan con `cripta = true`.
 
 ## El texto de la portada
 
@@ -547,7 +596,7 @@ con su comprobación, que vio fallar antes del arreglo):
 Y añadió una comprobación que faltaba: que con `campana_grande = 1` el golpe del
 badajo no eche la onda ni el destello. **No arregló** una cosa pequeña: con
 `campana_grande = -1`, `1.5` o `si`, el aviso del fichero no dice qué valores
-valen (ver «Lo que se deja como está»).
+valen. (Se arregló el 17-dic: ver «Lo que cambió el 17-dic».)
 
 Además, los ficheros de la demo ya no entran en el paquete de la web 3D (donde la
 demo no se abre): una línea de `export_presets.cfg`.
@@ -587,6 +636,67 @@ mañana que cambia lo que se ve con todo de serie. Tiene tres renglones en vez d
 uno. Ninguna persona la ha leído todavía en el juego: solo lectores de prueba, con
 la frase sola, y hay una foto de la portada con ella.
 
+### Lo que cambió el 17-dic
+
+Hecho sin jugar ni oír, en la misma copia aparte. **Con todo de serie el juego es
+el mismo que el que tenéis**: se juega igual y suena igual (cómo se comprobó, en «Lo
+que se ha comprobado sin manos»). Lo único que cambia con todo de serie es lo que
+se escribe: la huella de los números y siete renglones más en la cabecera de lo que
+se graba, y la frase de algunos avisos del fichero de números mal escrito (más abajo).
+
+**Siete líneas nuevas en `numeros.cfg`, todas apagadas de serie.** Cada una sale
+de una pregunta que estaba abierta, para poder probar las dos maneras jugando. No
+decide nada: el valor de serie es el de siempre. **Son obligatorias, como todas**: un
+`numeros.cfg` guardado de antes no vale con el juego nuevo (pregunta 52).
+
+| Apartado y clave | De serie | Encendida, hace | Responde a |
+|---|---|---|---|
+| `[ayuda]` `espera_portada` | `0.0` | un número de segundos (entre 0 y 5; probar entre 0,5 y 2). Desde que se llega a la portada, durante esos segundos **no hacen caso D, F, O ni ENTER**: así quien se sienta y prueba la pala derecha no empieza sin querer una noche como DANIEL. Vale cada vez que se llega a la portada: al abrir el juego, al acabar una noche y al dejarla. No se ve nada distinto mientras espera. ESC, P, C, G, H y Alt + F4 hacen lo de siempre. Cuenta **desde que se llega**: no se vuelve a empezar con cada pulsación. Si además sale el aviso de un fichero mal escrito, corren las dos esperas a la vez (esta y la `espera` de `[fin]`) y hay que pasar las dos | 42 (y 53) |
+| `[ayuda]` `mejores_de_ahora` | `false` | `true`: la portada cuenta, para la mejor noche de cada persona, **solo las noches jugadas con los mismos números que hay ahora** en el fichero. Encender o apagar esta línea no cuenta como cambiar números. Con `true`, cada número que se cambie deja la portada sin mejores noches hasta que se juegue otra, y las noches de antes de esta opción (también las del 7-dic) no cuentan nunca. No cambia el «JUGAR COMO…» de ENTER, las pistas de las primeras noches ni el cartel del final | 43 (y 44, 51 y 54) |
+| `[sonido]` `agache_hora` | `false` | `true`: el golpe de la hora cumplida y el del alba bajan la mesa igual que una campanada | 47 (y 58) |
+| `[sonido]` `aire_calla_al_final` | `false` | `true`: al salir el cartel del final, el aire de la sala se apaga en un segundo, y vuelve al empezar otra noche | 35 (y 55 y 56) |
+| `[sonido]` `primera_bola_suena` | `false` | `true`: la primera bola de cada noche suena al salir | 46 |
+| `[sonido]` `dianas_sueltas` | `false` | `true`: cada diana de un banco suena por su lado | 45 (y 50) |
+| `[sonido]` `campanada_por_valor` | `false` | `true`: con la vela casi llena, la campanada y los cascabeles suenan por lo que vale el toque | 48 (y 57) |
+
+Las cinco de `[sonido]` están detrás de `tope_rafaga` en el fichero, y las dos de
+`[ayuda]` detrás de `vela_2d`; cada una lleva su comentario. Qué suena con
+cada una de sonido, en «Qué se oye». Nadie ha visto la espera con la carga real del
+juego al abrir (ver «Lo que no está comprobado»).
+
+**El aviso de `campana_grande` ahora dice qué vale.** Detrás de cualquier error de
+esa línea (`-1`, `1.5`, `si`, `true`…) sale «Vale 0, 1 o 2: 2, la campana grande
+entera; 1, apagada; 0, fuera.». Con `3` ya lo decía y no se repite. Es lo que la
+mañana del 11-dic dejó sin arreglar.
+
+**El aviso de una línea que no se entiende, también.** Antes decía siempre «Ahí va un
+número (con punto en los decimales) o true / false», aunque la línea fuera de sí o
+no (donde un número no vale) o de número (donde no vale true / false). Ahora dice
+«Ahí va true o false.» en las líneas de sí o no y «Ahí va un número (con punto en los
+decimales).» en las de número; la frase de antes solo queda si el juego no sabe de
+qué es la línea. **Es lo único que dice distinto el juego con todo de serie**: se
+comparó con 2.214 ficheros de números mal escritos de todas las maneras y cambia la
+frase de 148 avisos (los 10 de `campana_grande`, 94 de número y 44 de sí o no). En
+otros 138 solo cambia el número de línea (114) o la lista de líneas que nombran (24),
+porque el fichero tiene ahora más líneas; los otros 1.928 salen iguales.
+Con una pega pequeña (pregunta 59): en las líneas que piden un número **entero** la
+frase nueva también dice «con punto en los decimales».
+
+**Lo que se graba y la huella.** La cabecera de cada grabación apunta todos los
+números con que se jugó, así que lleva siete renglones más, uno por línea nueva. Y
+**las siete líneas cambian la huella de los números** (de `4bcd0393` a `84940653`
+con los de serie), como cualquier opción que se añade (pregunta 44): la hoja de
+resultados pone aparte las noches de antes y las de después, aunque se juegue igual.
+
+**Los comentarios.** Los de `dianas_sueltas` y `espera_portada` dicen ahora lo que
+hace el código (el primero avisa de que el banco completo se puede perder; el
+segundo, de cómo corren las dos esperas). Ningún valor cambia.
+
+**Probar cada una** (en el Bloc de notas, guardar y jugar; de una en una, para saber
+qué se oye): `espera_portada = 1.0`, `mejores_de_ahora = true`, `agache_hora = true`,
+`aire_calla_al_final = true`, `primera_bola_suena = true`, `dianas_sueltas = true`,
+`campanada_por_valor = true`. Para volver: `0.0` y `false`.
+
 ## Dónde queda lo jugado
 
 En la misma carpeta que la prueba de manos, **`C:\dev\cascabel-prueba\`**: un
@@ -600,6 +710,14 @@ opción nueva también**, aunque solo cambie el dibujo: por eso la hoja pone apa
 las noches de antes y las de después de la mañana del 11-dic, aunque se jueguen
 con los mismos números. La portada y el cartel del final no miran la huella (ver
 «Lo que se deja como está»).
+
+**El 17-dic pasó otra vez**: las siete líneas nuevas cambian la huella y, además,
+cada grabación lleva en su cabecera siete renglones más (uno por línea nueva, por
+ejemplo `# n.sonido.agache_hora=0`). Lo que se ve y se oye es lo mismo (la sesión a
+teclazos dio todo igual en eso), pero **las grabaciones no salen «iguales salvo la
+huella»**: quien las compare a pelo, o una herramienta que lea la cabecera entera,
+verá esos siete renglones. Con `mejores_de_ahora = true`, la portada solo cuenta
+las noches con la huella de ahora (ver «Lo que cambió el 17-dic»).
 
 Una noche dejada a medias (pausa y ESC) queda apuntada, pero no cuenta para la
 mejor noche.
@@ -674,7 +792,10 @@ Lo decidís jugando, los dos. Cada número se cambia en `numeros.cfg`.
 15. Con el ALTAR tocando, el jugador automático bueno ve el alba casi siempre y
     el ALTAR da 4 de cada 10 toques. ¿Se os hace fácil? ¿Se nota que el ALTAR lo
     hace todo? ¿La noche se hace corta o larga? (`animas_por_hora`,
-    `precio_hora_1`.)
+    `precio_hora_1`.) Si se os hace fácil, lo medido sin manos dice que **el número
+    que mueve el alba sin alargar la noche es `subida`**, no `animas_por_hora`: ver
+    «Lo medido antes de que juguéis» (17-dic). Si se cambia, y cuánto, lo decidís
+    vosotros.
 16. La ESCALINATA ya no toca la campana, y no tiene flecha. ¿La echáis de menos, o
     no os habíais dado cuenta?
 17. Hoy el ALTAR (arriba, en el ÁBSIDE) toca, y la ESCALINATA y la ESCALERA no.
@@ -743,6 +864,10 @@ cualquiera de los dos)
 35. El aire de la sala y la llama, de fondo: ¿se oyen, dan ambiente o cansan? ¿Se
     nota el salto cuando el bucle vuelve a empezar (16 s el aire, 10 s la llama)?
     El aire sigue sonando con el cartel del final: ¿debe callar? (`sala_db`.)
+    **Para probar las dos maneras:** `[sonido] aire_calla_al_final = false` (de
+    serie: sigue sonando) o `= true` (se apaga en un segundo al salir el cartel y
+    vuelve al empezar otra noche; necesita `cripta` y `mesa_cripta` en `true`). Ver
+    también las preguntas 55 y 56.
 36. Casi todas las piezas varían un poco de tono cada vez; el sarcófago, el
     relicario, el banco completo, el lanzador, la bola nueva y los afinados suenan
     siempre igual. ¿Suena vivo, o se oye repetido? ¿Se nota?
@@ -752,9 +877,13 @@ cualquiera de los dos)
     hora? (`campanas_db`.)
 38. Completar un banco: ¿su sonido debe oírse siempre, como los de la campana y los
     raíles, aunque caigan muchos golpes a la vez? Hoy cuenta para el tope como un
-    golpe más: con el tope de serie (3) suena siempre. Con el tope en 1 no sonaba
-    nunca (la diana que lo completa llega en el mismo instante y se queda el
-    sitio), y por eso desde el 11-dic por la mañana el fichero ya no admite 1.
+    golpe más: con el tope de serie (3) **casi siempre** suena (el 17-dic se vio que
+    «siempre» no es del todo cierto: dos golpes distintos y la diana que lo completa,
+    todo en una décima de segundo, también lo saltan; es mucho más raro, pero
+    pasa). Con el tope en 1 no sonaba nunca (la diana que lo completa llega en el
+    mismo instante y se queda el sitio), y por eso desde el 11-dic por la mañana el
+    fichero ya no admite 1. Con `dianas_sueltas = true` es más fácil que se pierda:
+    ver la pregunta 50.
 39. Si pulsáis las dos palas a la vez suena un solo clic, no dos. ¿Se nota? ¿Debe
     sonar cada pala?
 
@@ -789,30 +918,118 @@ cualquiera de los dos)
 42. **La tecla D de la portada** es a la vez «jugar como DANIEL» y la pala
     derecha: quien se sienta y prueba la pala empieza una noche como DANIEL. ¿Se
     deja así, se espera medio segundo al llegar a la portada, o se cambian las
-    teclas de las personas (por ejemplo 1, 2 y 3)?
+    teclas de las personas (por ejemplo 1, 2 y 3)? **Para probar «esperar medio
+    segundo» (y más):** `[ayuda] espera_portada = 0.0` (de serie: no espera) o, por
+    ejemplo, `= 0.5` o `= 1.0` (entre 0 y 5; probar entre 0,5 y 2). Durante esos
+    segundos no hacen caso D, F, O ni ENTER, cada vez que se llega a la portada;
+    no se ve nada distinto. Cambiar las teclas de las personas no está hecho.
 43. **Las mejores noches de la portada** mezclan noches jugadas con números
     distintos (las del 7-dic, con la campana de entonces, cuentan igual que las de
     hoy). ¿Se dejan así, se cuentan solo las jugadas con los números de ahora
     (y entonces cada número que se afine vacía la portada), o se marcan las de
-    otros números?
+    otros números? **Para probar «solo las de ahora»:** `[ayuda]
+    mejores_de_ahora = false` (de serie: cuentan todas) o `= true` (solo las jugadas
+    con los números que hay ahora; hoy, con las siete líneas nuevas, no cuenta
+    ninguna de antes, tampoco las del 7-dic, hasta que se juegue otra). Marcar las de
+    otros números no está hecho. Mirad también las preguntas 51 y 54.
 44. **La huella de los números** cambia al añadir una opción, aunque solo cambie
     el dibujo, y la hoja de resultados separa las noches por ella. ¿Debe cambiar
-    en ese caso, o solo cuando cambia algo que se juega?
+    en ese caso, o solo cuando cambia algo que se juega? **Lo que nadie había mirado
+    (17-dic):** la huella cuenta TODOS los números, también los que no cambian lo
+    que se juega. Con `mejores_de_ahora = true`, subir un volumen (`sala_db`),
+    encender una opción de sonido o poner `espera_portada` deja la portada sin
+    mejores noches, aunque se juegue igual. Las siete líneas nuevas de hoy ya la
+    cambiaron (de `4bcd0393` a `84940653`). Hoy es: todo cuenta. Ver la pregunta 54.
 45. **Cada diana con su sonido**: hoy las tres dianas de un banco cuentan como una
     pieza para las 70 milésimas, y dos seguidas suenan una vez. ¿Se deja así, o
     cada diana suena por su lado (en una ráfaga de dianas sonaría alguna más)?
+    **Para probar las dos maneras:** `[sonido] dianas_sueltas = false` (de serie: las
+    tres dianas cuentan como una) o `= true` (cada una por su lado; necesita
+    `cripta` y `mesa_cripta`). Ojo con lo que trae: pregunta 50.
 46. **La primera bola de cada noche** sale sin su cascabel de «bola nueva» (las
     que salen después de perder una, sí lo llevan). ¿Que suene también la primera,
-    o se deja?
+    o se deja? **Para probar las dos maneras:** `[sonido] primera_bola_suena = false`
+    (de serie: la primera sale callada) o `= true` (suena con el mismo cascabel
+    flojo; necesita `cripta` y `mesa_cripta`).
 47. **Al cumplir una hora y al amanecer** la mesa no baja de volumen (solo baja con
     las campanadas). ¿Debe bajar también con el golpe de la hora y con el alba, que
-    son de lo más fuerte de la noche?
+    son de lo más fuerte de la noche? **Para probar las dos maneras:** `[sonido]
+    agache_hora = false` (de serie: no baja) o `= true` (baja lo mismo que con una
+    campanada, casi un segundo; necesita `cripta`). Ver también la pregunta 58.
 48. **La campanada y el chorro con la vela casi llena** suenan por los segundos que
     caben en la vela, no por lo que vale el toque (con la vela en 195 s, un toque
-    bueno suena chico). ¿Se deja, o que suenen por lo que vale el toque?
+    bueno suena chico). ¿Se deja, o que suenen por lo que vale el toque? **Para probar
+    las dos maneras:** `[sonido] campanada_por_valor = false` (de serie: por lo que
+    cabe) o `= true` (por lo que vale el toque; la vela gana lo mismo, solo cambia
+    lo que suena). Ver también la pregunta 57.
 49. **La palabra CAMPANA del suelo** (`rotulo_campana = true`): ¿se lee bien de
     tamaño y de color (letra oscura, como grabada en la piedra)? ¿Está bien
     puesta, debajo del disco en la mesa de abajo y encima en la de arriba?
+
+**Lo que salió la tarde del 17-dic** (nadie lo ha jugado ni oído; salen de los diez
+hallazgos del juez y de lo que dejaron apuntado quienes hicieron las opciones y los
+revisores. Las opciones que se pueden probar están en «Lo que cambió el 17-dic»)
+50. **Las dianas sueltas y la losa del banco completo.** Con `dianas_sueltas = true`
+    cada diana gasta su propio sitio en el tope de golpes (`tope_rafaga`, de serie
+    3 por décima de segundo). Si las tres dianas de un banco caen casi a la vez, ya
+    han sonado tres golpes y **la losa de «banco completo», que llega justo detrás,
+    se salta**. Se vio con el juego: tres «lápida» y el banco completo, saltado; y
+    con una goma delante, igual. ¿Qué preferís? (a) que la losa suene siempre,
+    como la campana; (b) que con esa opción las dianas que caen juntas gasten un
+    solo sitio, como ahora; (c) dejarlo así, y decirlo. **Hoy es (c)**: el
+    comentario de la línea ya lo avisa. (Va con las preguntas 38 y 45.)
+51. **El cartel del final y la portada con `mejores_de_ahora = true`.** La portada
+    cuenta solo las noches de ahora, pero el cartel del final («Tu mejor noche»,
+    «NUEVA MEJOR NOCHE») sigue comparando con todas. Se vio: «Tu mejor noche: 1 hora,
+    11:24» en el cartel y, un momento después, la portada diciendo «DANIEL · NINGUNA
+    HORA · 0:05». ¿El cartel debe contar también solo las noches de ahora? (a) sí,
+    las dos igual; (b) no, como hoy. **Hoy es (b)**, y el comentario de la línea lo
+    dice.
+52. **Un `numeros.cfg` guardado de antes.** Ahora le faltan siete líneas y el juego
+    no deja empezar hasta que se añaden: el aviso enseña la primera y, al corregirla,
+    sale la siguiente (la portada dice «y 6 errores más»), así que hay que corregir,
+    guardar y volver a elegir quién juega siete veces (no hace falta cerrar el
+    juego: al elegir quién juega se vuelve a leer el fichero). No afecta a quien coja el `numeros.cfg` nuevo
+    (`VER_EL_ALBA.bat` tampoco). ¿(a) se deja, que avisa claro y obliga a coger el
+    fichero nuevo; o (b) preferís que una línea que falte de estas opciones apagadas
+    valga como apagada? **Hoy es (a)**, la regla de siempre de «todas las claves son
+    obligatorias».
+53. **La espera al llegar a la portada** (`espera_portada`): ¿vale que cuente desde que
+    se llega (como está), o que se vuelva a empezar con cada pulsación, como la del
+    aviso de error? Con lo segundo, quien machaca la D no entra nunca hasta que
+    para. **Hoy: cuenta desde que se llega.** Y una pequeña: las dos líneas nuevas
+    están en `[ayuda]`; ¿estaría alguna mejor en `[fin]`?
+54. **Qué números deben contar en la huella cuando `mejores_de_ahora` está
+    encendida** (va con la 44). Hoy cuentan todos, así que con la opción encendida
+    cambiar un volumen, encender una opción de sonido o poner `espera_portada` vacía
+    la portada de mejores noches aunque se juegue igual. ¿(a) se deja, todos
+    cuentan; o (b) se sacan de la cuenta los números que no cambian lo que se juega
+    (volúmenes, opciones de sonido, la espera)? Se puede dejar una línea fuera de la
+    huella, como ya se hizo con `mejores_de_ahora`, pero no se ha hecho sin
+    preguntar. Y una segunda: con `true`, hoy
+    **ninguna noche de antes cuenta**, ni las del 7-dic: ¿se acepta así?
+    **Hoy: (a).**
+55. **El fundido del aire** (`aire_calla_al_final`) dura **1 segundo fijo, escrito en
+    el código** (no está en `numeros.cfg`) y se eligió sin oír. Si lo probáis:
+    ¿1 s es poco, justo o largo? ¿Se saca a `numeros.cfg` para afinarlo? ¿Y debe
+    empezar ya con la sala a oscuras, cuando se apaga la vela, en vez de con el
+    cartel? **Hoy: 1 s, y empieza con el cartel** (como dice la pregunta 35).
+56. **La llama corta de golpe** cuando se apaga la vela, sin fundido (ya era así).
+    ¿Se le pone también un fundido? La opción `aire_calla_al_final` no la toca.
+    **Hoy: corta de golpe.**
+57. **`campanada_por_valor` con la vela ya llena.** Si la vela está en su tope, el
+    toque no le mete nada y hoy suena una campanada chica y sin chorro; con la opción,
+    la campanada y el chorro suenan por lo que valía el toque. ¿Es eso lo que
+    queréis, o con la vela llena debería sonar otra cosa? Y: la opción cambia la
+    campanada **también con `cripta = false`** (el sonido del 7-dic). ¿Debe valer
+    solo con `cripta = true`? **Hoy, apagada: por lo que entra.**
+58. **`agache_hora` con el alba.** El alba suena unos 4 o 5 segundos y el agache
+    dura casi uno (0,8 s), igual que con una campanada. ¿Basta, o con la hora y el
+    alba debería durar más? **Hoy, apagada: no baja con la hora ni el alba.**
+59. **El aviso de las líneas de número entero** (`horas_alba`, `pistas_noches`,
+    `tope_rafaga`, `campana_grande`…): la frase nueva dice «Ahí va un número (con
+    punto en los decimales)» aunque ahí no van decimales; el aviso que sigue sí dice
+    «entero». ¿Se cambia esa frase para las líneas de entero? **Hoy: se queda.**
 
 ## Lo medido antes de que juguéis
 
@@ -849,6 +1066,62 @@ bueno, 30 noches; el torpe, 10 (con tan pocas, el torpe baila: con 20 noches del
   31). El detalle del 7-dic, con sus tablas, está fuera de la carpeta del juego, en
   `C:\dev\cascabel-rumbo\una_noche\calibracion\calibracion.txt`; el de esta noche,
   en `C:\dev\cascabel-rumbo\noche_11dic\paso0\medida\`.
+
+**Si se os hace fácil, ¿qué número tocar?** (17-dic. **No se ha cambiado ningún número
+del juego**: es información. Misma sonda y mismos jugadores automáticos que arriba,
+con las mismas semillas; cada fila cambia UNA sola línea de `numeros.cfg` y deja lo
+demás de serie. Detalle en `C:\dev\cascabel-rumbo\tarde_17dic\dificultad\RESULTADOS.md`,
+en su apartado «Lo medido por la noche». La tabla la saca, sin abrir Godot,
+`python -X utf8 C:\dev\cascabel-rumbo\tarde_17dic\cierre\tabla_dificultad.py`; se
+leyó la del 17-dic con la medida ya terminada.) «Entre» es el margen del 95 %: con
+tan pocas noches, el porcentaje de verdad puede estar en cualquier punto de ese
+tramo.
+
+| Lo que se cambia | Noches del bueno | El bueno ve el alba | Entre | Su noche dura | El torpe: noche · horas · noches sin ninguna hora |
+|---|---|---|---|---|---|
+| Nada (de serie: `animas_por_hora = 180`, `subida = 1.35`, el ALTAR paga 1500) | 30 | **29 de 30** | 83–100 % | 14,7 min | 8,8 min · 2 · 0 de 10 |
+| `animas_por_hora = 300` | 24 | **16 de 24** | 45–84 % | 20,1 min | 9,5 min · 1 · 2 de 10 |
+| `animas_por_hora = 360` | 12 | **6 de 12** | 21–79 % | 22,8 min | sin medir |
+| `subida = 1.45` | 24 | **15 de 24** | 41–81 % | 13,4 min | 8,4 min · 2 · 0 de 10 |
+| `subida = 1.47` | 24 | **10 de 24** | 22–63 % | 12,9 min | 8,4 min · 2 · 0 de 10 |
+| `subida = 1.5` | 24 | **3 de 24** | 3–32 % | 12,6 min | sin medir |
+| `[pagan] altar = 750` (el ALTAR paga la mitad) | 12 | **10 de 12** | 52–98 % | 14,7 min | 8,0 min · 1,5 · 0 de 10 |
+| `[carga] altar = 0.5` (el ALTAR carga la campana la mitad) | 12 | **10 de 12** | 52–98 % | 14,3 min | sin medir |
+| `precio_hora_1 = 210` | 12 | **8 de 12** | 35–90 % | 14,2 min | sin medir |
+
+- **Si se quiere más difícil, el número que lo mueve es `subida`** (apartado
+  `[horas]`), **no `animas_por_hora`**. Con `subida = 1.45` el bueno ve el alba 15 noches de 24, con
+  1.47 solo 10 y con 1.5 solo 3, y la noche dura casi lo mismo (de 13,4 a 12,6 min).
+  Al torpe no le cambia (medido con 1.45 y 1.47). «Una noche de cada dos» queda entre
+  1.45 y 1.47; «una de cada cinco» queda entre 1.47 y 1.5, más cerca de 1.5 (3 de 24
+  es una de cada ocho). **1.48 y 1.49 no están medidos.** El comentario de `subida`
+  en `numeros.cfg` dice lo mismo (1.45, 1.47 y 1.5).
+- **Por qué no `animas_por_hora`**: subirlo no llega a una de cada cinco (con 300, el
+  bueno ve el alba 16 de 24; con 360, 6 de 12, las mismas noches que con 300) y lo que
+  hace es **alargar la noche** (de 15 a 20 y 23 minutos). Y **al torpe le hace daño**:
+  con 300, 2 de sus 10 noches acaban sin cumplir ni una hora (de serie, ninguna). La
+  explicación más probable (razonada con las reglas, no medida aparte): si cada hora
+  pide más, el precio del repique tarda más en subir, la vela gana
+  más segundos y la noche se alarga a la par. Lo que decide si se llega al alba es si,
+  a los precios de las horas 3 y 4, la campana da más vela de la que se quema, y eso
+  lo mueve `subida` (o `precio_hora_1`).
+- **El bloque de noches pesa**: con 1.47, 3 de 12 en las noches 0 a 11 y 7 de 12 en
+  las 12 a 23; con 1.5, 0 de 12 y 3 de 12. Por eso las filas de 24 noches usan las
+  mismas en todas.
+- **Tocar el ALTAR casi no mueve el alba**: pagando la mitad, o cargando la campana la
+  mitad, el bueno la ve 10 de 12 noches. Con el ALTAR pagando la mitad, el torpe baja
+  un poco (1,5 horas de mediana en vez de 2).
+- **`precio_hora_1 = 210`** (en vez de 180): 8 de 12, y la noche dura lo mismo. En esas
+  mismas 12 noches (de la 0 a la 11), `subida = 1.45` también da 8 de 12; con tan pocas
+  noches no se puede decir cuál de los dos mueve más el alba.
+- **Lo que esta medida NO dice.** (1) El jugador automático **no es una persona**: no
+  apunta (el ALTAR casi no se puede apuntar a mano y el bueno saca de él 4 de cada 10
+  toques), no aprende de una noche a otra y no se cansa; una persona puede quedar muy
+  por encima o muy por debajo. (2) **Con 12 o 24 noches los porcentajes bailan**: «15 de
+  24» puede ser de verdad entre el 41 % y el 81 % (la columna «Entre»). (3) **Sigue sin
+  medir**: el torpe con 360, con 1.5, con el ALTAR cargando la mitad y con
+  `precio_hora_1 = 210`; los valores entre 1.47 y 1.5; y **ninguna noche jugada a mano
+  con los números de hoy**.
 
 **¿Se puede apuntar?** (11-dic por la mañana, con la bola parada en la pala.
 Es un jugador de programa con el error de tiempo de una persona, no una persona;
@@ -910,6 +1183,96 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
   nueva sola llega a −4,93. No se ha bajado ningún nivel.
 
 ## Lo que se ha comprobado sin manos
+
+**Lo de la tarde del 17-dic (lo más reciente; lo de antes sigue debajo):**
+
+- **Las seis comprobaciones, con 0 fallos, tras añadir las siete líneas y arreglar lo
+  que encontró la revisión**: reglas 800.357, sonido 375, escena 500, batería 647 de
+  647, disco 109 y bocas 160. Las lanzó el agente de los arreglos de 22:34 a 22:42
+  (salidas en `C:\dev\cascabel-rumbo\tarde_17dic\arreglos\seis\`); la escena y la batería
+  sacan además su «1 con ERROR» de siempre, a propósito. Se volvieron a lanzar aparte
+  de 22:46 a 22:56, ya con todos los arreglos, y otra vez al final, de 23:50 a 23:57,
+  sobre lo que se entrega (con el manual escrito y los últimos comentarios del código
+  en su sitio): las dos veces, las mismas cuentas con 0 fallos
+  (`C:\dev\cascabel-rumbo\tarde_17dic\cierre\seis_punto2.txt` y
+  `C:\dev\cascabel-rumbo\tarde_17dic\cierre\seis_punto3.txt`). Cuánto crecieron: reglas
+  +33 sobre las 800.324 de la mañana, sonido +57 (de 318) y escena +25 (de 475).
+- **Con todo de serie, lo nuevo suena y juega igual que lo subido.** Se comprobó el
+  17-dic, primero con la copia tal como estaba antes de los arreglos de la
+  revisión (que solo tocan avisos, comentarios y pruebas):
+  una **noche de 10 minutos sin manos**, con las mismas semillas, comparada línea a
+  línea (14.971 líneas cada una): los 2.013 sonidos, los 11.092 cambios de volumen,
+  tono y flujo de cada reproductor, las 6 llamadas y la partida de cada segundo (601
+  líneas) **salen iguales**, y las 14.970 líneas sin la del azar del fotograma 1
+  (que baila entre dos lanzadas del mismo código) también. Y **16 noches enteras**
+  (6 del jugador bueno y 10 del torpe) con las mismas semillas: **iguales campo a
+  campo** (26 campos por noche), salvo la huella (de `4bcd0393` a `84940653`).
+  Se repitió todo ya con los arreglos puestos (la noche de 10 minutos y las 16
+  noches, acabado a las 23:20) y otra vez al final, sobre lo que se entrega (acabado
+  a las 00:15 del 18-dic): las dos veces salió lo mismo, «RESULTADO: TODO IGUAL»
+  (`C:\dev\cascabel-rumbo\tarde_17dic\cierre\cadena_a_punto2.txt` y
+  `C:\dev\cascabel-rumbo\tarde_17dic\cierre\cadena_a_punto3.txt`).
+- **Una sesión a teclazos de 11 minutos** (40.302 fotogramas): la misma lanzada dos
+  veces en lo subido y una en lo nuevo, comparadas línea a línea. Pisa la portada al
+  abrir, A y D desde el primer fotograma, una noche como DANIEL con las palas a
+  ritmo fijo, la pausa y la vuelta, dejar la noche, ENTER en la portada, dos finales
+  de vela con teclas durante la espera del cartel, ENTER para otra noche seguida,
+  ESC a la portada, el alba con `alba_termina` en `false` y en `true`, 53 bolas
+  perdidas, y una pasada con `cripta = false` y otra con `mesa_cripta = false`. Lo
+  subido contra sí mismo da 0 diferencias (salvo el tono de un sonido en el
+  fotograma 1, que se sortea antes de poder sembrar el azar). **Lo subido contra lo
+  nuevo: las 14.374 líneas de lo que se ve y se oye, todas iguales.** Lo único
+  distinto está en la cabecera de las grabaciones: además de la huella, cada una
+  lleva **siete renglones más** (uno por línea nueva, por ejemplo
+  `# n.sonido.agache_hora=0`): 42 líneas, de 7 por 6 grabaciones, con una sola causa.
+  Por eso **no se puede decir que las grabaciones salen iguales salvo la huella**.
+  Se repitió ya con los arreglos puestos (acabada a las 23:26) y otra vez al final,
+  sobre lo que se entrega (acabada a las 00:21 del 18-dic): las dos veces, las 14.374 líneas iguales
+  y los mismos siete renglones de más
+  (`C:\dev\cascabel-rumbo\tarde_17dic\cierre\sesion_punto2.txt` y
+  `C:\dev\cascabel-rumbo\tarde_17dic\cierre\sesion_punto3.txt`).
+  Lo que esta sesión no pisa, abajo en «Lo que no está comprobado».
+- **Lo repasaron tres revisores a la contra y un juez.** Uno miraba lo de serie (que
+  no cambie nada), otro las opciones encendidas (que hagan lo que dicen) y otro las
+  comprobaciones nuevas (que se pongan en rojo cuando algo se rompe). Encontraron
+  **diez hallazgos, el juez los confirmó los diez y ninguno es grave**: tres medios
+  (dos comprobaciones que no vigilaban lo que decían y una opción que pierde un
+  sonido) y siete leves. Lo hecho con ellos:
+  - Dos comprobaciones del sonido **leían líneas comentadas** del código: con la
+    línea buena comentada seguían en verde. El juez lo repitió con tres roturas a la
+    vez y las dos sondas dieron 375 y 491 comprobaciones con 0 fallos. Ya no leen los
+    comentarios: con dos de esas roturas, 2 fallos.
+  - Las tres sondas que se pueden lanzar con una copia rota del código (para ver que
+    se ponen en rojo sin tocar el juego) paran en rojo, con «no sé qué sustituir»,
+    si no entienden qué copia se les da (antes seguían sin avisar y probaban el juego
+    de verdad). Visto en las tres.
+  - La comprobación de las reglas mira ahora que el `numeros.cfg` de verdad trae las
+    cinco de `[sonido]` en `false` (visto en rojo rompiéndolo).
+  - **Nuevo bloque (28) de la sonda de la escena**: de serie la primera bola sale
+    callada y la que sale tras perder una suena; de serie el aire sigue con el
+    cartel del final, y con `aire_calla_al_final` suena, se funde con el cartel, a
+    1,2 s ha callado y con ENTER vuelve. Visto en rojo con copias rotas (con
+    imitaciones: ver «Lo que no está comprobado»).
+  - El aviso de una línea que no se entiende (arriba, en «Lo que cambió el 17-dic»).
+  - Una sospecha que el juez apuntó aparte, sin probarla y fuera de los diez
+    hallazgos (que, si se rompiera la parte del código que decide si el aire calla con
+    el cartel, la prueba del sonido seguiría en verde), **no era verdad**: con una
+    copia rota justo ahí la prueba sale en rojo (375 comprobaciones, 1 fallo).
+  - Quedan tres como preguntas (50, 51 y 52) y uno como nota: el aviso más largo del
+    fichero de números ocupa 464 de los 528 px que caben en el cartel (antes, 445).
+    Cabe, pero cada línea nueva de `[sonido]` lo hará crecer.
+- **Cada opción encendida, vista con el juego** por el revisor de las encendidas
+  (con guiones suyos, sin ventana ni sonido): la espera con D a los 0,48 y 1,96 s
+  tragada y a los 2,03 s empieza (con `espera_portada = 2`); la espera tras dejar una
+  noche; con el fichero roto delante; las mejores noches solo con la huella de ahora
+  (y la noche dejada desde la pausa no cuenta); el aire baja y se para al segundo con
+  el cartel, y ENTER lo devuelve entero; la primera bola suena al empezar, una sola
+  vez, también con ENTER; la hora y el alba agachan la mesa (y la campanada de
+  después lo vuelve a empezar, sin sumarse); `campanada_por_valor` con la vela casi
+  llena suena grande (vela en 199 de 200, toque de 40 s), y con la vela ya en el tope y un
+  toque de 20 s, mediana. Con todo encendido a la vez y con
+  claves raras, ninguna lanzada dio ERROR ni se colgó ni dejó una partida sin grabar.
+  **Esto es sin oír y sin ver**: dice qué se dispara, no cómo suena.
 
 - **Las seis comprobaciones, en verde, con el último código de la noche
   (`63114fc`)**, cada una con 0 fallos: reglas, 800.287 comprobaciones; sonido,
@@ -1041,15 +1404,102 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
   La grabación de esa noche (la campana aún sonando en sus dos últimos renglones)
   está comprobada cuando la vela se consume; cuando se acaba al perder la bola
   justo después de un toque, no (pasa por el mismo sitio del código).
-- **Hay comprobaciones del sonido que no llegan a comprobar** lo que dicen: en la
-  noche que juega la comprobación de la escena la llama nunca llega a encenderse;
-  `llamada_arriba = false` no se juzga nunca (sale como dato, no como fallo); casi
-  no se mira qué pieza suena con qué golpe; ninguna pasa por una hora ni por el
-  alba con el sonido nuevo (con la vela apagada, desde esta mañana solo se mira
-  que el chorro no suene); y «repite a los 2 s» acepta que repita
-  antes. Lo que hace hoy el juego está bien; lo que falta es que, si se rompiera,
-  alguna comprobación se pusiera en rojo. Cómo taparlos, en
+- **Los cinco huecos de las comprobaciones del sonido, que el 11-dic quedaron
+  apuntados, se taparon el 17-dic** en la comprobación del sonido
+  (`probar_sonido.gd`): (1) la llama suena justo
+  con la vela encendida jugando y calla al apagarse, en el cartel y en la portada;
+  (2) `llamada_arriba = false` se juzga (la bola en el ÁBSIDE no llama, y con `true`
+  sí); (3) cada pieza suena con su golpe (brasero e incensario con y sin nota, gomas,
+  poste, dianas de cada banco, torno, sarcófago y relicario, entrar en cada uno de
+  los 10 raíles; y el lanzador y la bola nueva, leyendo el código); (4) la hora y el alba con el sonido de
+  cripta (un toque que cumple la hora da «hora» y las campanadas por dar, sin
+  campanada suelta ni chorro; al alba se corta la cola; con la vela apagada antes del
+  medio segundo el chorro no suena); (5) «repite a los 2 s» ya no acepta que llegue
+  antes (cae entre los fotogramas 119 y 121). Cada una se vio en rojo con una copia
+  rota. **Lo que sigue flojo, y conviene saberlo:** la prueba **lee el texto del
+  código** de lo que la escena pide cada fotograma (las partes del código que corren
+  en cada fotograma no se corren de verdad: se leen los argumentos, se evalúan con la noche y la bola
+  puestas a mano y se pasan al sonido). Si alguien reescribe esas llamadas de una
+  forma que lee lo mismo pero se escribe distinto (una variable local, otro nombre
+  para el sonido), la prueba se pone en rojo **sin que el juego esté mal**. Las
+  señales de un toque se emiten a mano, en el orden que dice el comentario, no en el
+  orden real de las reglas. El lanzador no tiene señal y solo se mira leyendo el
+  código. El «NO COMPROBADO» del bloque (23) de la sonda de la escena sigue saliendo
+  como dato, no como fallo. Cómo se pensaron, en
   `C:\dev\cascabel-rumbo\manana_11dic\revision\D6_veredictos.md`.
+
+**Lo de la tarde del 17-dic:**
+
+- **Nadie ha jugado ni oído nada de esto**, ni siquiera lo de serie: desde el 7-dic
+  nadie ha jugado ni oído nada. Ni las siete líneas encendidas, ni la espera de la
+  portada, ni el fundido del aire (1 s, elegido sin oír), ni cómo suena el agache con
+  la hora, la primera bola, las dianas sueltas o la campanada por valor. Lo de arriba
+  dice qué se dispara y cuándo, no cómo suena ni si se lee bien.
+- **Lo que dejó sin mirar quien hizo cada cosa:**
+  - La **espera de la portada**: Alt + F4 durante la espera solo está leído en el
+    código; no se probó abrir el juego de verdad con `espera_portada` mayor que 0 (la
+    sonda prueba el mismo camino, pero no un arranque nuevo con su carga: si el
+    primer fotograma tarda mucho, ese tiempo cuenta como espera, y no se midió);
+    tampoco abrirlo con el fichero roto. Dos de las comprobaciones de limpieza de esa
+    parte (las carpetas fabricadas «se han borrado») no se vieron fallar.
+  - **`mejores_de_ahora`**: el cartel del final («Tu mejor noche» y «NUEVA MEJOR
+    NOCHE») sigue contando todas las noches y no tiene comprobación propia. Ninguna
+    comprobación juega una noche con la opción encendida y mira que cuenta en la
+    portada: usa grabaciones fabricadas con la huella que calcula la propia sonda.
+    Con `VER_EL_ALBA.bat`, por lo que se lee en el código, sus noches llevan la
+    huella de su copia del fichero y no salen en la portada normal con la opción
+    encendida, y al revés: no se ha jugado.
+  - **El sonido**: `agache_hora`, `dianas_sueltas` y `campanada_por_valor` solo están
+    comprobadas con la escena suelta y las señales emitidas a mano; en la noche del
+    bloque (24) van encendidas 25 s con el piloto, pero ahí solo se mira que lleguen
+    al sonido. El fundido del aire llega ahora hasta el cartel en el bloque (28), pero
+    no en una noche jugada por el piloto. La primera bola tras ENTER en el cartel no
+    se miró aparte (pasa por el mismo sitio). Cuatro comprobaciones del sonido no se
+    vieron fallar (la de `agache_db = 0` con el alba y tres guardas de que la escena
+    carga, de que hay un banco con dos dianas y de que el dato del aire se puede
+    evaluar), y la de la pausa solo se vio fallar porque faltaba el fundido, no
+    rompiendo la pausa. La noche sin manos de 10 minutos no llega al alba ni al
+    cartel del final.
+  - **`mesa_cripta = false` sola**, con la noche sin manos y las opciones encendidas:
+    preparada y no lanzada.
+- **Lo que dejaron sin mirar los revisores** (todo leído, no jugado): del cartel del
+  final, la pausa, el alba (con `alba_termina` en `false` y en `true`), dejar una
+  noche, la primera bola, `cripta` y `mesa_cripta` en `false` y `campana_grande` 0, 1
+  y 2, el revisor de lo de serie solo leyó el código y razonó que lo nuevo no los
+  toca; Godot solo lo vio en lo que pisan las noches sin manos y la sesión a
+  teclazos. Lo que el juego saca de las partidas de verdad (las mejores noches) se
+  comparó solo con las que hay (una sola noche acabada) y con una carpeta vacía. El
+  alto del cartel con el aviso más largo es una cuenta (464 de 528 px), no píxeles
+  mirados. El revisor de las comprobaciones no rompió el código que lee el fichero
+  de números (los avisos nuevos, la huella) y el que lee las mejores noches solo una
+  vez: se fió de lo que ya había visto fallar quien hizo la
+  portada.
+- **Lo que el juez mandó apuntar**: (1) **el alto del cartel con el aviso más largo**:
+  mide 464 de 528 px (antes 445); ninguna comprobación vigila ese alto con el peor
+  aviso, y cada línea nueva de `[sonido]` o `[ayuda]` lo alarga. (2) Que de serie la
+  primera bola salga callada **solo lo vigilaba la comparación con lo subido**; el
+  bloque (28) de la sonda de la escena ya lo mira de serie, aunque se vio en rojo con
+  una imitación, no con la línea tal cual. El juez no repitió con Godot lo de las
+  dianas, el cartel, el aviso, la espera ni el fichero viejo: se fió del revisor y
+  del código.
+- **Lo que no cubre la sesión a teclazos**: ninguna opción encendida (no mira si
+  cada una hace lo que dice su comentario); el fichero de números mal escrito (el
+  aviso y sus esperas); F12, G y Alt + F4; el cierre con la noche a medias; la pausa al
+  perder el foco (la sesión se lanza con esa pausa apagada); dos ENTER seguidas en la
+  portada; la carpeta en la que no se puede escribir. El sonido se mira por lo que
+  pide la escena (nombres, flujo, volumen, tono), no por lo que sale por el altavoz,
+  ni por si un reproductor está sonando; lo que se ve, por los textos que la escena
+  da a la pantalla, no por capturas. El alba y los toques salen con el piloto
+  encendido desde el guion, dentro de una noche a mano. Las teclas van con espacios
+  fijos, no con todas las combinaciones de tiempos.
+- **Una rotura que solo se vio con una imitación**: en la sonda de la escena, la
+  rotura de «bola nueva tras perder una» y la del fundido del aire se hicieron con un
+  guion hijo, no quitando la línea tal cual (un hijo no puede quitar una línea de
+  dentro). La de la bola nueva tal cual la ve la comprobación del sonido; la del
+  fundido tal cual, solo el bloque (28). Y el aviso nuevo de las líneas que no se
+  entienden no se vio fallar con el código de antes: lo sujetan los casos exactos y
+  la comparación de los 2.214 avisos.
+- **En la web no se probó nada de esto** (la demo no se exporta).
 
 ## Lo que se deja como está, sabiéndolo
 
@@ -1132,12 +1582,14 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
 - **Las mejores noches mezclan noches jugadas con números distintos**: la portada
   y el cartel del final no miran la huella. Es la pregunta 43.
 - **Con `campana_grande = -1`, `1.5` o `si`**, el fichero se rechaza, pero el aviso
-  no dice qué valores valen (con `3` sí lo dice: «2 es la campana entera, 1
-  apagada y 0 fuera»). Arreglarlo toca los avisos de otras líneas; se queda para
-  preguntar.
+  no decía qué valores valen (con `3` sí lo decía: «2 es la campana entera, 1
+  apagada y 0 fuera»). **Arreglado el 17-dic**: ahora todos dicen «Vale 0, 1 o 2…». Al
+  arreglarlo se tocó la frase de otros avisos (ver «Lo que cambió el 17-dic»).
 - **Un `numeros.cfg` de antes de la mañana del 11-dic**, sin las dos líneas nuevas
-  de `[sala]`, no vale con `--numeros=` («falta la línea»). La huella es la
-  pregunta 44.
+  de `[sala]`, no vale con `--numeros=` («falta la línea»). Con lo del 17-dic, **un
+  `numeros.cfg` de antes de hoy** también deja de valer: le faltan las siete líneas
+  nuevas, el aviso enseña la primera («y 6 errores más») y hay que añadirlas de una
+  en una. Es la pregunta 52. La huella es la pregunta 44.
 - **Pantallas que no sean 16:9.** En 4:3 y en 16:10 el candelero pisa la pared
   izquierda de la mesa cuando la cámara sube al ÁBSIDE.
 - **Los braseros y las antorchas de la sala** compiten de reojo con las llamas
@@ -1162,6 +1614,29 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
   11-dic se puede apagar o quitar con `campana_grande` (pregunta 40).
 - **`horas_alba` va de 1 a 6**, y con 6 las velitas de la repisa se pisan un
   poco (se cuentan por las llamas). Con 4, el valor de hoy, hay hueco.
+- **Las siete líneas nuevas del 17-dic** (todas apagadas de serie, ver «Lo que cambió
+  el 17-dic») dejan **cosas sabidas**:
+  - **El fundido del aire dura 1 s, fijo en el código**, no en `numeros.cfg`
+    (pregunta 55). La llama sigue cortando de golpe al apagarse la vela (pregunta 56).
+  - **Con `dianas_sueltas`, el banco completo se puede perder** si las tres dianas
+    caen en una décima (pregunta 50). El comentario de la línea ya lo dice.
+  - **`mejores_de_ahora` solo afecta a la portada**: el cartel del final sigue
+    comparando con todas las noches (pregunta 51). Con `true`, hoy no cuenta ninguna
+    noche de antes (pregunta 54).
+  - **`espera_portada` cuenta desde que se llega**, no se reabre con cada pulsación
+    (pregunta 53); con el aviso de un fichero mal escrito corren las dos esperas a la
+    vez y hay que pasar las dos.
+  - **`campanada_por_valor` cambia la campanada también con `cripta = false`**
+    (pregunta 57); **`agache_hora` dura lo mismo con el alba que con una campanada**
+    (pregunta 58).
+  - **El aviso de las líneas de número entero dice «con punto en los decimales»**
+    aunque ahí no van decimales (pregunta 59).
+  - **Las grabaciones llevan siete renglones más en la cabecera** y la huella
+    cambió (pregunta 44): no son «iguales salvo la huella».
+  - **El aviso más largo del fichero de números ocupa 464 de los 528 px** del cartel
+    (antes 445): cabe, con menos margen; ninguna comprobación vigila ese alto.
+  - **Cartel de la portada con un fichero de números de antes**: enseña el primer
+    error y «y 6 errores más» (pregunta 52).
 - **No se exporta a la web.**
 
 ## Para quien toque el código
@@ -1187,6 +1662,54 @@ grande y no la toca:
 | `sonda_noches.gd` · `repetir.gd` | noches enteras sin dibujar (para medir) y repetir una noche grabada |
 | `JUGAR_UNA_NOCHE.bat` · `VER_EL_ALBA.bat` | los dos accesos; el segundo prepara una copia de `numeros.cfg` con `horas_alba = 1` |
 
+**Lo que añadió el 17-dic** (siete líneas de `numeros.cfg`, apagadas; cada una se
+enchufó en los cinco sitios de siempre: `numeros.cfg`, `CERRADAS` y `EJEMPLOS` de
+`numeros.gd`, `PARTIDA` y `TODO_DISTINTO` de `sonda_reglas.gd`, la `BASE` de
+`sonda_una_noche.gd` y el código que la usa):
+
+- `numeros.gd`: `huella_con(cambios)` calcula la huella con unas líneas cambiadas
+  (`mejores_de_ahora` no entra en la huella: valen la huella con ella en `false` y en
+  `true`); `LO_QUE_VALE` dice qué valores valen (también para `campana_grande`);
+  `_tipo_de(apartado, nombre)` solo mira de qué tipo es la línea, para que
+  `_linea_mala` diga «Ahí va true o false.» o «Ahí va un número (con punto en los
+  decimales).» (la frase de antes solo si no se sabe el tipo).
+- `records.gd`: `Records.leer(carpeta, huellas)`. Sin huellas, como siempre. Con
+  huellas, además, `personas_ahora`: solo las grabaciones cuya línea `# huella=` está
+  en la lista; las que no llevan huella no cuentan.
+- `una_noche.gd`: la espera de la portada (`_t_portada` se reinicia en `_ir_a_quien`,
+  que es por donde pasan abrir, acabar y dejar la noche; `_tecla_tragada` mira las
+  dos esperas y se llama siempre); `_clave_diana` (la clave de las 70 milésimas:
+  `diana@K` o `banco@N`); `_segundos_de_oido` (la cuenta de la campanada por valor,
+  usada en `_al_tocar`); `_aire_de_sala` (primer dato de `mirar_sala`); la primera
+  bola, en `_preparar_mesa` (que la sirve sin pasar por `_pide_bola`).
+- `sonido_noche.gd`: las cinco variables nuevas, `AGACHAN_CON_HORA` (`hora` y `alba`) y
+  **`FUNDIDO_AIRE_S` (1 s, fijo en el código)**. Ojo: `mirar_sala(aire = false)` ahora
+  **funde** el aire en 1 s en vez de cortarlo, para cualquiera que la llame; en el
+  juego hay una sola llamada (`una_noche.gd`) y de serie siempre pasa `true`.
+- `reglas_noche.gd::aplicar` copia en `_otros` todas las claves de `[sonido]`, `[fin]`,
+  `[ayuda]`, `[pantalla]` y `[sala]`, y `cabecera()` las escribe todas: de ahí los
+  siete renglones más en cada grabación.
+- **`--sustituir=` en las tres sondas, cada una con su formato** (para ver que
+  fallan sin romper la copia): `sonda_disco.gd` y `herramientas/probar_sonido.gd`
+  usan `--sustituir=res://ruta/del/guion.gd=C:/copia_rota.gd` (la del sonido, solo
+  con `res://cripta3d/una_noche/una_noche.gd`); `sonda_una_noche.gd` usa
+  `--sustituir=C:/copia_rota.gd`, un guion que herede de `una_noche.gd`. Cualquier
+  otra cosa para la sonda en rojo con «no sé qué sustituir» (se vio en las tres). **Con
+  esa opción, la sonda de la escena monta la escena desde el guion (`guion.new()`) y
+  no desde el fichero de escena.** Que una opción mal escrita para en rojo lo dicen ya
+  las cabeceras de `probar_sonido.gd` y `sonda_una_noche.gd`; lo del guion, la de
+  `sonda_una_noche.gd`.
+- `herramientas/probar_sonido.gd`: la sección `_escena()` monta `una_noche.gd` sin
+  meterla en el árbol, con una mesa de verdad y una pantalla suelta, y le llama
+  `_conectar_prueba()`; los argumentos que la escena pide cada fotograma se **leen del
+  texto de `_process`** y se evalúan en un guion hijo (por eso `_codigo_escena()` lo
+  entrega sin comentarios, con `_sin_comentarios()`, que va línea a línea y no conoce
+  los textos de triples comillas de varias líneas: a 17-dic `una_noche.gd` no tiene
+  ninguno). `_opciones()` lleva las 33 de las cinco opciones.
+- `sonda_una_noche.gd`: los bloques (26) y (27) (la espera y las mejores noches de
+  ahora) y el (28) (de serie, la primera bola y el aire con el cartel; y con
+  `aire_calla_al_final`).
+
 Fuera de la carpeta se tocan estos ficheros, y con sus valores por defecto no
 cambian nada de lo de siempre: `cripta3d/marcador.gd` (seis variables: cuatro
 quitan la caza, el sello de lugar, la lista corta de teclas y las cuentas de la
@@ -1203,8 +1726,12 @@ otra** (Godot corre de uno en uno), en este orden. Con el código del commit
 `63114fc` dieron, todas con 0 fallos: reglas 800.287 comprobaciones, sonido 313,
 escena 463, batería 647 de 647, disco 71 y bocas 160. (La de la escena y la
 batería acaban con «1 con ERROR», a propósito: ver los detalles de abajo.) Con lo
-de la mañana del 11-dic, la última vez dieron, todas con 0 fallos: reglas
-800.324, sonido 318, escena 475, batería 647 de 647, disco 109 y bocas 160.
+de la mañana del 11-dic, dieron, todas con 0 fallos: reglas
+800.324, sonido 318, escena 475, batería 647 de 647, disco 109 y bocas 160. **Con lo
+del 17-dic, la última vez** (de 23:50 a 23:57, sobre lo que se entrega; las mismas
+cuentas que de 22:34 a 22:42 y de 22:46 a 22:56), también todas con
+0 fallos: **reglas 800.357, sonido 375, escena 500, batería 647 de 647, disco 109 y
+bocas 160**. (Cuando las cuentas cambien, hay que cambiarlas aquí.)
 
 ```powershell
 python -X utf8 cripta3d/herramientas/godot3d.py guion res://cripta3d/una_noche/sonda_reglas.gd --tiempo 900 --lineas 0
@@ -1238,7 +1765,11 @@ Cosas que conviene saber antes de lanzarlas:
   mayoría de sus bloques (del 1 al 21) juegan con ellos, y lo de hoy lo prueban
   los bloques (22), para las pantallas y las flechas, (23), para los sonidos de
   la campana, y (24), para los de la mesa (su base lleva `mesa_cripta = false`; el
-  bloque juega una noche con ella encendida). Su único ERROR, el de «no_es_carpeta», lo provoca ella a propósito.
+  bloque juega una noche con ella encendida). Del 17-dic: (26) y (27), la espera de
+  la portada y las mejores noches de ahora, y (28), la primera bola y el aire con el
+  cartel del final, de serie y con la opción. La base lleva también las siete
+  líneas nuevas, apagadas. Con `--sustituir=` (su formato, arriba) carga una copia
+  rota para ver que se pone en rojo. Su único ERROR, el de «no_es_carpeta», lo provoca ella a propósito.
   La batería también acaba con «1 con ERROR», y también es a propósito: «Parse JSON
   failed» sale de la prueba que lee un guardado roto («un guardado ilegible no
   revienta y se declara»).
@@ -1253,8 +1784,11 @@ Cosas que conviene saber antes de lanzarlas:
   es del juego**: «(19) en la NAVE (bola abajo false)…». Espera hasta 60 s a que
   el jugador automático baje la bola a la nave, y alguna vez no baja (el 7-dic
   salió una sola vez en las 138 pasadas guardadas que ya traían esa
-  comprobación: en 1 de las 25 hechas con el juego sin romper a propósito). Si
-  sale solo ese, se vuelve a lanzar.
+  comprobación: en 1 de las 25 hechas con el juego sin romper a propósito). **El
+  17-dic se volvió a ver una vez**, en una de las cuatro pasadas enteras de la escena
+  de la tarde, y en esa pasada la sonda jugaba con un guion roto a propósito
+  (cargado con `--sustituir=`; la copia no estaba tocada); no salió en la pasada
+  limpia ni en las seis. Si sale solo ese, se vuelve a lanzar.
 - **Si se afina un número en `numeros.cfg`, la sonda de reglas se pone en rojo**
   en «cada ejemplo…»: comprueba que el ejemplo que proponen los mensajes de
   error coincide con el fichero. No es un fallo del juego: cuando el número

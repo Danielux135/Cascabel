@@ -20,13 +20,19 @@ extends RefCounted
 ## «noches» cuenta las noches acabadas; «alba», si alguna de sus noches vio el
 ## alba; «ultima» es quien jugó la grabación más nueva (aunque la dejara a medias),
 ## "" si no hay ninguna; «tres_horas», si alguien cumplió ya 3 horas en una noche.
+##
+## Con `huellas` (`[ayuda] mejores_de_ahora`), devuelve además «personas_ahora»: lo
+## mismo que «personas», pero contando solo las noches de los ficheros cuya línea
+## `# huella=` es una de esas (un fichero sin huella no cuenta). «personas», «ultima» y
+## «tres_horas» no cambian: salen de todas las noches, como sin `huellas`. Sin
+## `huellas` (lo de serie), «personas_ahora» no está y todo es como antes.
 
 const MAX_FICHEROS := 300
 const JUEGO := "una_noche"
 ## El renglón de los nombres de columna: lo que hay antes es la cabecera.
 const COLUMNAS := "t;tramo;tipo;a;b;c;campana"
 
-static func leer(carpeta: String) -> Dictionary:
+static func leer(carpeta: String, huellas: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var salida := {"personas": {}, "ultima": "", "tres_horas": false}
 	if carpeta == "" or not DirAccess.dir_exists_absolute(carpeta):
 		return salida
@@ -42,6 +48,9 @@ static func leer(carpeta: String) -> Dictionary:
 			return int(x[0]) > int(y[0])
 		return str(x[1]) > str(y[1]))
 	var personas: Dictionary = salida["personas"]
+	var ahora := {}
+	if not huellas.is_empty():
+		salida["personas_ahora"] = ahora
 	var leidos := 0
 	for fila: Array in lista:
 		if leidos >= MAX_FICHEROS:
@@ -60,22 +69,31 @@ static func leer(carpeta: String) -> Dictionary:
 			continue
 		if str(salida["ultima"]) == "":
 			salida["ultima"] = persona
+		var de_ahora := not huellas.is_empty() \
+			and str(meta.get("huella", "")).strip_edges() in huellas
 		for nf: Array in _noches_acabadas(texto):
 			var segundos: float = nf[0]
 			var horas: int = nf[1]
 			var alba: bool = nf[2]
-			var previo: Dictionary = personas.get(persona, {})
-			if previo.is_empty():
-				previo = {"noches": 0, "mejor_horas": 0, "mejor_segundos": 0.0, "alba": false}
-				personas[persona] = previo
-			if es_mejor(horas, segundos, previo):
-				previo["mejor_horas"] = horas
-				previo["mejor_segundos"] = segundos
-			previo["noches"] = int(previo["noches"]) + 1
-			previo["alba"] = bool(previo["alba"]) or alba
+			_sumar(personas, persona, segundos, horas, alba)
+			if de_ahora:
+				_sumar(ahora, persona, segundos, horas, alba)
 			if horas >= 3:
 				salida["tres_horas"] = true
 	return salida
+
+## Una noche acabada más de `persona`, en `personas`.
+static func _sumar(personas: Dictionary, persona: String, segundos: float, horas: int,
+		alba: bool) -> void:
+	var previo: Dictionary = personas.get(persona, {})
+	if previo.is_empty():
+		previo = {"noches": 0, "mejor_horas": 0, "mejor_segundos": 0.0, "alba": false}
+		personas[persona] = previo
+	if es_mejor(horas, segundos, previo):
+		previo["mejor_horas"] = horas
+		previo["mejor_segundos"] = segundos
+	previo["noches"] = int(previo["noches"]) + 1
+	previo["alba"] = bool(previo["alba"]) or alba
 
 ## Si una noche de `horas` cumplidas y `segundos` de duración supera a la mejor
 ## de `previo` (vacío o sin noches: la supera).

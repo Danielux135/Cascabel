@@ -40,8 +40,34 @@ extends SceneTree
 ##   * los bucles: se preguntan cada fotograma, callan en mudo, en pausa y con
 ##     `callar_todo`, y la llama solo con la vela;
 ##   * `braseros_afinados`, `mesa_db`, `pala_db` y `sala_db` en los dos sentidos.
+## Y LO QUE PIDE LA ESCENA (17-dic; `_escena()`): los cinco huecos de la revisión D6 del
+## 11-dic. Se crea `una_noche.gd` SIN meterla en el árbol (sin mundo, sin pantalla, sin
+## grabar nada) con una mesa grande de verdad, y se le hacen las preguntas de la escena:
+##   * cada señal de la mesa suena con la pieza que toca (brasero abajo, incensario
+##     arriba, con y sin notas; goma, poste, banco, torno, sarcófago, relicario, raíles);
+##   * con una hora, el toque no da campanada suelta ni chorro; el alba corta la cola;
+##     la vela apagada se lleva el chorro que esperaba;
+##   * lo que la escena le pasa cada fotograma a `mirar_sala` y a `mirar_campana` (se
+##     lee del código de `_process` y se evalúa con la noche puesta a mano): la llama
+##     con la vela encendida y no en el fin, «arriba» con la bola en el ÁBSIDE, el
+##     delta tal cual y una sola llamada por fotograma.
+## Y LAS CINCO OPCIONES DEL SONIDO (17-dic; `_opciones()`), de serie en false: que nacen en
+## false; `agache_hora` (la hora y el alba agachan la mesa, con sus tiempos, y los bordes:
+## sin cripta, con agache_db = 0, la vela no); el aire que se funde (`mirar_sala` en false:
+## en un segundo, vuelve entero, a medio fundir, mudo, `callar_todo`, pausa); y con la
+## escena suelta, `dianas_sueltas` (dos dianas del banco suenan una o dos veces, la misma
+## diana una, la décima sigue), `campanada_por_valor` (seis toques, con hora, sin cripta),
+## `agache_hora` con las señales de la noche y `aire_calla_al_final` (lo que `_process` le
+## pasa a `mirar_sala`, en cada estado). `primera_bola_suena` la mira la sonda de la escena.
+## Nada de eso espera al reloj: el tiempo del sonido se pasa a mano.
 ##
 ##     python cripta3d/herramientas/godot3d.py guion res://cripta3d/una_noche/herramientas/probar_sonido.gd --tiempo 300 --lineas 0
+##
+## PARA VER QUE FALLA cuando debe: `-- --sustituir=res://cripta3d/una_noche/una_noche.gd=C:/copia_rota.gd`
+## (como en `sonda_disco.gd`) hace que lo de la escena se lea y se cargue de la copia.
+## Solo vale para `una_noche.gd` (el sonido va precargado). Las copias rotas, FUERA del repo.
+## Si no entiende lo que se le da (otro formato, otro guion que no es `una_noche.gd`, una
+## copia que no existe), para en rojo con «no sé qué sustituir» y no comprueba nada más.
 ##
 ## Imprime una línea por fallo y, al final, «probar_sonido: N comprobaciones, F fallos».
 
@@ -85,6 +111,12 @@ var _n := 0
 var _fallos := 0
 
 func _initialize() -> void:
+	var mal := _sustituir_mal()
+	if mal != "":
+		_comprobar("no sé qué sustituir: «%s» (aquí va --sustituir=%s=RUTA de una copia que exista)" % [mal, RUTA_ESCENA_GD], false)
+		print("probar_sonido: %d comprobaciones, %d fallos" % [_n, _fallos])
+		quit(1)
+		return
 	_s = SonidoNoche.new()
 	root.add_child(_s)
 	await process_frame
@@ -361,6 +393,8 @@ func _todo() -> void:
 
 	await _cripta()
 	await _mesa()
+	_escena()
+	_opciones()
 
 ## Lo oído desde el último `_vacio()`, como texto, para comparar.
 func _oido() -> String:
@@ -1085,7 +1119,7 @@ func _mesa() -> void:
 	# calla sin avisar un nombre que no conoce, así que una errata en `una_noche.gd`
 	# («tornoo») dejaría muda una pieza sin que nada falle. Se leen del código de la escena
 	# los nombres escritos tal cual en `_golpe_mesa("…"` y en `PIEZA_DE_BANCO`.
-	var codigo := FileAccess.get_file_as_string("res://cripta3d/una_noche/una_noche.gd")
+	var codigo := _codigo_escena()
 	var re := RegEx.new()
 	re.compile("_golpe_mesa\\(\"([a-z_0-9]+)\"|\"(?:targets|escudos|exvotos)\": \"([a-z_0-9]+)\"| else \"([a-z_0-9]+)\",")
 	var pedidos := PackedStringArray()
@@ -1097,5 +1131,711 @@ func _mesa() -> void:
 				pedidos.append(n)
 				if not (n in SonidoNoche.MESA_CRIPTA):
 					desconocidos.append(n)
-	_comprobar("los golpes que pide la escena por su nombre existen todos (%d pedidos, al menos 12)" % pedidos.size(),
-		pedidos.size() >= 12 and desconocidos.is_empty(), "desconocidos %s · pedidos %s" % [str(desconocidos), str(pedidos)])
+	_comprobar("los golpes que pide la escena por su nombre existen todos (%d pedidos, al menos 13)" % pedidos.size(),
+		pedidos.size() >= 13 and desconocidos.is_empty(), "desconocidos %s · pedidos %s" % [str(desconocidos), str(pedidos)])
+	# (Hueco 3c de D6.) El lanzador y la bola nueva no tienen señal: los pide
+	# `_physics_process` por su nombre. Si se quita uno, ninguna otra cosa lo nota.
+	var fisica := _cuerpo(codigo, "_physics_process(")
+	_comprobar("la escena pide el lanzador y la bola nueva desde _physics_process",
+		fisica.contains("_golpe_mesa(\"lanzador\"") and fisica.contains("_golpe_mesa(\"bola_nueva\""),
+		"lanzador %s · bola_nueva %s" % [fisica.contains("_golpe_mesa(\"lanzador\""), fisica.contains("_golpe_mesa(\"bola_nueva\"")])
+
+# ============================================================ LO QUE PIDE LA ESCENA (17-dic)
+
+const MesaGrande := preload("res://cripta3d/grande/mesa_grande.gd")
+const PantallaPrueba := preload("res://cripta3d/prueba/pantalla_prueba.gd")
+const RUTA_ESCENA_GD := "res://cripta3d/una_noche/una_noche.gd"
+## Los estados de la prueba (`prueba.gd`, `enum Estado`), escritos a mano.
+const QUIEN := 0
+const JUGANDO := 3
+const FIN := 6
+## Las notas de los afinados, por número de bumper (0, 1, 2), escritas a mano.
+const NOTAS_BRASERO := ["brasero_afinado_re4", "brasero_afinado_la4", "brasero_afinado_fa4"]
+const NOTAS_INCENSARIO := ["incensario_afinado_sol5", "incensario_afinado_re6", "incensario_afinado_do6"]
+## Qué suena al tumbar una diana de cada banco, por la clave del banco en la mesa.
+const DIANA_DE_BANCO := {"targets": "lapida", "escudos": "escudo", "exvotos": "exvoto"}
+## Un punto del ÁBSIDE y uno de la NAVE, para la bola.
+const PUNTO_ABSIDE := Vector2(200.0, 300.0)
+const PUNTO_NAVE := Vector2(200.0, 900.0)
+const FPS := 60
+
+## La copia que pide `--sustituir=res://…/una_noche.gd=RUTA` (vacío si no hay).
+func _copia_escena() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sustituir="):
+			var par := a.trim_prefix("--sustituir=")
+			var corte := par.find("=", 6)
+			if corte > 0 and par.substr(0, corte) == RUTA_ESCENA_GD:
+				return par.substr(corte + 1)
+	return ""
+
+## El primer `--sustituir=` que esta sonda no sabe usar (vacío si no hay ninguno): con otro
+## formato (el de la sonda de la escena, `--sustituir=RUTA`), otro guion que no es
+## `una_noche.gd` o una copia que no existe. Si lo hay, la sonda para en rojo: probar el
+## juego de verdad creyendo que se prueba la copia rota es un verde falso.
+func _sustituir_mal() -> String:
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--sustituir="):
+			continue
+		var par := a.trim_prefix("--sustituir=")
+		var corte := par.find("=", 6)
+		if corte <= 0 or par.substr(0, corte) != RUTA_ESCENA_GD or not FileAccess.file_exists(par.substr(corte + 1)):
+			return a
+	return ""
+
+## El código de la escena (o el de la copia rota, con `--sustituir=`), SIN comentarios: una
+## línea comentada no es código y no puede contar como si lo fuera (revisión del 17-dic).
+func _codigo_escena() -> String:
+	var copia := _copia_escena()
+	return _sin_comentarios(FileAccess.get_file_as_string(copia if copia != "" else RUTA_ESCENA_GD))
+
+## `codigo` sin comentarios: de cada línea se quita desde el primer «#» que no va dentro de
+## unas comillas. Las líneas se quedan (vacías si eran solo comentario).
+## Va línea a línea: no conoce los textos de triples comillas que ocupan varias líneas (un
+## «#» dentro de uno cortaría su línea). A 17-dic, `una_noche.gd` no tiene ninguno.
+func _sin_comentarios(codigo: String) -> String:
+	var salida := PackedStringArray()
+	for linea in codigo.split("\n"):
+		var comillas := ""
+		var corte := -1
+		var k := 0
+		while k < linea.length():
+			var c := linea[k]
+			if comillas != "":
+				if c == "\\":
+					k += 1
+				elif c == comillas:
+					comillas = ""
+			elif c == "\"" or c == "'":
+				comillas = c
+			elif c == "#":
+				corte = k
+				break
+			k += 1
+		salida.append(linea.substr(0, corte) if corte >= 0 else linea)
+	return "\n".join(salida)
+
+## El texto de una función del código: desde su `func` hasta la siguiente.
+func _cuerpo(codigo: String, cabecera: String) -> String:
+	var i := codigo.find("\nfunc " + cabecera)
+	if i < 0:
+		return ""
+	var j := codigo.find("\nfunc ", i + 1)
+	return codigo.substr(i, (j - i) if j > 0 else -1)
+
+## Los argumentos de la primera llamada a `llamada` (que acaba en «(») en `texto`, cada
+## uno como texto en una línea. Vacío si no está.
+func _argumentos(texto: String, llamada: String) -> PackedStringArray:
+	var args := PackedStringArray()
+	var i := texto.find(llamada)
+	if i < 0:
+		return args
+	var k := i + llamada.length()
+	var prof := 1
+	var actual := ""
+	while k < texto.length():
+		var c := texto[k]
+		if c == "(" or c == "[":
+			prof += 1
+		elif c == ")" or c == "]":
+			prof -= 1
+			if prof == 0:
+				break
+		if c == "," and prof == 1:
+			args.append(actual.replace("\n", " ").replace("\t", " ").replace("\\", " ").strip_edges())
+			actual = ""
+		else:
+			actual += c
+		k += 1
+	args.append(actual.replace("\n", " ").replace("\t", " ").replace("\\", " ").strip_edges())
+	return args
+
+## Cuántas veces se llama a `llamada` en líneas de código (no en comentarios).
+func _veces_en_codigo(codigo: String, llamada: String) -> int:
+	return _sin_comentarios(codigo).count(llamada)
+
+## La escena suelta: `una_noche.gd` (o su copia) sin árbol, con una mesa grande de
+## verdad y una pantalla suelta, para que sus funciones se puedan llamar.
+func _escena_suelta(guion: GDScript, mesa: MesaGrande, vista: Node) -> Node:
+	var esc: Node = guion.new()
+	esc.set("mesa", mesa)
+	esc.set("_mesa_p", mesa)
+	esc.set("_vista", vista)
+	return esc
+
+func _guion_escena() -> GDScript:
+	var copia := _copia_escena()
+	if copia != "":
+		var g := load(copia) as GDScript
+		if g != null and g.can_instantiate():
+			g.take_over_path(RUTA_ESCENA_GD)
+			print("probar_sonido: %s → %s" % [RUTA_ESCENA_GD, copia])
+			return g
+		return null
+	var propio := load(RUTA_ESCENA_GD) as GDScript
+	return propio if propio != null and propio.can_instantiate() else null
+
+## Pone la bola más baja (la única) viva en `q`.
+func _bola_en(mesa: MesaGrande, q: Vector2) -> void:
+	var b = mesa.bola_en_peligro()
+	b.viva = true
+	b.pos = q
+
+func _escena() -> void:
+	var guion := _guion_escena()
+	_comprobar("la escena (una_noche.gd) carga", guion != null)
+	if guion == null:
+		return
+	var codigo := _codigo_escena()
+	var mesa := MesaGrande.new()
+	var vista: Node = PantallaPrueba.new()
+	var esc := _escena_suelta(guion, mesa, vista)
+	# Conecta las señales como al abrirse; luego habla por NUESTRO sonido. En la portada
+	# (QUIEN) la prueba de siempre no hace nada con los golpes; los de la demo, sí.
+	esc.set("_estado", QUIEN)
+	esc.call("_conectar_prueba")
+	esc.set("_son", _s)
+	esc.set("sonido", _s)
+	_s.callar_todo()
+	_s.mudo = false
+	_s.cripta = true
+	_s.mesa_cripta = true
+	_s.braseros_afinados = false
+	_s.tope_rafaga = 3
+
+	# --- HUECO 3: qué pieza suena con qué golpe, por las señales de la mesa
+	for afinados in [false, true]:
+		_s.braseros_afinados = afinados
+		var mal := PackedStringArray()
+		var zonas := PackedStringArray()
+		for i in mesa.bumpers.size():
+			var q: Vector2 = mesa.bumpers[i]
+			var zona: String = mesa.zona_de(q)
+			zonas.append(zona)
+			var quiere := ""
+			if zona == "abside":
+				quiere = NOTAS_INCENSARIO[i % 3] if afinados else "incensario_sin_nota"
+			else:
+				quiere = NOTAS_BRASERO[i % 3] if afinados else "brasero_sin_nota"
+			_limpiar_tope()
+			mesa.bumper_golpeado.emit(q, 1.0)
+			if _oido() != quiere:
+				mal.append("bumper %d (%s): «%s», quiere «%s»" % [i, zona, _oido(), quiere])
+		_comprobar("escena: cada bumper suena con su pieza, braseros en la nave e incensarios en el ÁBSIDE (%s notas)" % ("con" if afinados else "sin"),
+			mal.is_empty() and zonas.has("abside") and zonas.has("nave"), "%s · zonas %s" % [str(mal), str(zonas)])
+	_s.braseros_afinados = false
+	_limpiar_tope()
+	mesa.slingshot_golpeado.emit(Vector2(100.0, 1100.0), 1.0)
+	mesa.slingshot_golpeado.emit(Vector2(300.0, 1100.0), 1.0)
+	_comprobar("escena: las dos gomas a la vez suenan «goma», cada una la suya", _oido() == "goma,goma", _oido())
+	_limpiar_tope()
+	mesa.poste_golpeado.emit(mesa.postes[0], 1.0)
+	_comprobar("escena: un poste suena «poste»", _oido() == "poste", _oido())
+	var bancos_mal := PackedStringArray()
+	for b in mesa.bancos.size():
+		var clave := str((mesa.info_bancos[b] as Dictionary).get("clave", ""))
+		_limpiar_tope()
+		mesa.target_abatido.emit(Vector2(100.0, 900.0), b)
+		if _oido() != str(DIANA_DE_BANCO.get(clave, "?")):
+			bancos_mal.append("banco %d (%s): «%s»" % [b, clave, _oido()])
+	_comprobar("escena: una diana de cada banco suena con lo suyo (lápida, escudo, exvoto; %d bancos)" % mesa.bancos.size(),
+		bancos_mal.is_empty() and mesa.bancos.size() == 3, str(bancos_mal))
+	_limpiar_tope()
+	mesa.girador_girado.emit(mesa.giradores[0], 0, 1.0)
+	_comprobar("escena: un torno suena «torno»", _oido() == "torno", _oido())
+	_limpiar_tope()
+	mesa.platillo_capturado.emit(Vector2(100.0, 900.0), 1 - MesaGrande.PLATILLO_RELICARIO)
+	_s._process(0.5)
+	mesa.platillo_capturado.emit(Vector2(100.0, 900.0), MesaGrande.PLATILLO_RELICARIO)
+	_comprobar("escena: el platillo de siempre suena «sarcofago» y el del relicario «relicario»",
+		_oido() == "sarcofago,relicario", _oido())
+	var railes_mal := PackedStringArray()
+	for i in mesa.rampas.size():
+		var nombre: String = mesa.rampas[i].nombre
+		var quiere := "saque" if nombre == "lanzadera" else ("sumidero" if nombre.begins_with("sumidero") else "rail_entrar")
+		_limpiar_tope()
+		mesa.rampa_entrada.emit(Vector2(100.0, 900.0), i)
+		if _oido() != quiere:
+			railes_mal.append("%s: «%s», quiere «%s»" % [nombre, _oido(), quiere])
+	_comprobar("escena: entrar en cada raíl suena a lo suyo (saque, sumidero o rail_entrar; %d raíles)" % mesa.rampas.size(),
+		railes_mal.is_empty() and mesa.rampas.size() >= 3, str(railes_mal))
+
+	# --- HUECO 4: una hora y el alba con el sonido de cripta, por las señales de la noche
+	var r: Object = esc.get("_reglas")
+	esc.set("_estado", JUGANDO)
+	esc.set("_tramo", {"modo": "noche", "clave": "noche1"})
+	_bola_en(mesa, PUNTO_NAVE)
+	_s.callar_todo()
+	_vacio()
+	r.emit_signal("campana_tocada", "cometa", 1000.0, 10.0)
+	_comprobar("escena: un toque sin hora da su campanada y deja el chorro esperando",
+		_oido() == "campanada_mediana" and _s.chorro_pendiente() == "chorro_mediano", "%s · chorro «%s»" % [_oido(), _s.chorro_pendiente()])
+	_s.callar_todo()
+	_vacio()
+	r.emit_signal("hora_cumplida", 2)
+	var agache_hora: float = _s.agache_ahora()
+	r.emit_signal("campana_tocada", "cometa", 1000.0, 10.0)
+	_comprobar("escena: un toque que cumple la hora 2 da «hora» y dos campanadas por dar, sin campanada suelta ni chorro, y el golpe de la hora no agacha",
+		_oido() == "hora" and _s.campanadas_por_dar() == 2 and _s.chorro_pendiente() == "" and agache_hora == 0.0 and _s.agache_ahora() == 0.0,
+		"%s · por dar %d · chorro «%s» · agache %s / %s" % [_oido(), _s.campanadas_por_dar(), _s.chorro_pendiente(), agache_hora, _s.agache_ahora()])
+	var alba: int = int(r.get("horas_alba"))
+	r.emit_signal("hora_cumplida", alba)
+	r.emit_signal("amanece")
+	r.emit_signal("campana_tocada", "cometa", 1000.0, 10.0)
+	_comprobar("escena: al alba (hora %d) se corta la cola de la hora de antes y suena el alba, sin campanada suelta ni chorro" % alba,
+		_oido() == "hora,alba" and _s.campanadas_por_dar() == 0 and not _s._propios_noche["hora"].playing
+			and _s.chorro_pendiente() == "" and _s.agache_ahora() == 0.0,
+		"%s · por dar %d · chorro «%s» · agache %s" % [_oido(), _s.campanadas_por_dar(), _s.chorro_pendiente(), _s.agache_ahora()])
+	_s.callar_todo()
+	_vacio()
+	r.emit_signal("campana_tocada", "cometa", 1000.0, 10.0)
+	r.emit_signal("vela_apagada")
+	_comprobar("escena: si la vela se apaga antes del medio segundo, el chorro que esperaba no suena",
+		_s.chorro_pendiente() == "" and _oido() == "campanada_mediana,vela_apagada", "%s · chorro «%s»" % [_oido(), _s.chorro_pendiente()])
+	_s.callar_todo()
+	esc.set("_estado", QUIEN)
+	esc.free()
+
+	# --- HUECOS 1, 2 y 5: lo que `_process` le pasa al sonido cada fotograma. Se leen del
+	# código los argumentos de `mirar_sala` y `mirar_campana`, y se evalúan DENTRO de la
+	# escena (un guion hijo suyo con esas mismas expresiones) con la noche puesta a mano.
+	var proceso := _cuerpo(codigo, "_process(")
+	var param := proceso.get_slice("(", 1).get_slice(":", 0).strip_edges() if proceso != "" else ""
+	var a_sala := _argumentos(proceso, "_son.mirar_sala(")
+	var a_campana := _argumentos(proceso, "_son.mirar_campana(")
+	_comprobar("escena: _process pregunta a mirar_sala (2 datos) y a mirar_campana (4) cada fotograma",
+		a_sala.size() == 2 and a_campana.size() == 4 and param != "", "sala %s · campana %s · delta «%s»" % [str(a_sala), str(a_campana), param])
+	_comprobar("escena: mirar_campana y mirar_sala se llaman UNA vez en todo el código (una por fotograma)",
+		_veces_en_codigo(codigo, "mirar_campana(") == 1 and _veces_en_codigo(codigo, "mirar_sala(") == 1,
+		"mirar_campana %d · mirar_sala %d" % [_veces_en_codigo(codigo, "mirar_campana("), _veces_en_codigo(codigo, "mirar_sala(")])
+	if a_sala.size() != 2 or a_campana.size() != 4 or param == "":
+		vista.free()
+		return
+	var hijo := GDScript.new()
+	hijo.source_code = "extends \"%s\"\n\nfunc _sonda_sala() -> Array:\n\treturn [%s]\n\nfunc _sonda_campana(%s: float) -> Array:\n\treturn [%s]\n" % [
+		RUTA_ESCENA_GD, ", ".join(a_sala), param, ", ".join(a_campana)]
+	var err := hijo.reload()
+	_comprobar("escena: los argumentos de _process se pueden evaluar", err == OK, "error %d · %s" % [err, hijo.source_code])
+	if err != OK:
+		vista.free()
+		return
+	var g := _escena_suelta(hijo, mesa, vista)
+	var rg: Object = g.get("_reglas")
+	g.set("_tramo", {"modo": "noche", "clave": "noche1"})
+	_s.callar_todo()
+
+	# HUECO 1: la llama, con la vela encendida (y no en el fin ni sin noche); el aire, siempre.
+	var casos_sala := [
+		# [estado, encendida, terminada, llama que quiere, qué es]
+		[JUGANDO, true, false, true, "jugando con la vela encendida"],
+		[JUGANDO, false, false, false, "jugando con la vela sin encender"],
+		[JUGANDO, true, true, false, "con la vela apagada (terminada)"],
+		[FIN, true, true, false, "con el cartel del final"],
+		[QUIEN, false, false, false, "en la portada"],
+	]
+	var sala_mal := PackedStringArray()
+	for c in casos_sala:
+		g.set("_estado", int(c[0]))
+		rg.set("encendida", bool(c[1]))
+		rg.set("terminada", bool(c[2]))
+		var a: Array = g.call("_sonda_sala")
+		_s.mirar_sala(bool(a[0]), bool(a[1]))
+		if bool(a[1]) != bool(c[3]) or not bool(a[0]) or _s.bucle_suena("llama_bucle") != bool(c[3]) or not _s.bucle_suena("aire_sala_bucle"):
+			sala_mal.append("%s: pide %s → llama %s, aire %s" % [c[4], str(a), _s.bucle_suena("llama_bucle"), _s.bucle_suena("aire_sala_bucle")])
+	_comprobar("escena: la llama suena justo con la vela encendida jugando, calla al apagarse y en el fin, y el aire suena siempre",
+		sala_mal.is_empty(), "; ".join(sala_mal))
+	_s.callar_todo()
+
+	# HUECOS 2 y 5: la campana lista, la bola arriba o abajo, el saque y el delta.
+	var d := 1.0 / FPS
+	g.set("_estado", JUGANDO)
+	rg.set("terminada", false)
+	rg.set("armada", true)
+	rg.set("en_saque", false)
+	_bola_en(mesa, PUNTO_ABSIDE)
+	var arr: Array = g.call("_sonda_campana", 0.0123)
+	_bola_en(mesa, PUNTO_NAVE)
+	var aba: Array = g.call("_sonda_campana", 0.0123)
+	rg.set("en_saque", true)
+	var saq: Array = g.call("_sonda_campana", 0.0123)
+	rg.set("en_saque", false)
+	rg.set("armada", false)
+	var sin: Array = g.call("_sonda_campana", 0.0123)
+	rg.set("armada", true)
+	rg.set("terminada", true)
+	var ter: Array = g.call("_sonda_campana", 0.0123)
+	rg.set("terminada", false)
+	_comprobar("escena: a mirar_campana le llega «arriba» con la bola en el ÁBSIDE y no en la NAVE",
+		bool(arr[2]) and not bool(aba[2]), "ÁBSIDE %s · NAVE %s" % [str(arr), str(aba)])
+	_comprobar("escena: a mirar_campana le llegan la campana lista (no sin armar ni con la vela apagada) y el saque",
+		bool(aba[0]) and not bool(sin[0]) and not bool(ter[0]) and bool(saq[1]) and not bool(aba[1]),
+		"lista %s · sin armar %s · apagada %s · saque %s" % [str(aba), str(sin), str(ter), str(saq)])
+	_comprobar("escena: a mirar_campana le llega el delta del fotograma tal cual",
+		is_equal_approx(float(arr[3]), 0.0123) and is_equal_approx(float(aba[3]), 0.0123), "%s · %s" % [arr[3], aba[3]])
+	# De punta a punta, fotograma a fotograma (60 por segundo, sin reloj): con la llamada a
+	# 2 s y llamada_arriba = false, arriba no llama nunca en 5 s y abajo llama a los 2 s.
+	_s.llamada_cada_s = 2.0
+	_s.llamada_arriba = false
+	_s.mirar_campana(false, false, false, d)
+	_bola_en(mesa, PUNTO_ABSIDE)
+	var l0: int = _s.llamadas
+	for _f in 5 * FPS:
+		var a: Array = g.call("_sonda_campana", d)
+		_s.mirar_campana(bool(a[0]), bool(a[1]), bool(a[2]), float(a[3]))
+	var arriba_llamo: int = _s.llamadas - l0
+	_s.mirar_campana(false, false, false, d)
+	_bola_en(mesa, PUNTO_NAVE)
+	l0 = _s.llamadas
+	var primera := -1
+	for f in 5 * FPS:
+		var a: Array = g.call("_sonda_campana", d)
+		_s.mirar_campana(bool(a[0]), bool(a[1]), bool(a[2]), float(a[3]))
+		if primera < 0 and _s.llamadas > l0:
+			primera = f + 1
+	_comprobar("escena: con llamada_arriba = false, la bola en el ÁBSIDE con la campana lista no llama en 5 s",
+		arriba_llamo == 0, "%d llamadas" % arriba_llamo)
+	_comprobar("escena: con la bola en la NAVE, la llamada llega a los 2 s, ni antes ni después (fotograma %d de 60 por segundo)" % primera,
+		primera >= 2 * FPS - 1 and primera <= 2 * FPS + 1, str(primera))
+	_s.llamada_arriba = true
+	_s.mirar_campana(false, false, false, d)
+	_bola_en(mesa, PUNTO_ABSIDE)
+	l0 = _s.llamadas
+	for _f in 3 * FPS:
+		var a: Array = g.call("_sonda_campana", d)
+		_s.mirar_campana(bool(a[0]), bool(a[1]), bool(a[2]), float(a[3]))
+	_comprobar("escena: y con llamada_arriba = true, arriba sí llama (1 en 3 s)", _s.llamadas - l0 == 1, str(_s.llamadas - l0))
+	_s.llamada_cada_s = 8.0
+	_s.callar_todo()
+	g.set("_estado", QUIEN)
+	g.free()
+	vista.free()
+	_s.cripta = false
+	_s.mesa_cripta = false
+
+# ============================================================ LAS OPCIONES DEL SONIDO (17-dic)
+
+## Las cinco opciones de `[sonido]` del 17-dic (`agache_hora`, `aire_calla_al_final`,
+## `primera_bola_suena`, `dianas_sueltas`, `campanada_por_valor`): que de serie (false)
+## todo queda como antes, que encendidas hacen lo que dice numeros.cfg, y los bordes. Lo
+## del sonido se mira en `_s`; lo de la escena, con `una_noche.gd` suelta, como `_escena()`.
+## La primera bola no se puede mirar aquí (la sirve `_preparar_mesa`, que necesita la
+## escena entera): la mira el bloque (24) de `sonda_una_noche.gd`.
+func _opciones() -> void:
+	_s.callar_todo()
+	_s.mudo = false
+	_s.cripta = true
+	_s.mesa_cripta = true
+	_s.agache_db = -8.0
+	_s.sala_db = 0.0
+	_s.mesa_db = 0.0
+	_comprobar("(17-dic) las cinco opciones nacen en false",
+		not _s.agache_hora and not _s.aire_calla_al_final and not _s.primera_bola_suena
+		and not _s.dianas_sueltas and not _s.campanada_por_valor)
+
+	# --- agache_hora (pregunta 47)
+	for nombre in ["hora", "alba"]:
+		for encendida in [false, true]:
+			_s.callar_todo()
+			_s.agache_hora = encendida
+			# El golpe del 2D suena solo sin la mesa de cripta; el agache llega a los dos.
+			_s.mesa_cripta = false
+			_s.reproducir("bumper")
+			var v2d := _voz_mesa()
+			_s.mesa_cripta = true
+			_limpiar_tope()
+			_s.golpe_mesa("lapida", "l")
+			var vnueva := _voz_mesa_nueva()
+			_s.mirar_sala(true, true)
+			_vacio()
+			_s.reproducir(nombre)
+			var baja := -8.0 if encendida else 0.0
+			_comprobar("(17-dic) agache_hora = %s: con «%s» la mesa %s (2D y nueva; el aire y la llama no)" % [encendida, nombre, "baja -8" if encendida else "no baja"],
+				_oido() == nombre and _s.agache_ahora() == baja
+				and is_equal_approx(v2d.volume_db, _db_mesa("bumper") + baja)
+				and is_equal_approx(vnueva.volume_db, -6.9 + baja)
+				and is_equal_approx(_s._v_aire.volume_db, -22.9) and is_equal_approx(_s._v_llama.volume_db, -22.6),
+				"%s · agache %s · 2D %s · nueva %s · aire %s · llama %s" % [_oido(), _s.agache_ahora(), v2d.volume_db,
+				vnueva.volume_db, _s._v_aire.volume_db, _s._v_llama.volume_db])
+	# Con la opción, los mismos tiempos que la campanada: entero 0,4 s y de vuelta en 0,4 s más.
+	_s.callar_todo()
+	_s.agache_hora = true
+	_s.mesa_cripta = false
+	_s.reproducir("bumper")
+	var vt := _voz_mesa()
+	_s.reproducir("hora")
+	_s._process(0.39)
+	var a1: float = _s.agache_ahora()
+	_s._process(0.21)
+	var a2: float = _s.agache_ahora()
+	_s._process(0.25)
+	var a3: float = _s.agache_ahora()
+	_comprobar("(17-dic) agache_hora: a los 0,39 s entero, a los 0,6 s a medio volver, a los 0,85 s de vuelta",
+		a1 == -8.0 and a2 > -8.0 and a2 < 0.0 and a3 == 0.0 and is_equal_approx(vt.volume_db, _db_mesa("bumper")),
+		"%s · %s · %s · %s" % [a1, a2, a3, vt.volume_db])
+	# Bordes: sin cripta no agacha nada (como las campanadas); con agache_db = 0, tampoco.
+	_s.callar_todo()
+	_s.cripta = false
+	_s.reproducir("hora")
+	_comprobar("(17-dic) agache_hora con cripta = false: la hora no agacha", _s.agache_ahora() == 0.0, str(_s.agache_ahora()))
+	_s.cripta = true
+	_s.callar_todo()
+	_s.agache_db = 0.0
+	_s.reproducir("bumper")
+	vt = _voz_mesa()
+	_s.reproducir("alba")
+	_comprobar("(17-dic) agache_hora con agache_db = 0: el alba no baja nada", is_equal_approx(vt.volume_db, _db_mesa("bumper")), str(vt.volume_db))
+	_s.agache_db = -8.0
+	_s.mesa_cripta = true
+	# Y lo de siempre sigue: la vela no agacha, aunque la opción esté encendida.
+	_s.callar_todo()
+	_s.reproducir("vela_apagada")
+	_comprobar("(17-dic) agache_hora no toca lo demás: la vela no agacha", _s.agache_ahora() == 0.0, str(_s.agache_ahora()))
+	_s.agache_hora = false
+	_s.callar_todo()
+
+	# --- el aire que se funde (pregunta 35), en el sonido
+	_s.mirar_sala(true, true)
+	_s.mirar_sala(true, true)
+	_comprobar("(17-dic) pedido siempre en true (lo de serie) el aire no se funde nunca",
+		_s.bucle_suena("aire_sala_bucle") and not _s.aire_fundiendo() and is_equal_approx(_s._v_aire.volume_db, -22.9))
+	_s.mirar_sala(false, false)
+	var fundiendo: bool = _s.aire_fundiendo() and _s.bucle_suena("aire_sala_bucle")
+	_s._process(0.5)
+	var v_mitad: float = _s._v_aire.volume_db
+	_s.mirar_sala(false, false)
+	_s._process(0.49)
+	var sigue: bool = _s.bucle_suena("aire_sala_bucle")
+	_s._process(0.02)
+	_comprobar("(17-dic) aire pedido en false: se funde (a 0,5 s, 6 dB menos), calla al segundo y la llama calla enseguida",
+		fundiendo and is_equal_approx(v_mitad, -22.9 + linear_to_db(0.5)) and sigue
+		and not _s.bucle_suena("aire_sala_bucle") and not _s.aire_fundiendo() and not _s.bucle_suena("llama_bucle"),
+		"fundiendo %s · a medias %s · sigue a 0,99 s %s · a 1,01 s %s" % [fundiendo, v_mitad, sigue, _s.bucle_suena("aire_sala_bucle")])
+	_s.mirar_sala(false, false)
+	_comprobar("(17-dic) y callado, pedido en false no vuelve a sonar", not _s.bucle_suena("aire_sala_bucle") and not _s.aire_fundiendo())
+	_vacio()
+	_s.mirar_sala(true, false)
+	_comprobar("(17-dic) pedido en true otra vez (otra noche), vuelve entero",
+		_s.bucle_suena("aire_sala_bucle") and is_equal_approx(_s._v_aire.volume_db, -22.9) and _oido() == "aire_sala_bucle", _oido())
+	# A medio fundir, pedido en true: vuelve a su volumen sin volver a arrancar.
+	_s.mirar_sala(false, false)
+	_s._process(0.3)
+	_vacio()
+	_s.mirar_sala(true, false)
+	_comprobar("(17-dic) a medio fundir, pedido en true, vuelve a su volumen sin arrancar de nuevo",
+		_s.bucle_suena("aire_sala_bucle") and not _s.aire_fundiendo() and is_equal_approx(_s._v_aire.volume_db, -22.9) and _oido() == "",
+		"%s · %s" % [_s._v_aire.volume_db, _oido()])
+	# Bordes: con mudo (la portada) se corta de golpe, como siempre; callar_todo acaba el fundido.
+	_s.mirar_sala(false, false)
+	_s.mudo = true
+	_s.mirar_sala(false, false)
+	_comprobar("(17-dic) a medio fundir, la portada (mudo) lo corta de golpe", not _s.bucle_suena("aire_sala_bucle") and not _s.aire_fundiendo())
+	_s.mudo = false
+	_s.mirar_sala(true, false)
+	_s.mirar_sala(false, false)
+	_s.callar_todo()
+	_comprobar("(17-dic) callar_todo acaba el fundido", not _s.aire_fundiendo() and not _s.bucle_suena("aire_sala_bucle"))
+	# En pausa el fundido se queda donde iba.
+	_s.mirar_sala(true, false)
+	_s.mirar_sala(false, false)
+	_s._process(0.25)
+	var v_antes_pausa: float = _s._v_aire.volume_db
+	_s.pausar(true)
+	_s._process(0.5)
+	_s.mirar_sala(false, false)
+	var v_en_pausa: float = _s._v_aire.volume_db
+	_s.pausar(false)
+	_comprobar("(17-dic) en pausa el fundido no avanza", is_equal_approx(v_en_pausa, v_antes_pausa) and _s.aire_fundiendo(),
+		"%s · %s" % [v_antes_pausa, v_en_pausa])
+	_s.callar_todo()
+
+	# --- lo de la escena
+	var guion := _guion_escena()
+	_comprobar("(17-dic) la escena (una_noche.gd) carga", guion != null)
+	if guion == null:
+		return
+	var mesa := MesaGrande.new()
+	var vista: Node = PantallaPrueba.new()
+	var esc := _escena_suelta(guion, mesa, vista)
+	esc.set("_estado", QUIEN)
+	esc.call("_conectar_prueba")
+	esc.set("_son", _s)
+	esc.set("sonido", _s)
+	_s.callar_todo()
+	_s.mudo = false
+	_s.cripta = true
+	_s.mesa_cripta = true
+	_s.braseros_afinados = false
+	_s.tope_rafaga = 3
+
+	# --- dianas_sueltas (pregunta 45): dos dianas distintas del mismo banco, a la vez
+	var de_banco := {}
+	for k in mesa.targets.size():
+		var b: int = mesa.targets[k].banco
+		if not de_banco.has(b):
+			de_banco[b] = []
+		(de_banco[b] as Array).append(k)
+	var banco := -1
+	for b in de_banco:
+		if (de_banco[b] as Array).size() >= 2:
+			banco = int(b)
+			break
+	_comprobar("(17-dic) hay un banco con dos dianas o más", banco >= 0, str(de_banco))
+	if banco >= 0:
+		var k0: int = de_banco[banco][0]
+		var k1: int = de_banco[banco][1]
+		var q0: Vector2 = mesa.targets[k0].centro()
+		var q1: Vector2 = mesa.targets[k1].centro()
+		var otra_vez := {}
+		for sueltas in [false, true]:
+			_s.dianas_sueltas = sueltas
+			_limpiar_tope()
+			_vacio()
+			mesa.target_abatido.emit(q0, banco)
+			mesa.target_abatido.emit(q1, banco)
+			var dos: int = _s.oidos.size()
+			_limpiar_tope()
+			_vacio()
+			mesa.target_abatido.emit(q0, banco)
+			mesa.target_abatido.emit(q0, banco)
+			otra_vez[sueltas] = _s.oidos.size()
+			_comprobar("(17-dic) dianas_sueltas = %s: dos dianas distintas del banco %d a la vez suenan %d vez/veces" % [sueltas, banco, 2 if sueltas else 1],
+				dos == (2 if sueltas else 1), "%d · claves %s / %s" % [dos, esc.call("_clave_diana", q0, banco), esc.call("_clave_diana", q1, banco)])
+		_comprobar("(17-dic) dianas_sueltas: la MISMA diana dos veces seguidas suena una vez, con y sin la opción",
+			int(otra_vez[false]) == 1 and int(otra_vez[true]) == 1, str(otra_vez))
+		_s.dianas_sueltas = false
+		_comprobar("(17-dic) dianas_sueltas = false: la clave es la del banco («banco@%d»)" % banco,
+			esc.call("_clave_diana", q1, banco) == "banco@%d" % banco, str(esc.call("_clave_diana", q1, banco)))
+		_s.dianas_sueltas = true
+		_comprobar("(17-dic) dianas_sueltas = true: cada diana, la suya («diana@%d» y «diana@%d»)" % [k0, k1],
+			esc.call("_clave_diana", q0, banco) == "diana@%d" % k0 and esc.call("_clave_diana", q1, banco) == "diana@%d" % k1,
+			"%s · %s" % [esc.call("_clave_diana", q0, banco), esc.call("_clave_diana", q1, banco)])
+		# La décima sigue mandando: con tope 2, tres dianas distintas a la vez suenan dos.
+		if (de_banco[banco] as Array).size() >= 3:
+			_s.tope_rafaga = 2
+			_limpiar_tope()
+			_vacio()
+			for kk in 3:
+				mesa.target_abatido.emit(mesa.targets[int(de_banco[banco][kk])].centro(), banco)
+			_comprobar("(17-dic) dianas_sueltas: el tope de la décima sigue (tope 2, tres dianas, suenan 2)", _s.oidos.size() == 2, _oido())
+			_s.tope_rafaga = 3
+		_s.dianas_sueltas = false
+
+	# --- campanada_por_valor (pregunta 48): un toque sin hora con la vela en su tope
+	var r: Object = esc.get("_reglas")
+	esc.set("_estado", JUGANDO)
+	esc.set("_tramo", {"modo": "noche", "clave": "noche1"})
+	esc.set("_hora_en_toque", false)
+	_bola_en(mesa, PUNTO_NAVE)
+	r.set("con_vela", true)
+	r.set("precio", 10.0)
+	var tope: float = float(r.get("vela_tope"))
+	# [vela tras el toque, soltado, segundos que entraron, opción, campanada, chorro, qué es]
+	var casos := [
+		[tope, 250.0, 1.0, false, "campanada_chica", "chorro_chico", "vela llena, toque de 25 s que deja 1: de serie, chica"],
+		[tope, 250.0, 1.0, true, "campanada_grande", "chorro_grande", "lo mismo con la opción: grande (25 s)"],
+		[tope, 120.0, 0.0, false, "campanada_chica", "", "vela ya llena, no entra nada: de serie, chica y sin chorro"],
+		[tope, 120.0, 0.0, true, "campanada_mediana", "chorro_mediano", "lo mismo con la opción: mediana (12 s) con su chorro"],
+		[tope - 50.0, 100.0, 10.0, true, "campanada_mediana", "chorro_mediano", "con la vela lejos del tope, la opción no cambia nada"],
+		[tope, 30.0, 3.0, true, "campanada_chica", "chorro_chico", "con la opción, un toque que entra entero suena igual (3 s)"],
+	]
+	var toques_mal := PackedStringArray()
+	for c in casos:
+		_s.callar_todo()
+		_vacio()
+		_s.campanada_por_valor = bool(c[3])
+		r.set("vela", float(c[0]))
+		esc.set("_hora_en_toque", false)
+		r.emit_signal("campana_tocada", "cometa", float(c[1]), float(c[2]))
+		if _oido() != str(c[4]) or _s.chorro_pendiente() != str(c[5]):
+			toques_mal.append("%s: «%s» y chorro «%s»" % [c[6], _oido(), _s.chorro_pendiente()])
+	_comprobar("(17-dic) campanada_por_valor: la campanada y el chorro, por lo que entra (de serie) o por lo que vale (con la vela en su tope)",
+		toques_mal.is_empty(), "; ".join(toques_mal))
+	# Un toque que cumple la hora sigue sin campanada suelta ni chorro, con la opción.
+	_s.callar_todo()
+	_vacio()
+	r.set("vela", tope)
+	r.emit_signal("hora_cumplida", 1)
+	r.emit_signal("campana_tocada", "cometa", 250.0, 1.0)
+	_comprobar("(17-dic) campanada_por_valor: un toque que cumple la hora sigue sin campanada suelta ni chorro",
+		_oido() == "hora" and _s.chorro_pendiente() == "", "%s · chorro «%s»" % [_oido(), _s.chorro_pendiente()])
+	_s.campanada_por_valor = false
+	# Sin cripta la campanada también va por lo que vale (el chorro no existe sin cripta).
+	_s.callar_todo()
+	_vacio()
+	_s.cripta = false
+	_s.campanada_por_valor = true
+	r.set("vela", tope)
+	esc.set("_hora_en_toque", false)
+	r.emit_signal("campana_tocada", "cometa", 250.0, 1.0)
+	_comprobar("(17-dic) campanada_por_valor con cripta = false: campanada grande, sin chorro",
+		_oido() == "campanada_grande" and _s.chorro_pendiente() == "", "%s · chorro «%s»" % [_oido(), _s.chorro_pendiente()])
+	_s.campanada_por_valor = false
+	_s.cripta = true
+
+	# --- agache_hora en la escena: el golpe de la hora cumplida (no la del alba) agacha
+	_s.callar_todo()
+	_vacio()
+	_s.agache_hora = true
+	r.emit_signal("hora_cumplida", 1)
+	_comprobar("(17-dic) agache_hora en la escena: la hora cumplida agacha la mesa", _oido() == "hora" and _s.agache_ahora() == -8.0,
+		"%s · %s" % [_oido(), _s.agache_ahora()])
+	_s.callar_todo()
+	_vacio()
+	r.emit_signal("amanece")
+	_comprobar("(17-dic) agache_hora en la escena: el alba agacha la mesa", _oido() == "alba" and _s.agache_ahora() == -8.0,
+		"%s · %s" % [_oido(), _s.agache_ahora()])
+	_s.agache_hora = false
+	_s.callar_todo()
+	esc.set("_estado", QUIEN)
+	esc.free()
+
+	# --- aire_calla_al_final en la escena: lo que `_process` le pasa a mirar_sala
+	var codigo := _codigo_escena()
+	var a_sala := _argumentos(_cuerpo(codigo, "_process("), "_son.mirar_sala(")
+	if a_sala.size() != 2:
+		_comprobar("(17-dic) _process pregunta a mirar_sala con 2 datos", false, str(a_sala))
+		vista.free()
+		return
+	var hijo := GDScript.new()
+	hijo.source_code = "extends \"%s\"\n\nfunc _sonda_aire() -> bool:\n\treturn %s\n" % [RUTA_ESCENA_GD, a_sala[0]]
+	var err := hijo.reload()
+	_comprobar("(17-dic) el primer dato de mirar_sala se puede evaluar", err == OK, "error %d · %s" % [err, a_sala[0]])
+	if err != OK:
+		vista.free()
+		return
+	var g := _escena_suelta(hijo, mesa, vista)
+	g.set("_son", _s)
+	g.set("_tramo", {"modo": "noche", "clave": "noche1"})
+	# [estado, cartel del final en pantalla, opción, aire que quiere, qué es]
+	var casos_aire := [
+		[JUGANDO, false, false, true, "jugando, de serie"],
+		[FIN, false, false, true, "fin con la sala a oscuras, de serie"],
+		[FIN, true, false, true, "cartel del final, de serie (como hoy: el aire sigue)"],
+		[QUIEN, false, false, true, "portada, de serie"],
+		[JUGANDO, false, true, true, "jugando, con la opción"],
+		[FIN, false, true, true, "fin con la sala a oscuras (antes del cartel), con la opción"],
+		[FIN, true, true, false, "cartel del final, con la opción: el aire calla"],
+		[QUIEN, false, true, true, "portada, con la opción (ahí el sonido ya está mudo)"],
+	]
+	var aire_mal := PackedStringArray()
+	for c in casos_aire:
+		g.set("_estado", int(c[0]))
+		g.set("_fin_cartel", bool(c[1]))
+		_s.aire_calla_al_final = bool(c[2])
+		var pide: bool = g.call("_sonda_aire")
+		if pide != bool(c[3]):
+			aire_mal.append("%s: pide %s" % [c[4], pide])
+	_comprobar("(17-dic) aire_calla_al_final: la escena pide el aire siempre, salvo con la opción y el cartel del final",
+		aire_mal.is_empty(), "; ".join(aire_mal))
+	# Y sin sonido (la escena antes de montarlo), el aire se pide como siempre.
+	g.set("_son", null)
+	g.set("_estado", FIN)
+	g.set("_fin_cartel", true)
+	_comprobar("(17-dic) aire_calla_al_final sin sonido montado: pide el aire, sin romperse", bool(g.call("_sonda_aire")))
+	_s.aire_calla_al_final = false
+	g.set("_estado", QUIEN)
+	g.free()
+	vista.free()
+	_s.callar_todo()
+	_s.cripta = false
+	_s.mesa_cripta = false

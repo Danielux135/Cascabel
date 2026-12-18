@@ -75,6 +75,14 @@ extends SceneTree
 ## mal: si el juego lo lee bien una vez y la misma errata vuelve, es nueva y vuelve a
 ## hacer esperar ((k1), (k2) y, con el juego abierto con el fichero mal, (k3)).
 ##
+## Y las dos opciones de la portada del 17-dic, apagadas en `BASE`: (26) `[ayuda]
+## espera_portada` (la portada no hace caso a D, F, O ni ENTER hasta que lleva esos
+## segundos a la vista; al llegar con `_ir_a_quien`, al acabar la noche y al dejarla;
+## ESC, P y C siguen como siempre; y con el aviso de un error, manda la más larga, sin
+## pisarse) y (27) `[ayuda] mejores_de_ahora` (con grabaciones fabricadas en su carpeta:
+## solo las noches con la huella de ahora, encendida o apagada; la ENTER y las pistas,
+## de todas).
+##
 ## Lo nuevo de la escena se llama con `get`, `set` y `call`: así la sonda también
 ## compila contra la escena de antes del arreglo, y sus fallos se pueden ver.
 ##
@@ -176,8 +184,16 @@ const BASE := [
 	["sonido", "mesa_cripta", "false"], ["sonido", "braseros_afinados", "false"],
 	["sonido", "mesa_db", "0.0"], ["sonido", "pala_db", "0.0"], ["sonido", "sala_db", "0.0"],
 	["sonido", "tope_rafaga", "3"],
+	# Las cinco opciones del sonido (17-dic), apagadas: como el 7-dic, que es también lo de
+	# serie. El bloque (24) las enciende y mira que llegan al sonido.
+	["sonido", "agache_hora", "false"], ["sonido", "aire_calla_al_final", "false"],
+	["sonido", "primera_bola_suena", "false"], ["sonido", "dianas_sueltas", "false"],
+	["sonido", "campanada_por_valor", "false"],
 	["fin", "apagado", "1.0"], ["fin", "espera", "0.5"],
 	["ayuda", "pistas_noches", "3"], ["ayuda", "pistas_campana", "true"], ["ayuda", "vela_2d", "false"],
+	# Las dos de la portada (17-dic), apagadas: como el 7-dic, que es también lo de serie.
+	# Las prueban los bloques (26) y (27).
+	["ayuda", "espera_portada", "0.0"], ["ayuda", "mejores_de_ahora", "false"],
 	# Los interruptores del 11-dic, AL REVÉS de numeros.cfg: la demo del 7-dic, que es lo
 	# que miran todos los bloques de esta sonda. El bloque (22) prueba los de hoy.
 	["pantalla", "letrero_campana", "true"], ["pantalla", "segundos_vela", "true"],
@@ -203,6 +219,14 @@ var _vig_armada := false
 var _ruta_cfg := ""
 var _registro := ""
 var _capturas := CAPTURAS
+## PARA VER QUE FALLA cuando debe (17-dic): `--sustituir=C:/copia_rota.gd`, un guion que
+## hereda de `una_noche.gd` (`extends "res://cripta3d/una_noche/una_noche.gd"`) y estropea
+## alguna de sus funciones. La sonda juega con él en vez de con la escena: así se ve fallar
+## sin tocar los ficheros del repo. Vacío, la escena de siempre.
+## Si lleva un «=» (el formato de las otras sondas) o la copia no existe, para en rojo con
+## «no sé qué sustituir». Con esta opción la escena se monta desde el guion (`.new()`), no
+## desde el fichero de escena.
+var _sustituto := ""
 var _n := 0
 var _fallos := 0
 var _cuadro_n := 0
@@ -903,6 +927,42 @@ func _grabacion_falsa(ruta: String, persona: String, noches: int, segundos: floa
 	f.store_string("\n".join(lineas) + "\n")
 	f.close()
 
+## (27) Una grabación inventada con su `# huella=` ("" = sin esa línea) y una noche
+## acabada de `horas` en `segundos`.
+func _grabacion_huella(ruta: String, persona: String, huella: String, segundos: float, horas: int) -> void:
+	var lineas := PackedStringArray(["# cascabel-cripta-prueba 1", "# sesion=20991231-235959",
+		"# persona=%s" % persona, "# modo=noche", "# juego=una_noche", "# automatico=0"])
+	if huella != "":
+		lineas.append("# huella=%s" % huella)
+	lineas.append("t;tramo;tipo;a;b;c;campana")
+	lineas.append("0.0000;noche1;tramo_ini;noche;0;;0")
+	lineas.append("%.4f;noche1;n_fin;%.1f;%d;0;0" % [segundos, segundos, horas])
+	lineas.append("%.4f;noche1;tramo_fin;vela;%.1f;0;0" % [segundos, segundos])
+	var f := FileAccess.open(ruta, FileAccess.WRITE)
+	f.store_string("\n".join(lineas) + "\n")
+	f.close()
+
+## (26) ¿La portada, sin noche, con su cartel, y sin .csv nuevo (había `n`)?
+func _sigue_en_portada(n: int) -> bool:
+	return inst._estado == Prueba.Estado.QUIEN and inst._vista.hay_cartel() \
+		and inst._vista._titulo == "UNA NOCHE" and _csvs().size() == n
+
+## (26) Llega a la portada desde el cartel de fin con un error SIN LEER y con
+## `[ayuda] espera_portada` = `ep` en los últimos números buenos: la portada con `ep`,
+## pasada su espera, la D (la noche, con esos números); el fichero se estropea con
+## `roto` (y `ep`); la vela se apaga y ESC. Devuelve si llegó a la portada con el error.
+func _llegar_con_error(ep: String, roto: Dictionary) -> bool:
+	_escribir_cfg({"ayuda.espera_portada": ep})
+	inst._ir_a_quien()
+	await _cuadros(int(ceil(float(ep) * FPS)) + 3)
+	var juega := await _pulsar_y_jugar(KEY_D, 2) > 0
+	var malo := roto.duplicate()
+	malo["ayuda.espera_portada"] = ep
+	_escribir_cfg(malo)
+	var fin := await _fin_admitido()
+	await _pulsar(KEY_ESCAPE)
+	return juega and fin and _portada_con(inst._error_cfg) and is_equal_approx(float(inst.get("_espera_portada")), float(ep))
+
 ## (21) Apaga la vela de la noche que se está jugando y espera al cartel de fin con
 ## las teclas ya admitidas. Devuelve si ha llegado (sin noche en juego, no apaga).
 func _fin_admitido() -> bool:
@@ -1296,6 +1356,13 @@ func _sonido_mesa(cambios: Dictionary) -> void:
 		and son.pala_db == -4.5 and son.sala_db == 3.0 and son.tope_rafaga == 5,
 		"(24) los seis números de la mesa llegan al sonido: mesa_cripta %s, braseros_afinados %s, mesa_db %s, pala_db %s, sala_db %s, tope_rafaga %s" % [
 		son.mesa_cripta, son.braseros_afinados, son.mesa_db, son.pala_db, son.sala_db, son.tope_rafaga])
+	_ok(son.agache_hora and son.aire_calla_al_final and son.primera_bola_suena and son.dianas_sueltas
+		and son.campanada_por_valor,
+		"(24) las cinco opciones del 17-dic llegan al sonido: agache_hora %s, aire_calla_al_final %s, primera_bola_suena %s, dianas_sueltas %s, campanada_por_valor %s" % [
+		son.agache_hora, son.aire_calla_al_final, son.primera_bola_suena, son.dianas_sueltas, son.campanada_por_valor])
+	# Con primera_bola_suena, la primera bola de esta noche ya ha sonado al empezar.
+	_ok("bola_nueva" in son.oidos,
+		"(24) con primera_bola_suena, la primera bola de la noche suena al empezar: %s" % str(son.oidos))
 	var piloto_antes: bool = inst.piloto
 	inst.piloto = true
 	var vistos := {}
@@ -1343,6 +1410,98 @@ func _sonido_mesa(cambios: Dictionary) -> void:
 	son.oidos.clear()
 	await _a_la_portada()
 
+## (28) La mesa de cripta DE SERIE (las cinco opciones del 17-dic en false), sin piloto: la
+## primera bola de la noche sale callada; al perder una bola, la siguiente suena; y con el
+## cartel del final el aire sigue. Después, con `aire_calla_al_final`: el aire se funde con
+## el cartel, a poco más de un segundo ha callado, y con ENTER (otra noche) vuelve. Nada
+## espera a la suerte: la bola se pierde a mano y la noche se acaba con `apagar_ya`.
+func _de_serie_y_aire_final() -> void:
+	var mesa_si := {"sonido.cripta": "true", "sonido.mesa_cripta": "true"}
+	inst._son.oidos.clear()
+	var juega := await _noche_bien(mesa_si)
+	_ok(juega, "(28) con la mesa de cripta de serie se empieza una noche: %s" % _foto_cartel())
+	if not juega:
+		await _a_la_portada()
+		return
+	var son: SonidoNoche = inst._son
+	_ok(son.cripta and son.mesa_cripta and not son.primera_bola_suena and not son.aire_calla_al_final,
+		"(28) la noche va con la mesa de cripta y las opciones de serie (primera_bola_suena %s, aire_calla_al_final %s)" % [
+		son.primera_bola_suena, son.aire_calla_al_final])
+	# (a) La bola espera en el carril (nadie la lanza): en este rato no se sirve otra.
+	await _cuadros(30)
+	_ok(not ("bola_nueva" in son.oidos) and _en_carril(),
+		"(28) de serie, la primera bola de la noche sale callada (sin bola_nueva en 30 fotogramas): %s" % str(son.oidos))
+	# (b) Se pierde la bola a mano: por debajo del drenaje, fuera del carril.
+	son.oidos.clear()
+	var d0: int = inst._reglas.drenajes
+	var b := inst.mesa.bolas[0]
+	b.en_carril = false
+	b.pos = Vector2(200.0, inst.mesa.p.y_drenaje + 20.0)
+	b.vel = Vector2(0.0, 300.0)
+	var servida := false
+	for _i in 600:
+		await _cuadro()
+		if inst._reglas.drenajes > d0 and _en_carril():
+			servida = true
+			break
+	_ok(servida and "bola_nueva" in son.oidos,
+		"(28) de serie, al perder una bola la siguiente suena al servirla (servida %s, drenajes %d → %d): %s" % [
+		servida, d0, inst._reglas.drenajes, str(son.oidos)])
+	# (c) De serie, con el cartel del final delante el aire sigue sonando, como siempre.
+	var fin := await _hasta_el_cartel()
+	_ok(fin[0] and fin[1] == 0 and fin[2] and not fin[3] and fin[4] and not fin[5],
+		"(28) de serie, con el cartel del final el aire sigue sonando sin fundirse (cartel %s; a oscuras fundiendo %d fotogramas; con el cartel: suena %s, fundiendo %s; a 1,2 s: suena %s, fundiendo %s)" % fin)
+	await _a_la_portada()
+	# (d) Con `aire_calla_al_final`: el aire se funde con el cartel y luego calla.
+	var con_opcion := mesa_si.duplicate()
+	con_opcion["sonido.aire_calla_al_final"] = "true"
+	juega = await _noche_bien(con_opcion)
+	son = inst._son
+	_ok(juega and son.aire_calla_al_final, "(28) con aire_calla_al_final se empieza una noche (opción %s)" % son.aire_calla_al_final)
+	if not juega:
+		await _a_la_portada()
+		return
+	await _cuadros(10)
+	var aire_jugando := son.bucle_suena("aire_sala_bucle") and not son.aire_fundiendo()
+	fin = await _hasta_el_cartel()
+	_ok(aire_jugando and fin[0] and fin[1] == 0 and fin[2] and fin[3] and not fin[4] and not fin[5],
+		"(28) con aire_calla_al_final: jugando suena sin fundirse (%s); con la sala a oscuras no se funde (%d fotogramas); con el cartel suena y se está fundiendo (%s, %s) y a 1,2 s ha callado (suena %s, fundiendo %s) · cartel %s" % [
+		aire_jugando, fin[1], fin[2], fin[3], fin[4], fin[5], fin[0]])
+	# ENTER (otra noche), cuando el cartel admite teclas: el aire vuelve entero.
+	for _i in 600:
+		if not inst._fin_corre:
+			break
+		await _cuadro()
+	var otra := await _pulsar_y_jugar(KEY_ENTER, 30) > 0
+	await _cuadros(5)
+	_ok(otra and son.bucle_suena("aire_sala_bucle") and not son.aire_fundiendo(),
+		"(28) con aire_calla_al_final, ENTER (otra noche) y el aire vuelve a sonar (otra noche %s, suena %s, fundiendo %s)" % [
+		otra, son.bucle_suena("aire_sala_bucle"), son.aire_fundiendo()])
+	son.oidos.clear()
+	await _a_la_portada()
+
+## (28) Apaga la vela y espera al cartel del final. Devuelve [cartel visto, fotogramas del
+## fin a oscuras (sin cartel) con el aire fundiéndose, dos fotogramas después del cartel: el
+## aire suena, el aire se está fundiendo; y 1,2 s después: el aire suena, se está fundiendo].
+func _hasta_el_cartel() -> Array:
+	var son: SonidoNoche = inst._son
+	inst._reglas.apagar_ya()
+	var visto := false
+	var a_oscuras_fundiendo := 0
+	for _i in 300:
+		await _cuadro()
+		if inst._estado == Prueba.Estado.FIN and inst._fin_cartel:
+			visto = true
+			break
+		if son.aire_fundiendo():
+			a_oscuras_fundiendo += 1
+	await _cuadros(2)
+	var suena_al_salir := son.bucle_suena("aire_sala_bucle")
+	var fundiendo_al_salir := son.aire_fundiendo()
+	await _segundos(1.2)
+	return [visto, a_oscuras_fundiendo, suena_al_salir, fundiendo_al_salir,
+		son.bucle_suena("aire_sala_bucle"), son.aire_fundiendo()]
+
 func _ultimo_parrafo() -> String:
 	var p := _parrafos()
 	return p[p.size() - 1] if p.size() > 0 else ""
@@ -1378,6 +1537,16 @@ func _correr() -> void:
 			_registro = arg.trim_prefix("--registro=")
 		elif arg.begins_with("--mis-capturas="):
 			_capturas = arg.trim_prefix("--mis-capturas=")
+		elif arg.begins_with("--sustituir="):
+			_sustituto = arg.trim_prefix("--sustituir=")
+	# Un `--sustituir=` que no se sabe usar (el formato de las otras sondas, `res://…=RUTA`, o
+	# una copia que no existe) para en rojo: no se juega con la escena de verdad creyendo que
+	# es la copia rota.
+	if _sustituto != "" and (_sustituto.contains("=") or not FileAccess.file_exists(_sustituto)):
+		print("FALLO: no sé qué sustituir: «%s» (aquí va --sustituir=RUTA de un guion que exista y herede de una_noche.gd)" % _sustituto)
+		print("sonda_una_noche: 1 comprobaciones, 1 fallos")
+		quit(1)
+		return
 	var reg := _registro.replace("\\", "/")
 	if _ruta_cfg == "" or not reg.begins_with(SOLO_AQUI) or not _ruta_cfg.replace("\\", "/").begins_with(SOLO_AQUI):
 		print("sonda_una_noche: hacen falta --numeros= y --registro= dentro de %s" % SOLO_AQUI)
@@ -1444,7 +1613,19 @@ func _correr() -> void:
 
 	# --- (b) con el fichero de números roto
 	_escribir_cfg({}, "vela.baja")
-	inst = (load(ESCENA) as PackedScene).instantiate() as UnaNoche
+	if _sustituto == "":
+		inst = (load(ESCENA) as PackedScene).instantiate() as UnaNoche
+	else:
+		# La escena es solo el nodo con su guion: con la copia rota, lo mismo a mano.
+		var rota := load(_sustituto) as GDScript
+		inst = (rota.new() as UnaNoche) if rota != null else null
+		_ok(inst != null, "(sustituir) la copia rota %s carga y hereda de una_noche.gd" % _sustituto)
+		if inst == null:
+			print("sonda_una_noche: %d comprobaciones, %d fallos" % [_n, _fallos])
+			quit(1)
+			return
+		inst.name = "UnaNoche"
+		print("sonda_una_noche: juega con %s" % _sustituto)
 	root.add_child(inst)
 	for _i in 3600:
 		if not inst._cargando:
@@ -2752,7 +2933,12 @@ func _correr() -> void:
 	var csv_antes_24 := _csvs()
 	await _sonido_mesa({"sonido.cripta": "true", "sonido.mesa_cripta": "true",
 		"sonido.braseros_afinados": "true", "sonido.mesa_db": "-2.0", "sonido.pala_db": "-4.5",
-		"sonido.sala_db": "3.0", "sonido.tope_rafaga": "5"})
+		"sonido.sala_db": "3.0", "sonido.tope_rafaga": "5",
+		# Y las cinco del 17-dic, encendidas, para ver que llegan (en 25 s de piloto no sale el
+		# cartel del final, y lo demás que mira el bloque no cambia con ellas).
+		"sonido.agache_hora": "true", "sonido.aire_calla_al_final": "true",
+		"sonido.primera_bola_suena": "true", "sonido.dianas_sueltas": "true",
+		"sonido.campanada_por_valor": "true"})
 	for f in _csvs():
 		if not (f in csv_antes_24):
 			DirAccess.remove_absolute(f)
@@ -2762,6 +2948,21 @@ func _correr() -> void:
 	await _cuadros(2)
 	_ok(inst._num.dame("sonido", "mesa_cripta", true) == false and not inst._son.bucle_suena("aire_sala_bucle"),
 		"(24) de vuelta en la portada con BASE: el fichero dice mesa_cripta = false y el aire calla")
+	# --- (28) LA MESA DE CRIPTA DE SERIE Y EL AIRE AL FINAL (tarde del 17-dic). Lo que de
+	# serie no miraba ninguna comprobación: la primera bola callada, la bola nueva tras perder
+	# una, y el aire con el cartel del final; y con `aire_calla_al_final`, una noche de verdad
+	# hasta el cartel (el aire se funde y calla) y otra noche (vuelve). Las grabaciones del
+	# bloque se borran al acabar.
+	var csv_antes_28 := _csvs()
+	await _de_serie_y_aire_final()
+	for f in _csvs():
+		if not (f in csv_antes_28):
+			DirAccess.remove_absolute(f)
+	_ok(_csvs() == csv_antes_28, "(28) las grabaciones del bloque se han borrado: quedan %s" % str(_csvs()))
+	_escribir_cfg()
+	inst._ir_a_quien()
+	inst._son.oidos.clear()
+	await _cuadros(2)
 
 	# --- (25) LA GRABACIÓN DE SERIE, COMO ANOCHE. La última columna de cada renglón dice
 	# si la campana grande sigue sonando (`prueba.gd`: la descarga de la mesa, mayor que 0).
@@ -3588,6 +3789,206 @@ func _correr() -> void:
 		if not (f in csv_antes_21):
 			DirAccess.remove_absolute(f)
 	_ok(_csvs() == csv_antes_21, "(21) las grabaciones del bloque se han borrado: quedan %s" % str(_csvs()))
+
+	# --- (26) LA ESPERA AL LLEGAR A LA PORTADA (`[ayuda] espera_portada`, 17-dic). La D es
+	# también la pala derecha: quien la prueba en la portada empezaba una noche como
+	# DANIEL. Con la espera, la portada no hace caso a D, F, O ni ENTER hasta que lleva esos
+	# segundos a la vista desde que se llegó, sin reabrirse con cada pulsación. De serie
+	# (0, la de BASE) no espera: lo mira todo lo de arriba, que empieza con la D en el
+	# fotograma siguiente a `_ir_a_quien`. Sus grabaciones se borran al acabar.
+	var csv_antes_26 := _csvs()
+	var ep1 := {"ayuda.espera_portada": "1.0"}
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+	_ok(inst.get("_espera_portada") == 0.0 and inst.call("_portada_recien_llegada") == false,
+		"(26) de serie (espera_portada = 0) la portada no espera al llegar: se esperaba 0 y sin espera, y salió %s, %s" % [
+		str(inst.get("_espera_portada")), str(inst.call("_portada_recien_llegada"))])
+	# (a) Con 1 s, llegando con `_ir_a_quien` (el mismo camino que al abrir el juego): D, F,
+	# O, ENTER, ESC, la P y la C, una cada 6 fotogramas; ninguna empieza, ESC y la P no
+	# hacen nada y la C cambia de vista. Una D más a 3/4 de la espera, tragada.
+	_escribir_cfg(ep1)
+	inst._ir_a_quien()
+	var f26 := _cuadro_n
+	var n26 := _csvs().size()
+	var vista26 := _nombre_vista()
+	var fuera26 := 0
+	var foto26 := ""
+	for k: Key in [KEY_D, KEY_F, KEY_O, KEY_ENTER, KEY_ESCAPE, KEY_P, KEY_C]:
+		await _pulsar(k)
+		for j in 5:
+			await _cuadro()
+			if not _sigue_en_portada(n26):
+				fuera26 += 1
+				if foto26 == "":
+					foto26 = _foto_cartel()
+	var vista26b := _nombre_vista()
+	await _cuadros(maxi(int(0.75 * FPS) - (_cuadro_n - f26), 0))
+	var en26_tarde := await _pulsar_y_jugar(KEY_D, 2)
+	var f_tarde := _cuadro_n - f26
+	_ok(fuera26 == 0 and vista26b != vista26 and en26_tarde < 0 and _sigue_en_portada(n26),
+		"(26)(a) con espera_portada = 1, D, F, O, ENTER, ESC, P y C dentro del primer segundo, y otra D a %d fotogramas: se esperaba seguir en la portada todo el rato, sin .csv nuevo, y la C cambiando de vista; salieron %d fotogramas fuera (el primero: %s), vista %s → %s, la D tardía empezó en %d" % [
+		f_tarde, fuera26, foto26, vista26, vista26b, en26_tarde])
+	# (b) NO SE REABRE CON CADA PULSACIÓN: pasado el segundo desde que se llegó (y a menos
+	# de medio de la última D), la D empieza.
+	await _cuadros(maxi(int(FPS) + 3 - (_cuadro_n - f26), 0))
+	var f_bien := _cuadro_n - f26
+	var en26 := await _pulsar_y_jugar(KEY_D, 2)
+	_ok(en26 > 0 and inst._persona == "DANIEL" and _csvs().size() == n26 + 1,
+		"(26)(b) a %d fotogramas de llegar (la espera es de %d) y a %d de la última D tragada, la D: se esperaba JUGANDO en 2 fotogramas como DANIEL, y salió en %d, %s, %s" % [
+		f_bien, int(FPS), f_bien - f_tarde, en26, inst._persona, _foto_cartel()])
+	# (c) AL ACABAR UNA NOCHE: el fichero (bien) pasa a tener espera 1 durante la noche;
+	# la vela se apaga y ESC: la portada, que relee, espera. D enseguida, tragada; pasado
+	# el segundo, empieza.
+	await _a_la_portada()
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+	var juega26c := await _pulsar_y_jugar(KEY_D, 2) > 0
+	_escribir_cfg(ep1)
+	var fin26c := await _fin_admitido()
+	await _pulsar(KEY_ESCAPE)
+	var n26c := _csvs().size()
+	await _pulsar(KEY_D)
+	await _cuadros(2)
+	var trag26c := _sigue_en_portada(n26c)
+	await _cuadros(int(FPS))
+	var en26c := await _pulsar_y_jugar(KEY_D, 2)
+	_ok(juega26c and fin26c and trag26c and en26c > 0,
+		"(26)(c) al acabar una noche y ESC (el fichero con espera 1): se esperaba que la D enseguida se tragara (%s) y la de pasado el segundo empezara, y salió en %d fotogramas, %s (jugó %s, fin %s)" % [
+		str(trag26c), en26c, _foto_cartel(), str(juega26c), str(fin26c)])
+	# (d) AL DEJAR UNA NOCHE desde la pausa (ESC y ESC): lo mismo.
+	await _pulsar(KEY_ESCAPE)
+	var pausa26d := inst._estado == Prueba.Estado.PAUSA
+	await _pulsar(KEY_ESCAPE)
+	var n26d := _csvs().size()
+	await _pulsar(KEY_D)
+	await _cuadros(2)
+	var trag26d := _sigue_en_portada(n26d)
+	await _cuadros(int(FPS))
+	var en26d := await _pulsar_y_jugar(KEY_D, 2)
+	_ok(pausa26d and trag26d and en26d > 0,
+		"(26)(d) al dejar la noche desde la pausa (%s): se esperaba que la D enseguida se tragara (%s) y la de pasado el segundo empezara, y salió en %d fotogramas, %s" % [
+		str(pausa26d), str(trag26d), en26d, _foto_cartel()])
+	await _a_la_portada()
+	# (e) CON EL AVISO DE UN ERROR SIN LEER, MANDA LA ESPERA MÁS LARGA. [fin] espera es 0,5 s.
+	# (e1) La de llegar, 1 s, es la larga: sin pulsar, una D a 0,75 s (ya pasada la del
+	# aviso) se traga; a 1 s y pico, empieza, con los números de ANTES (vela 150).
+	var llega_e1 := await _llegar_con_error("1.0", roto1)
+	var f_e1 := _cuadro_n
+	var n_e1 := _csvs().size()
+	await _cuadros(int(0.75 * FPS) - 1)
+	await _pulsar(KEY_D)
+	await _cuadros(2)
+	var trag_e1 := _portada_con(err1) and _csvs().size() == n_e1
+	await _cuadros(maxi(int(FPS) + 3 - (_cuadro_n - f_e1), 0))
+	var en_e1 := await _pulsar_y_jugar(KEY_D, 2)
+	_ok(llega_e1 and trag_e1 and en_e1 > 0 and is_equal_approx(r.vela, 150.0),
+		"(26)(e1) espera_portada 1 s y el aviso sin leer (0,5 s), sin pulsar: se esperaba que la D a 0,75 s se tragara (%s) y la de pasado 1 s empezara con la vela a 150, y salió en %d fotogramas, vela %.1f, %s (llegó con el error: %s)" % [
+		str(trag_e1), en_e1, r.vela, _foto_cartel(), str(llega_e1)])
+	await _a_la_portada()
+	# (e2) NO SE PISAN: una D tragada por la espera de llegar también reabre la del aviso.
+	# D cada 18 fotogramas (0,3 s) hasta pasado el segundo: la última, a más de 1 s de
+	# llegar pero a 18 fotogramas de la anterior (menos de los 30 del aviso), se traga.
+	# Pasada la espera del aviso sin pulsar, empieza.
+	var llega_e2 := await _llegar_con_error("1.0", roto1)
+	var f_e2 := _cuadro_n
+	var n_e2 := _csvs().size()
+	var fuera_e2 := 0
+	while _cuadro_n - f_e2 < int(FPS) + 4:
+		await _cuadros(17)
+		await _pulsar(KEY_D)
+		if not (_portada_con(err1) and _csvs().size() == n_e2):
+			fuera_e2 += 1
+	await _cuadros(2)
+	var f_ult_e2 := _cuadro_n - f_e2
+	var trag_e2 := _portada_con(err1) and _csvs().size() == n_e2
+	await _pasar_la_espera()
+	var en_e2 := await _pulsar_y_jugar(KEY_D, 2)
+	_ok(llega_e2 and fuera_e2 == 0 and trag_e2 and en_e2 > 0 and is_equal_approx(r.vela, 150.0),
+		"(26)(e2) espera_portada 1 s y el aviso sin leer, D cada 18 fotogramas hasta %d de llegar: se esperaba que todas se tragaran (%d fuera; la última, %s) y que pasada la espera del aviso la D empezara con la vela a 150, y salió en %d fotogramas, vela %.1f, %s" % [
+		f_ult_e2, fuera_e2, str(trag_e2), en_e2, r.vela, _foto_cartel()])
+	await _a_la_portada()
+	# (e3) La del aviso es la larga (la de llegar, 0,2 s): sin pulsar, a 0,4 s la de llegar
+	# ya pasó pero la del aviso no, y la D se traga; pasada la del aviso, empieza.
+	var llega_e3 := await _llegar_con_error("0.2", roto1)
+	await _cuadros(int(0.4 * FPS) - 1)
+	var ya_e3: bool = inst.call("_portada_recien_llegada") == false
+	var n_e3 := _csvs().size()
+	await _pulsar(KEY_D)
+	await _cuadros(2)
+	var trag_e3 := _portada_con(err1) and _csvs().size() == n_e3
+	await _pasar_la_espera()
+	var en_e3 := await _pulsar_y_jugar(KEY_D, 2)
+	_ok(llega_e3 and ya_e3 and trag_e3 and en_e3 > 0 and is_equal_approx(r.vela, 150.0),
+		"(26)(e3) espera_portada 0,2 s y el aviso sin leer (0,5 s): a 0,4 s la de llegar ya pasó (%s) y la D se traga por el aviso (%s); pasada su espera, se esperaba JUGANDO con la vela a 150, y salió en %d fotogramas, vela %.1f, %s" % [
+		str(ya_e3), str(trag_e3), en_e3, r.vela, _foto_cartel()])
+	await _a_la_portada()
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+	for f in _csvs():
+		if not (f in csv_antes_26):
+			DirAccess.remove_absolute(f)
+	_ok(_csvs() == csv_antes_26, "(26) las grabaciones del bloque se han borrado: quedan %s" % str(_csvs()))
+
+	# --- (27) LAS MEJORES NOCHES CON LOS NÚMEROS DE AHORA (`[ayuda] mejores_de_ahora`,
+	# 17-dic). Grabaciones fabricadas en su propia carpeta (dentro de la de la sonda):
+	# DANIEL con la huella de ahora (con la opción apagada) y con otra, mejor; FÁTIMA con
+	# la de ahora (con la opción encendida) y sin huella, mejor; LUCÍA sin huella, la más
+	# nueva. Encendida, la portada solo enseña las dos de ahora; la ENTER sigue siendo
+	# «JUGAR COMO LUCÍA» y las noches que cuentan para las pistas, todas. Apagada, como
+	# siempre. Y encendida con un número cambiado, ninguna.
+	var dir27 := SOLO_AQUI.path_join("mejores27")
+	DirAccess.make_dir_recursive_absolute(dir27)
+	for f in DirAccess.get_files_at(dir27):
+		DirAccess.remove_absolute(dir27.path_join(f))
+	var mda := {"ayuda.mejores_de_ahora": "true"}
+	_escribir_cfg(mda)
+	var n27 := Numeros.new()
+	n27.leer(_ruta_cfg)
+	var h27_off: String = n27.call("huella_con", {"ayuda.mejores_de_ahora": false}) if n27.has_method("huella_con") else ""
+	var h27_on: String = n27.huella()
+	_grabacion_huella(dir27.path_join("20991201-100000_DANIEL_noche.csv"), "DANIEL", h27_off, 300.0, 2)
+	_grabacion_huella(dir27.path_join("20991202-100000_DANIEL_noche.csv"), "DANIEL", "deadbeef", 900.0, 4)
+	_grabacion_huella(dir27.path_join("20991203-100000_FATIMA_noche.csv"), "FÁTIMA", h27_on, 100.0, 1)
+	_grabacion_huella(dir27.path_join("20991204-100000_FATIMA_noche.csv"), "FÁTIMA", "", 1200.0, 3)
+	_grabacion_huella(dir27.path_join("20991205-100000_LUCIA_noche.csv"), "LUCÍA", "", 50.0, 0)
+	inst._dir_registro = dir27
+	inst._ir_a_quien()
+	await _cuadros(2)
+	await _capturar("portada_mejores_de_ahora")
+	var par27 := _parrafos().duplicate()
+	_ok(h27_off != "" and h27_off != h27_on and _hay_parrafo("DANIEL · 2 HORAS · 5:00") and not _hay_parrafo("DANIEL · 4 HORAS")
+		and _hay_parrafo("FÁTIMA · 1 HORA · 1:40") and not _hay_parrafo("FÁTIMA · 3 HORAS") and not _hay_parrafo("LUCÍA ·"),
+		"(27) con mejores_de_ahora = true, la portada solo cuenta las noches con la huella de ahora (con la opción apagada o encendida: %s / %s): se esperaban «DANIEL · 2 HORAS · 5:00» y «FÁTIMA · 1 HORA · 1:40», sin la de otra huella ni las de sin huella, y salió %s" % [
+		h27_off, h27_on, str(par27)])
+	_ok(_opcion("ENTER") == "JUGAR COMO LUCÍA" and inst._noches_de("DANIEL") == 2 and inst._noches_de("FÁTIMA") == 2,
+		"(27) encendida, la ENTER y las pistas salen de todas las noches: se esperaba «JUGAR COMO LUCÍA» y 2 noches de DANIEL y de FÁTIMA, y salió «%s», %d y %d" % [
+		_opcion("ENTER"), inst._noches_de("DANIEL"), inst._noches_de("FÁTIMA")])
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+	_ok(_hay_parrafo("DANIEL · 4 HORAS · 15:00") and _hay_parrafo("FÁTIMA · 3 HORAS · 20:00") and _hay_parrafo("LUCÍA · NINGUNA HORA · 0:50")
+		and not _hay_parrafo("DANIEL · 2 HORAS") and _opcion("ENTER") == "JUGAR COMO LUCÍA",
+		"(27) de serie (mejores_de_ahora = false), como siempre: todas las noches mezcladas, y la ENTER «JUGAR COMO LUCÍA»; salió %s, «%s»" % [
+		str(_parrafos()), _opcion("ENTER")])
+	_escribir_cfg({"ayuda.mejores_de_ahora": "true", "vela.inicial": "151.0"})
+	inst._ir_a_quien()
+	await _cuadros(2)
+	_ok(not _hay_parrafo("DANIEL ·") and not _hay_parrafo("FÁTIMA ·") and not _hay_parrafo("LUCÍA ·")
+		and _opcion("ENTER") == "JUGAR COMO LUCÍA",
+		"(27) encendida y con un número cambiado (vela.inicial 151), ninguna noche cuenta para la portada, y la ENTER sigue «JUGAR COMO LUCÍA»: salió %s, «%s»" % [
+		str(_parrafos()), _opcion("ENTER")])
+	inst._dir_registro = _registro
+	for f in DirAccess.get_files_at(dir27):
+		DirAccess.remove_absolute(dir27.path_join(f))
+	DirAccess.remove_absolute(dir27)
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+	_ok(not DirAccess.dir_exists_absolute(dir27) and _csvs() == csv_antes_26,
+		"(27) la carpeta de las grabaciones fabricadas se ha borrado y la sonda vuelve a la suya: %s" % str(_csvs()))
 
 	# --- (k) una noche que se cierra con la ventana, y la juega otra persona: la
 	# vista de la C de la noche dejada no pasa a ella (17).
