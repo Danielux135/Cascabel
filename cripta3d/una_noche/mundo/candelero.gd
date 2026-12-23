@@ -141,6 +141,12 @@ const MAX_HORAS := 5
 
 ## LAS LLAMAS: ancho y alto (unidades del candelero) y su fuerza.
 const LLAMA_CIRIO := Vector2(0.075, 0.16)
+## La llama guardada: su tamaño, su luz, su forma (la fase del ruido, que no corre) y lo que
+## tarda en entrar y en irse.
+const LLAMA_QUIETA := Vector2(0.050, 0.105)
+const ENERGIA_QUIETA := 0.75
+const QUIETA_FASE := 0.31
+const GUARDA_S := 0.18
 const LLAMA_VELITA := Vector2(0.036, 0.10)
 const LLAMA_ALBA := Vector2(0.042, 0.12)
 const LLAMA_ANIMA := Vector2(0.055, 0.09)
@@ -275,6 +281,10 @@ var horas := 0
 var horas_alba := 4
 var compensa := 1.0
 var brillo := 1.0
+## LA LLAMA GUARDADA (la mejora del PABILO, mientras la bola va por un raíl): la del cirio se
+## cambia por otra pálida, más chica y QUIETA del todo, que se lee como «ahora no arde». Con
+## false (siempre, sin esa mejora) no se crea nada.
+var guardada := false
 ## La campanilla (la esquila con su horca, su badajo y sus chispas): `[sala]
 ## campanilla`. Escondida no se ve, no suelta chispas, no cuenta en la caja y el
 ## jirón no sale de ella. Sus sonidos no son de aquí: no se tocan.
@@ -308,6 +318,10 @@ var _mat_hierro: ShaderMaterial
 var _mat_cera: ShaderMaterial
 var _mat_esquila: ShaderMaterial
 var _mat_llama: ShaderMaterial
+## La llama guardada: null hasta la primera vez que hace falta. `_guarda`, 0 (arde) → 1.
+var _mm_quieta: MultiMesh = null
+var _mat_quieta: ShaderMaterial = null
+var _guarda := 0.0
 var _mat_anima: ShaderMaterial
 var _mat_humo: ShaderMaterial
 var _jiron_malla: ImmediateMesh
@@ -638,6 +652,7 @@ func hora(n: int) -> void:
 
 ## Todo como al empezar: el cirio sin llama, la esquila quieta, ningún efecto.
 func reiniciar() -> void:
+	_guarda = 0.0
 	_encendida_vista = false
 	_apagada_vista = false
 	_prende = 1.0
@@ -688,6 +703,7 @@ func actualizar(delta: float) -> void:
 	if not terminada and _apagada_vista:
 		_apagada_vista = false
 	_prende = minf(_prende + delta / 0.45, 1.0)
+	_guarda = move_toward(_guarda, 1.0 if guardada and _arde() else 0.0, delta / GUARDA_S)
 	_sputter = maxf(_sputter - delta / 0.35, 0.0)
 	_aviva = maxf(_aviva - delta * 1.6, 0.0)
 	_patada = maxf(_patada - delta * 3.0, 0.0)
@@ -774,7 +790,7 @@ func _poner_cera() -> void:
 	# El cirio.
 	_mm_cera.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(R_CIRIO, _alto_visto, R_CIRIO)),
 		Vector3(0.0, Y_PLATO + 0.004, 0.0)))
-	var calor := 0.55 + 0.25 * _aviva if _arde() else 0.0
+	var calor := (0.55 + 0.25 * _aviva) * (1.0 - 0.85 * _guarda) if _arde() else 0.0
 	_mm_cera.set_instance_custom_data(0, Color(1.0, 1.0, 1.0, calor))
 	# Las velitas: las de hora (encendida o no) y la del alba.
 	for k in MAX_HORAS + 1:
@@ -845,6 +861,9 @@ func _poner_llamas(t: float) -> void:
 		apagada = maxf(apagada, _sputter * 0.45 + tiembla * 0.35)
 	var aviva := _aviva + (1.0 - _prende) * 1.5 * (1.0 if arde else 0.0)
 	var punta := Vector3(0.0, Y_PLATO + 0.004 + _alto_visto - 0.006, 0.0)
+	if _guarda > 0.0 or _mm_quieta != null:
+		_poner_quieta(punta)
+		apagada = maxf(apagada, _guarda)
 	_poner_llama(0, punta, LLAMA_CIRIO, aviva, apagada)
 	# Las de las velitas.
 	for k in MAX_HORAS + 1:
@@ -854,6 +873,20 @@ func _poner_llamas(t: float) -> void:
 		var p := _sitio_velita(mini(k, nh), n) + Vector3(0.0, h - 0.004, 0.0)
 		var tl := LLAMA_ALBA if es_alba else LLAMA_VELITA
 		_poner_llama(1 + k, p, tl, _aviva_velita[k] * 1.5, 0.0 if lit else 1.0)
+
+## La llama guardada, en el sitio de la del cirio: entra según `_guarda` y no se mueve.
+func _poner_quieta(punta: Vector3) -> void:
+	if _mm_quieta == null:
+		_montar_quieta()
+	_mm_quieta.visible_instance_count = 1 if _guarda > 0.0 else 0
+	_mm_quieta.set_instance_transform(0, Transform3D(Basis.from_scale(
+		Vector3(LLAMA_QUIETA.x, LLAMA_QUIETA.y, 1.0)), punta))
+	_mm_quieta.set_instance_custom_data(0, Color(QUIETA_FASE, 0.0, 1.0 - _guarda, 0.0))
+	_mat_quieta.set_shader_parameter("energia", ENERGIA_QUIETA * compensa * clampf(brillo, 0.0, 1.0))
+
+## ¿Se ve la llama guardada? Para las sondas.
+func quieta_a_la_vista() -> bool:
+	return _mm_quieta != null and _mm_quieta.visible_instance_count > 0 and _guarda > 0.0
 
 func _poner_llama(i: int, donde: Vector3, tam: Vector2, aviva: float, apagada: float) -> void:
 	_mm_llamas.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tam.x, tam.y, 1.0)), donde))
@@ -1140,6 +1173,25 @@ func _montar_llamas() -> void:
 	for mm: MultiMesh in [_mm_llamas, _mm_animas]:
 		for i in mm.instance_count:
 			mm.set_instance_custom_data(i, Color(_azar.randf() * 10.0, 0.0, 1.0, 0.0))
+
+## La llama guardada: la malla y el sombreador de las demás, en pálido y con el tiempo parado
+## (`prisa` 0). Nace con la noche ya empezada: se cuelga ella de la cámara y se esconde si el
+## candelero lo está.
+func _montar_quieta() -> void:
+	_mat_quieta = _mat_llama.duplicate() as ShaderMaterial
+	_mat_quieta.set_shader_parameter("color_borde", Color(0.12, 0.14, 0.19))
+	_mat_quieta.set_shader_parameter("color_cuerpo", Color(0.34, 0.40, 0.52))
+	_mat_quieta.set_shader_parameter("color_corazon", Color(0.56, 0.64, 0.78))
+	_mat_quieta.set_shader_parameter("color_nucleo", Color(0.70, 0.78, 0.90))
+	_mat_quieta.set_shader_parameter("prisa", 0.0)
+	_mm_quieta = _repetir(_mm_llamas.mesh, _mat_quieta, 1)
+	var gi: GeometryInstance3D = _mios.back()
+	gi.name = "LlamaGuardada"
+	gi.visible = _mios[0].visible
+	if _anclado():
+		gi.get_parent().remove_child(gi)
+		_cam.add_child(gi)
+		gi.transform = _xf[0]
 
 func _montar_humo() -> void:
 	var sh := Shader.new()

@@ -9,10 +9,10 @@ extends RefCounted
 ##
 ## Todo son LUCES LISAS: planos sin sombrear que SUMAN luz (aditivos), sin sombra,
 ## fuera del reflejo del suelo (`CAPA_SIN_REFLEJO`) y sin colisión (la mesa es
-## lógica aparte: no ve ningún nodo). Sin letras. Un color por mejora, ninguno
-## dorado, para que no se confunda con las bocas que arden en ascua cuando la
-## campana está armada (y con forma de ARO, no de flecha):
-##   braseros  carmesí · lápidas  verde jade · vela  lila
+## lógica aparte: no ve ningún nodo). Sin letras, salvo las del punto 6. Un color por
+## mejora (los de `mejoras_noche.gd::COLORES`), ninguno dorado, para que no se confunda
+## con las bocas que arden en ascua cuando la campana está armada (y con forma de ARO,
+## no de flecha).
 ##
 ##   1. LOS SITIOS ENCENDIDOS mientras hay oferta: un aro de luz en el suelo
 ##      alrededor de la flecha de la boca del CORO y de la de la CATACUMBA, y un
@@ -26,23 +26,41 @@ extends RefCounted
 ##      del rojo al blanco; a `RACHA_LLENA` seguidos, del todo. La pala (o la bola
 ##      perdida) pone la cuenta a cero y se apagan.
 ##   4. EL HUECO DE CADA LÁPIDA TUMBADA (con la de las lápidas): luz fija verde en
-##      el sitio de cada lápida caída, mientras está caída.
+##      el sitio de cada lápida caída, mientras la fila está a medias. Con las tres
+##      caídas ninguna: la fila ya está hecha y la mesa la va a levantar.
 ##   5. EL GOTERÓN (con la de la vela): cuando una fila da sus segundos, una gota
 ##      de luz lila sube por el cirio, del plato a la punta, en `GOTERON_S`.
+##   6. EL LETRERO, con `[mejoras] letrero = 2`: mientras hay oferta, junto a cada
+##      sitio encendido, tumbada en el suelo, la frase de lo que hace su mejora
+##      (`frase_de`) en su color. Se va al cerrarse la oferta. Con 0 o 1 no se crea. Los tres
+##      se hacen escondidos en cuanto hay mejoras (ya en la portada): hacerlos al abrirse la
+##      primera oferta caía dentro de la campanada, con la bola en juego.
+##   7. LO DE LAS CUATRO QUE SE AÑADEN (`cuenco`, `fuelle`, `tres_golpes`): va aparte, en
+##      `mejoras_nuevas.gd`, que no se crea si esta noche no puede salir ninguna de ellas. Lo
+##      del `pabilo` (la llama quieta) es del candelero.
+##
+## LA FICHA LATE UN MOMENTO CUANDO SU MEJORA ACTÚA (la señal `mejora_actua`): crece y se
+## enciende durante `PULSO_S`. Las cuatro que se añaden, siempre; las tres de antes, solo con
+## `se_nota`. La del pabilo se queda grande mientras guarda. Con la vela ya apagada, ninguna; y la
+## de la vela tampoco si lo que ha dado la fila «no cabe».
+##
+## CON `[mejoras] se_nota = true`: la gota sube más grande cuantos más segundos han
+## entrado de verdad (`ultima_vela_s`); si lo que ha entrado no llega a contar
+## (`MejorasNoche.no_cabe`, el mismo corte que lo que se lee y lo que suena) no sube: asoma
+## arriba y se derrama por fuera del cirio. Y los braseros se encienden de golpe
+## desde el segundo seguido, con un charco más ancho.
+##
+## EN LA PAUSA nada de esto late ni se mueve (`mundo_noche.gd::en_pausa`).
 ##
 ## LO QUE SE LE PREGUNTA (para las sondas): `creados()`, `contar()`,
 ## `sitios_vistos()`, `fichas_vistas()`, `huecos_vistos()`, `braseros_vistos()`,
-## `racha_vista()`, `goteron()`.
+## `racha_vista()`, `goteron()`, `letreros_vistos()`, `letreros_creados()`.
 
 const Nucleo := preload("res://cripta3d/mundo_cripta.gd")
+const MejorasNoche := preload("res://cripta3d/una_noche/mejoras_noche.gd")
+const MejorasNuevas := preload("res://cripta3d/una_noche/mundo/mejoras_nuevas.gd")
 
 ## ---- LOS NÚMEROS DE FORMA (se preguntarán) ----
-## Los colores de cada mejora (lineales; más de 1 = más fuerte).
-const COLOR := {
-	"braseros": Color(1.0, 0.10, 0.22),
-	"lapidas": Color(0.20, 1.0, 0.52),
-	"vela": Color(0.62, 0.42, 1.0),
-}
 ## El latido de los sitios encendidos: veces por segundo (el disco armado late a
 ## 1,2: este va más despacio para no confundirse) y de cuánto a cuánto.
 const LATE_HZ := 0.5
@@ -76,6 +94,19 @@ const FICHA_PASO := 0.054
 const FICHA_Y := 0.34
 const FICHA_TAM := 0.052
 const FUERZA_FICHA := 1.8
+## Con `se_nota`, y las de las cuatro que se añaden siempre: con 1,8 el centro sale blanco y de
+## cerca no se distinguen por el color.
+const FUERZA_FICHA_NUEVA := 0.9
+## Las tres de antes: su ficha late solo con `se_nota`.
+const LAS_DE_ANTES: Array[String] = ["braseros", "vela", "lapidas"]
+## El latido de una ficha cuando su mejora actúa: lo que dura, cuánto crece y cuánto luce de más.
+const PULSO_S := 0.55
+## En qué parte del latido está en lo alto.
+const PULSO_ALTO := 0.15
+const PULSO_CRECE := 0.5
+const PULSO_LUCE := 1.4
+## La del pabilo mientras guarda: a qué parte del latido se queda.
+const PULSO_GUARDA := 0.45
 ## El goterón: lo que tarda en subir, lo que tarda en apagarse arriba, su tamaño
 ## (ancho, alto) en unidades del candelero, y a qué distancia del eje del cirio va.
 const GOTERON_S := 1.2
@@ -83,6 +114,43 @@ const GOTERON_FIN_S := 0.4
 const GOTERON_TAM := Vector2(0.036, 0.054)
 const GOTERON_Z := 0.05
 const FUERZA_GOTERON := 1.0
+## CON `se_nota`. La gota: cuántas veces el tamaño de siempre con 0 y con
+## `GOTA_LLENA_S` segundos o más, y lo que tarda
+## la que no cabe en caer por fuera, y su tamaño.
+const GOTA_TAM := Vector2(0.8, 2.2)
+const GOTA_LLENA_S := 12.0
+const NO_CABE_S := 1.3
+const NO_CABE_TAM := 1.1
+## Los braseros: cuánto de encendida está ya el ascua con dos seguidos (0 a 1; con diez,
+## 1), lo que luce el charco con dos y con diez, y por cuánto se multiplica su radio. Con
+## más luz con dos, el charco salía blanco ya de entrada y no quedaba a dónde subir.
+const NOTA_CON_DOS := 0.3
+const NOTA_FUERZA := Vector2(2.6, 5.5)
+const NOTA_RADIO := 1.35
+## EL LETRERO del suelo. Dónde va cada uno (px de mesa): el centro, y lo que cabe de
+## ancho y de alto. A mano, mirando la toma de jugar: el del CORO a la izquierda de su
+## aro, el de la CATACUMBA debajo del suyo, el de las LÁPIDAS delante de ellas. No
+## pisan ningún aro, ni la rosa, ni el disco, ni las flechas, ni las palas.
+const LETRERO_SITIO := {
+	"coro": Rect2(142.0, 915.0, 66.0, 60.0),
+	"catacumba": Rect2(257.0, 1032.0, 60.0, 52.0),
+	"lapidas": Rect2(136.0, 864.0, 84.0, 46.0),
+}
+## Los renglones que puede llevar como mucho: se queda con los que dan la letra más grande.
+const LETRERO_LINEAS := 3
+## Lo más alta que puede ser una mayúscula (px de mesa) y lo que se estiran las letras
+## hacia el fondo, para que vistas desde la cámara (que las aplasta) salgan derechas.
+const LETRERO_ALTO := 14.0
+const LETRERO_ESTIRA := 2.1
+const LETRERO_LETRA := ["Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", "Arial"]
+const LETRERO_CUERPO := 64
+const LETRERO_BORDE := 14
+## Lo que se juntan los renglones (en fracción del cuerpo): todo va en mayúsculas.
+const LETRERO_JUNTA := 0.12
+## Cuánto se aclara el color para leerlo (0 el suyo, 1 blanco) y cuánto luce.
+const LETRERO_CLARO := 0.10
+const LETRERO_FUERZA := 0.85
+const LETRERO_ALTURA := 0.016
 ## El marco del candelero (copiado de `candelero.gd`: el plato).
 const Y_PLATO := 0.20
 
@@ -135,6 +203,20 @@ var _velas_vistas := -1
 ## s desde que empezó a subir el goterón; < 0, no hay.
 var _got_t := -1.0
 var _racha_vista := 0
+## Los segundos que enseña la gota (< 0: la de siempre) y si es la que no cabe.
+var _got_s := -1.0
+var _no_cabe := false
+## sitio → su letrero; vacío mientras no haga falta ninguno.
+var _letreros: Dictionary = {}
+## sitio → la frase que lleva puesta (sin partir).
+var _frases: Dictionary = {}
+var _letra: Font = null
+## La mejora a cuya señal se está atento (la de la fila que da vela).
+var _oye: Object = null
+## mejora → s desde que su ficha empezó a latir; sin entrada, no late.
+var _pulsos: Dictionary = {}
+## Lo que se ve de las cuatro que se añaden (`mejoras_nuevas.gd`); null hasta que hace falta.
+var _nuevas: MejorasNuevas = null
 
 func montar(mundo: Node3D) -> void:
 	_mundo = mundo as Nucleo
@@ -148,12 +230,19 @@ func actualizar(delta: float) -> void:
 	if _mios.is_empty():
 		_crear()
 	_escondido = false
+	_oir(m)
+	# En la pausa se dibuja lo mismo, quieto.
+	if _mundo.has_method("en_pausa") and bool(_mundo.call("en_pausa")):
+		delta = 0.0
 	_t += delta
 	_poner_sitios(m)
+	_poner_letreros(m)
 	_poner_huecos(m)
 	_poner_braseros(m)
+	_correr_pulsos(delta)
 	_poner_fichas(m)
 	_poner_goteron(m, delta)
+	_poner_nuevas(m, delta)
 
 ## El estado de las mejoras, o null (apagadas, sin noche o sin mundo).
 func _estado() -> Object:
@@ -161,10 +250,89 @@ func _estado() -> Object:
 		return null
 	return _mundo.noche.get("mejoras")
 
+func _se_nota() -> bool:
+	return _mundo.has_method("interruptor") and bool(_mundo.call("interruptor", "mejoras", "se_nota", false))
+
+## Se apunta (una vez) a la señal de las filas que dan vela: la que no da NADA no cuenta
+## en `velas_dadas`, y solo se sabe por ahí.
+func _oir(m: Object) -> void:
+	if m == _oye:
+		return
+	if is_instance_valid(_oye) and _oye.is_connected("vela_de_fila_dada", _al_dar_vela):
+		_oye.disconnect("vela_de_fila_dada", _al_dar_vela)
+	if is_instance_valid(_oye) and _oye.is_connected("mejora_actua", _al_actuar):
+		_oye.disconnect("mejora_actua", _al_actuar)
+	_oye = m
+	_pulsos.clear()
+	if m.has_signal("mejora_actua") and not m.is_connected("mejora_actua", _al_actuar):
+		m.connect("mejora_actua", _al_actuar)
+	if m.has_signal("vela_de_fila_dada") and not m.is_connected("vela_de_fila_dada", _al_dar_vela):
+		m.connect("vela_de_fila_dada", _al_dar_vela)
+
+func _al_dar_vela(entraron: float, valia: float) -> void:
+	if MejorasNoche.no_cabe(entraron, valia) and not _escondido and _se_nota():
+		_got_t = 0.0
+		_no_cabe = true
+
+## Una mejora acaba de hacer lo suyo: su ficha late, y lo que se vea de ella. Con la vela ya
+## apagada, nada (la bola que acaba la noche gasta el cuenco, pero no hay noche que salvar).
+func _al_actuar(mejora: String, _cuanto: float) -> void:
+	if _escondido or noche_acabada():
+		return
+	# La fila que «no cabe» no ha dado nada, aunque hayan entrado unas centésimas: la ficha dice
+	# lo mismo que la gota.
+	if mejora == "vela" and MejorasNoche.no_cabe(float(_oye.get("ultima_vela_s")), float(_oye.get("ultima_vela_valia"))):
+		return
+	if not mejora in LAS_DE_ANTES or _se_nota():
+		# Con el latido en marcha no se empieza de cero: si subía, sigue; si bajaba, vuelve arriba.
+		_pulsos[mejora] = minf(float(_pulsos.get(mejora, 0.0)), PULSO_ALTO * PULSO_S)
+	if _nuevas != null:
+		_nuevas.actua(mejora)
+
+## La vela se ha apagado.
+func noche_acabada() -> bool:
+	return _mundo != null and _mundo.get("noche") != null and bool(_mundo.noche.terminada)
+
+## Empieza otra noche (o se vuelve a la portada): nada de lo que estaba a medias sigue. Lo
+## llama `mundo_noche.gd::reiniciar_noche`: `actualizar` no puede verlo solo, porque en la
+## pausa lo que estaba a medias se queda esperando.
+func reiniciar() -> void:
+	_pulsos.clear()
+	_got_t = -1.0
+	_no_cabe = false
+	_velas_vistas = -1
+	if _nuevas != null:
+		_nuevas.olvidar()
+
+func _correr_pulsos(delta: float) -> void:
+	for mejora: String in _pulsos.keys():
+		_pulsos[mejora] = float(_pulsos[mejora]) + delta
+		if float(_pulsos[mejora]) >= PULSO_S:
+			_pulsos.erase(mejora)
+
+## Cuánto late ahora la ficha de una mejora: 0 quieta, 1 en lo alto. Sube de golpe y baja.
+func pulso(mejora: String) -> float:
+	if not _pulsos.has(mejora):
+		return 0.0
+	var u := clampf(float(_pulsos[mejora]) / PULSO_S, 0.0, 1.0)
+	return smoothstep(0.0, PULSO_ALTO, u) * (1.0 - smoothstep(PULSO_ALTO, 1.0, u))
+
+func _poner_nuevas(m: Object, delta: float) -> void:
+	if _nuevas == null:
+		if not MejorasNuevas.hace_falta(m):
+			return
+		_nuevas = MejorasNuevas.new()
+		_nuevas.montar(self, _mundo)
+	_nuevas.actualizar(m, delta)
+
 func _esconder() -> void:
 	_escondido = true
-	_got_t = -1.0
-	_velas_vistas = -1
+	reiniciar()
+	if _nuevas != null:
+		_nuevas.soltar_estrenos()
+	for l: Label3D in _letreros.values():
+		if is_instance_valid(l):
+			l.visible = false
 	for gi in _mios:
 		if is_instance_valid(gi):
 			gi.visible = false
@@ -288,7 +456,7 @@ func _poner_sitios(m: Object) -> void:
 	var late := lerpf(LATE_MIN, 1.0, 0.5 + 0.5 * sin(_t * TAU * LATE_HZ))
 	for sitio: String in _sitios:
 		var si := encendidos.has(sitio)
-		var color: Color = COLOR.get(str(encendidos.get(sitio, "")), Color.WHITE)
+		var color := MejorasNoche.color_de(str(encendidos.get(sitio, "")))
 		for mi: MeshInstance3D in _sitios[sitio]:
 			mi.visible = si
 			if si:
@@ -296,39 +464,69 @@ func _poner_sitios(m: Object) -> void:
 
 func _poner_huecos(m: Object) -> void:
 	var si := bool(m.call("tiene", "lapidas"))
+	# Con la fila entera en el suelo no queda ningún hueco que enseñar: ya está hecha, y
+	# la mesa tarda medio segundo en levantarla.
+	var en_pie := 0
+	for c in _lapidas:
+		if bool(c.activo):
+			en_pie += 1
+	if en_pie == 0:
+		si = false
 	for k in _huecos.size():
 		var caida: bool = si and not bool(_lapidas[k].activo)
 		_huecos[k].visible = caida
 		if caida:
-			_pintar(_huecos[k], COLOR["lapidas"], FUERZA_HUECO)
+			_pintar(_huecos[k], MejorasNoche.color_de("lapidas"), FUERZA_HUECO)
 
 func _poner_braseros(m: Object) -> void:
 	var racha := int(m.get("racha_braseros")) if bool(m.call("tiene", "braseros")) else 0
 	_racha_vista = racha
 	var f := clampf(float(racha) / float(RACHA_LLENA), 0.0, 1.0)
+	# `se_nota`: con uno solo, lo de siempre; desde el segundo, de golpe.
+	var nota := racha >= 2 and _se_nota()
+	var sube := 0.0
+	if nota:
+		sube = clampf(float(racha - 2) / float(RACHA_LLENA - 2), 0.0, 1.0)
 	for k in _brasas.size():
 		_brasas[k].visible = racha > 0
 		if racha <= 0:
 			continue
-		_pintar(_brasas[k], ROJO.lerp(BLANCO, f), FUERZA_BRASERO * lerpf(0.35, 1.0, f))
+		_brasas[k].scale = Vector3.ONE * (NOTA_RADIO if nota else 1.0)
+		_pintar(_brasas[k], ROJO.lerp(BLANCO, f),
+			lerpf(NOTA_FUERZA.x, NOTA_FUERZA.y, sube) if nota else FUERZA_BRASERO * lerpf(0.35, 1.0, f))
 		# El ascua: `piezas.gd` la pone cada cuadro antes que esto; aquí se le suma.
 		var s: Dictionary = _braseros[k]
 		var ascua := s.get("ascua") as ShaderMaterial
 		if ascua != null:
 			var e := float(ascua.get_shader_parameter("energia"))
-			ascua.set_shader_parameter("energia", e + ASCUA_MAS * f)
+			ascua.set_shader_parameter("energia", e + ASCUA_MAS * (lerpf(NOTA_CON_DOS, 1.0, sube) if nota else f))
 
 func _poner_fichas(m: Object) -> void:
 	var cogidas: Array = m.get("cogidas")
 	var percha := _percha()
 	var compensa := float(_mundo.call("luz_compensada")) if _mundo.has_method("luz_compensada") else 1.0
+	# La cuarta solo existe si se llega a llevar cuatro.
+	while _fichas.size() < cogidas.size():
+		var otra := _luz("MejoraFicha%d" % _fichas.size(), Vector2.ONE * FICHA_TAM, false, 0.0, _mundo)
+		otra.material_override = _material(Color.WHITE, 0.0, 0.55)
+		_fichas.append(otra)
 	for k in _fichas.size():
 		var mi := _fichas[k]
 		var si := k < cogidas.size() and _colgar(mi, percha)
 		mi.visible = si
 		if si:
-			mi.transform = Transform3D(Basis.IDENTITY, Vector3(FICHA_X0 + FICHA_PASO * k, FICHA_Y, 0.0))
-			_pintar(mi, COLOR.get(str(cogidas[k]), Color.WHITE), FUERZA_FICHA * compensa)
+			var mejora := str(cogidas[k])
+			var p := pulso(mejora)
+			if mejora == "pabilo" and bool(m.get("pabilo_guarda")):
+				p = maxf(p, PULSO_GUARDA)
+			var base := Basis.IDENTITY if p <= 0.0 else Basis.from_scale(Vector3.ONE * (1.0 + PULSO_CRECE * p))
+			mi.transform = Transform3D(base, sitio_ficha(k))
+			var luce := FUERZA_FICHA if mejora in LAS_DE_ANTES and not _se_nota() else FUERZA_FICHA_NUEVA
+			_pintar(mi, MejorasNoche.color_de(mejora), luce * compensa * (1.0 + PULSO_LUCE * p))
+
+## El sitio de la ficha k, en el marco del candelero.
+static func sitio_ficha(k: int) -> Vector3:
+	return Vector3(FICHA_X0 + FICHA_PASO * k, FICHA_Y, 0.0)
 
 func _poner_goteron(m: Object, delta: float) -> void:
 	var dadas := int(m.get("velas_dadas"))
@@ -337,26 +535,149 @@ func _poner_goteron(m: Object, delta: float) -> void:
 	elif dadas > _velas_vistas:
 		_velas_vistas = dadas
 		_got_t = 0.0
+		_no_cabe = _se_nota() and MejorasNoche.no_cabe(float(m.get("ultima_vela_s")), float(m.get("ultima_vela_valia")))
+		_got_s = float(m.get("ultima_vela_s")) if _se_nota() else -1.0
 	var percha := _percha()
 	if _got_t < 0.0 or not _colgar(_goteron, percha):
 		_goteron.visible = false
 		return
 	_got_t += delta
-	if _got_t > GOTERON_S + GOTERON_FIN_S:
+	if _got_t > (NO_CABE_S if _no_cabe else GOTERON_S + GOTERON_FIN_S):
 		_got_t = -1.0
 		_goteron.visible = false
 		return
 	var cand: Object = _mundo.get("_candelero")
 	var arriba := Y_PLATO + float(cand.get("_alto_visto"))
+	if _no_cabe:
+		_poner_la_que_no_cabe(arriba)
+		return
 	var s := clampf(_got_t / GOTERON_S, 0.0, 1.0)
 	var y := lerpf(Y_PLATO + 0.03, arriba - 0.01, smoothstep(0.0, 1.0, s))
 	var apaga := 1.0 - clampf((_got_t - GOTERON_S) / GOTERON_FIN_S, 0.0, 1.0)
 	var compensa := float(_mundo.call("luz_compensada")) if _mundo.has_method("luz_compensada") else 1.0
 	_goteron.visible = true
-	_goteron.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, y, GOTERON_Z))
+	var tam := 1.0 if _got_s < 0.0 else lerpf(GOTA_TAM.x, GOTA_TAM.y, clampf(_got_s / GOTA_LLENA_S, 0.0, 1.0))
+	_goteron.transform = Transform3D(Basis.from_scale(Vector3.ONE * tam), Vector3(0.0, y, GOTERON_Z))
 	# Se pone encima de la cera (no suma): su color tal cual, y se va apagando arriba.
-	_pintar(_goteron, COLOR["vela"], FUERZA_GOTERON * compensa)
+	_pintar(_goteron, MejorasNoche.color_de("vela"), FUERZA_GOTERON * compensa)
 	_goteron.transparency = 1.0 - apaga
+
+## La gota que no cabe (la vela estaba en su tope): asoma en lo alto del cirio, se va al
+## borde y cae por fuera, del lado de las fichas, apagándose.
+func _poner_la_que_no_cabe(arriba: float) -> void:
+	var u := clampf(_got_t / NO_CABE_S, 0.0, 1.0)
+	var borde := smoothstep(0.15, 0.45, u)
+	var cae := clampf((u - 0.35) / 0.65, 0.0, 1.0)
+	var y := lerpf(arriba - 0.012, Y_PLATO + 0.05, cae * cae)
+	var compensa := float(_mundo.call("luz_compensada")) if _mundo.has_method("luz_compensada") else 1.0
+	_goteron.visible = true
+	_goteron.transform = Transform3D(Basis.from_scale(Vector3.ONE * NO_CABE_TAM * smoothstep(0.0, 0.15, u)
+		+ Vector3.ONE * 0.001), Vector3(lerpf(0.0, 0.058, borde), y, GOTERON_Z))
+	_pintar(_goteron, MejorasNoche.color_de("vela"), FUERZA_GOTERON * compensa)
+	_goteron.transparency = smoothstep(0.65, 1.0, u)
+
+# ------------------------------------------------------------------ el letrero
+
+func _poner_letreros(m: Object) -> void:
+	var si := _mundo.has_method("numero") and float(_mundo.call("numero", "mejoras", "letrero", 0.0)) >= 1.5
+	var encendidos: Dictionary = m.get("encendidos")
+	if _letreros.is_empty():
+		if not si:
+			return
+		_crear_letreros()
+	var compensa := float(_mundo.call("luz_compensada")) if _mundo.has_method("luz_compensada") else 1.0
+	for sitio: String in _letreros:
+		var l: Label3D = _letreros[sitio]
+		l.visible = si and encendidos.has(sitio)
+		if not l.visible:
+			continue
+		var mejora := str(encendidos[sitio])
+		var frase := str(m.call("frase_de", mejora))
+		if str(_frases.get(sitio, "")) != frase:
+			_frases[sitio] = frase
+			_ajustar(l, frase, LETRERO_SITIO[sitio])
+		var c := MejorasNoche.color_de(mejora).lerp(Color.WHITE, LETRERO_CLARO)
+		var f := minf(LETRERO_FUERZA * compensa, 1.0)
+		l.modulate = Color(c.r * f, c.g * f, c.b * f).linear_to_srgb()
+
+func _crear_letreros() -> void:
+	var letra := SystemFont.new()
+	letra.font_names = PackedStringArray(LETRERO_LETRA)
+	letra.font_weight = 700
+	_letra = letra
+	for sitio: String in LETRERO_SITIO:
+		var l := Label3D.new()
+		l.name = "MejoraLetrero_" + sitio
+		l.font = letra
+		l.font_size = LETRERO_CUERPO
+		l.outline_size = LETRERO_BORDE
+		l.outline_modulate = Color(0.02, 0.015, 0.012, 0.85)
+		l.line_spacing = -LETRERO_JUNTA * LETRERO_CUERPO
+		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		l.shaded = false
+		l.double_sided = false
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l.layers = Nucleo.CAPA_SIN_REFLEJO
+		# Tumbado en el suelo, leyéndose desde las palas (como `rotulo.gd`).
+		l.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+		var c: Vector2 = (LETRERO_SITIO[sitio] as Rect2).get_center()
+		l.position = Vector3(c.x * Nucleo.E, _mundo.altura_en(c) + LETRERO_ALTURA, c.y * Nucleo.E)
+		l.visible = false
+		_mundo.add_child(l)
+		_letreros[sitio] = l
+	# Medir unas letras las deja cargadas: la primera frase no las espera.
+	_letra.get_string_size("ABCDEFGHIJLMNÑOPQRSTUVXZÁÉÍÓÚ0123456789+:,", HORIZONTAL_ALIGNMENT_LEFT, -1, LETRERO_CUERPO)
+
+## Escribe la frase en su sitio con la letra más grande que quepa (en 1, 2 o 3 renglones).
+func _ajustar(l: Label3D, frase: String, sitio: Rect2) -> void:
+	var mejor := 0.0
+	for cuantas in range(1, LETRERO_LINEAS + 1):
+		var texto := partir(frase, cuantas)
+		var lineas := texto.split("\n")
+		var ancho := 1.0
+		for t in lineas:
+			ancho = maxf(ancho, _letra.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, LETRERO_CUERPO).x)
+		var alto := (_letra.get_height(LETRERO_CUERPO) - LETRERO_JUNTA * LETRERO_CUERPO) * lineas.size()
+		var px := minf(sitio.size.x / ancho, sitio.size.y / (alto * LETRERO_ESTIRA))
+		px = minf(px, LETRERO_ALTO / (LETRERO_CUERPO * 0.7 * LETRERO_ESTIRA))
+		if px > mejor:
+			mejor = px
+			l.text = texto
+	l.pixel_size = mejor * Nucleo.E
+	l.scale = Vector3(1.0, LETRERO_ESTIRA, 1.0)
+
+## Reparte una frase en `lineas` renglones como mucho, sin partir palabras ni separar un
+## número de lo que cuenta («+12 S», «100 MÁS»), con el más largo lo más corto posible.
+static func partir(frase: String, lineas: int) -> String:
+	var palabras := PackedStringArray()
+	var con_numero := false
+	for p in frase.split(" ", false):
+		if con_numero:
+			palabras[palabras.size() - 1] += " " + p
+		else:
+			palabras.append(p)
+		con_numero = not con_numero and p.rstrip("0123456789,") != p
+	if palabras.is_empty():
+		return ""
+	var ancho := 1
+	for p in palabras:
+		ancho = maxi(ancho, p.length())
+	while true:
+		var hechas := PackedStringArray()
+		var linea := ""
+		for p in palabras:
+			if linea == "":
+				linea = p
+			elif linea.length() + 1 + p.length() <= ancho:
+				linea += " " + p
+			else:
+				hechas.append(linea)
+				linea = p
+		hechas.append(linea)
+		if hechas.size() <= maxi(lineas, 1):
+			return "\n".join(hechas)
+		ancho += 1
+	return frase
 
 # ------------------------------------------------------------------ preguntas
 
@@ -369,7 +690,20 @@ func contar() -> Dictionary:
 	for gi in _mios:
 		if is_instance_valid(gi) and gi.is_visible_in_tree():
 			n += 1
+	n += letreros_vistos().size()
 	return {"mallas": n, "llamadas": n}
+
+## Los letreros del suelo que se ven: sitio → su nodo.
+func letreros_vistos() -> Dictionary:
+	var d := {}
+	for sitio: String in _letreros:
+		if (_letreros[sitio] as Label3D).is_visible_in_tree():
+			d[sitio] = _letreros[sitio]
+	return d
+
+## Cuántos letreros hay creados (0 hasta que hacen falta).
+func letreros_creados() -> int:
+	return _letreros.size()
 
 ## Los nodos de luz de cada sitio que se ven: sitio → cuántos.
 func sitios_vistos() -> Dictionary:
@@ -408,6 +742,10 @@ func braseros_vistos() -> Array[MeshInstance3D]:
 		if mi.is_visible_in_tree():
 			a.append(mi)
 	return a
+
+## Lo de las cuatro que se añaden, o null si no se ha creado.
+func nuevas() -> MejorasNuevas:
+	return _nuevas
 
 ## La racha que se está enseñando (0 sin la mejora de los braseros).
 func racha_vista() -> int:

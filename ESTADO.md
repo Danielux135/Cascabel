@@ -13,8 +13,10 @@ pasa de una pantalla, sobra algo.
 
 Lo mínimo que hay que saber si esta conversación empieza de cero.
 
-**LO ÚLTIMO NO ES LO DE ABAJO.** Lo último es **UNA NOCHE (11-dic)**, el apartado
-de más abajo (la demo 3D, en `C:\dev\tilt-os-3d`, rama `prueba-3d`). Lo que sigue
+**LO ÚLTIMO NO ES LO DE ABAJO.** Lo último es **UNA NOCHE (22-dic)**, el primer
+apartado después de este bloque (la demo 3D; se juega en `C:\dev\tilt-os-3d`, rama
+`prueba-3d`): mejoras que se ven y suenan, cuatro nuevas y el libro de misiones, todo
+apagado y sin jugar. Debajo está lo anterior, en **UNA NOCHE (11-dic)**. Lo que sigue
 en este bloque es del juego 2D de agosto: sus órdenes y rutas son de
 `C:\dev\tilt-os`, no de la demo.
 
@@ -79,6 +81,36 @@ veces por run y no se puede juzgar.
 CAPTURA entero. La geometría de §3 ya está construida; lo que queda de esa nota
 son las fases de la captura (§2) y las nueve criaturas.
 
+## UNA NOCHE (22-dic) — las mejoras se ven y suenan, cuatro más y el libro de misiones: HECHO SIN JUGAR
+
+Daniel jugó el **21-dic** una noche de 2 min 58 s con las mejoras encendidas (la dejó por la
+pausa) y el 22 pidió seguir («Puedes seguir desarrollando todo lo que puedas?»). Se hizo del
+22 al 23, sin nadie delante, en la copia aparte. **Nadie ha jugado ni oído nada de esto.**
+- **Qué hay, todo apagado (18 líneas nuevas de `numeros.cfg`):** la frase de cada mejora (al
+  cogerla y en el suelo), «+12 s» / «NO CABE MÁS VELA», chispas y «BOLA PERDIDA: SE VA LA
+  MITAD» al perder la bola, «NO SE GASTA VELA» con el pabilo, pausa y final que cuentan la
+  partida (la pausa explica el repique), 13 sonidos, cuatro mejoras (CUENCO, FUELLE, PABILO,
+  TRES GOLPES) y el libro: siete misiones (`misiones.cfg`), cera y velas que se quedan, sacado
+  de las grabaciones. Sin línea, tres arreglos de dibujo: los huecos de lápida que seguían
+  encendidos medio segundo, las luces que latían en la pausa y la gota que seguía subiendo en
+  la portada.
+- **Cómo se enciende:** doble clic en `JUGAR_LO_NUEVO.bat` (todo) o en
+  `VER_LAS_MEJORAS_NUEVAS.bat` (las cuatro nuevas, sin libro), en `cripta3d\una_noche\`. No
+  tocan `numeros.cfg`. En una noche de 3 minutos, con el primero casi no se ven las nuevas.
+- **Si el parche se pasa a mano:** `python cripta3d/herramientas/godot3d.py importar`, o los
+  13 sonidos no suenan (y no da error).
+- **Comprobado sin manos** (cuentas en el LEEME, «Lo que se ha comprobado sin manos»):
+  comprobaciones nuevas del libro, de lo que se ve, de las velas y de las mejoras nuevas;
+  cuatro exámenes con fotos (lectores que no son personas) y cinco repasos a la contra.
+  Medido con jugadores automáticos: TRES GOLPES es la más fuerte con diferencia.
+- **Qué preguntar a Daniel y Fátima:** LEEME, preguntas 83 a 167; antes que ninguna, 84 (la
+  noche del 21), 85 (dejar la noche), 90 (la vela), 118 (las nuevas salen tarde) y 121
+  (tres golpes). Ninguna hace falta para probar.
+- **Detalle:** `cripta3d/una_noche/LEEME.md`, «Lo que cambió el 22-dic»; bitácora e informes
+  en `C:\dev\cascabel-rumbo\sigue_22dic\`. El parche, con su nota al lado, está en
+  `C:\dev\cascabel-rumbo\sigue_22dic\entrega\sigue_22dic.patch`; si lees esto dentro de la
+  carpeta de jugar (`C:\dev\tilt-os-3d`), ya está aplicado.
+
 ## UNA NOCHE (11-dic) — el paso 0, la campana en el suelo y el sonido de la campana y de la mesa: HECHO SIN JUGAR
 
 Lo dejó encargado Daniel el 10-dic y se hizo del 10 al 11 sin nadie delante.
@@ -125,10 +157,12 @@ carpeta de jugar (`C:\dev\tilt-os-3d`), el parche ya está aplicado; si además
   juega bien y 10 del que juega mal): cogen la primera mejora antes de 2 minutos en 15 de
   las 16 noches, y **la noche se alarga**: la del medio, de 15,5 a 18,7 minutos y una hora
   más en las 6 del que juega bien; de 8,8 a 10,1 minutos en el que juega mal. El CORO casi nunca es la
-  primera (1 de 6 y 1 de 10).
+  primera (1 de 6 y 1 de 10). Cada mejora por separado (medido después, el 18-dic a mediodía):
+  **lo que alarga la noche es la de la vela** (sola: 18,4 y 10,6 minutos); las lápidas solas
+  (16,1 y 8,9) y los braseros solos (15,9 y 9,0) casi no la mueven. Ninguna la rompe.
 - **Qué NO se comprobó**: nada con manos ni oídos; el sonido (no hay); cómo se ve con la vela
   en 2D (corrió dos noches sin errores, pero nadie lo ha mirado) y las cámaras sin candelero
-  (leídas en el código, no vistas); cada mejora por separado; dejar la noche con ESC lo mira una comprobación automática, pero nadie lo ha visto; el error de una
+  (leídas en el código, no vistas); dejar la noche con ESC lo mira una comprobación automática, pero nadie lo ha visto; el error de una
   mano de verdad al apuntar; qué hacen las mejoras en partidas de personas.
 - **Se deja como está, sabiéndolo**: los huecos de las lápidas siguen encendidos medio
   segundo al completar la fila con su mejora; las luces laten con el juego en pausa; el

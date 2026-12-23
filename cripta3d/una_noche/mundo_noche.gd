@@ -104,6 +104,12 @@ var _candelero: Object = null
 var _disco: Object = null
 var _rotulo: Object = null
 var _mejoras: Object = null
+var _velas_sala: Object = null
+## Lo que la noche llevaba derramado la última vez que se miró: la diferencia es lo
+## que se acaba de perder (`derrame`).
+var _derramado_antes := 0.0
+## La escena que cuelga este mundo, si es una que se puede poner en pausa.
+var _escena: Node = null
 ## Si se ve el candelero (lo esconde la escena con `vela_2d`).
 var _candelero_visto := true
 ## La base, guardada al montar.
@@ -152,6 +158,21 @@ func numero(apartado: String, clave: String, por_defecto: float) -> float:
 		return por_defecto
 	return float(numeros.call("dame", apartado, clave, por_defecto))
 
+## El juego está en la pausa: lo que late o se mueve por las mejoras y las chispas del
+## derrame se quedan quietos. El mundo se sigue dibujando en la pausa (las llamas de la
+## sala no se paran), así que se le pregunta a la escena, que es quien lo sabe. Sin una
+## escena con pausa (`ver_sala`), nunca.
+func en_pausa() -> bool:
+	if not is_instance_valid(_escena):
+		_escena = null
+		var p := get_parent()
+		while p != null:
+			if "_estado" in p and p.get("Estado") is Dictionary and (p.get("Estado") as Dictionary).has("PAUSA"):
+				_escena = p
+				break
+			p = p.get_parent()
+	return _escena != null and int(_escena.get("_estado")) == int((_escena.get("Estado") as Dictionary)["PAUSA"])
+
 func montar(la_mesa: MesaCripta) -> void:
 	super.montar(la_mesa)
 	_guardar_base()
@@ -170,11 +191,16 @@ func montar(la_mesa: MesaCripta) -> void:
 	# apagadas no crea nada).
 	_cargar_modulo("mejoras")
 	_mejoras = modulos.get("mejoras")
+	# Las velas que se quedan encendidas (`mundo/velas_sala.gd`): una por cada cera
+	# ganada en toda la vida. No crea nada hasta que `poner_cera` pide alguna.
+	_cargar_modulo("velas_sala")
+	_velas_sala = modulos.get("velas_sala")
 	if noche != null:
 		reiniciar_noche()
 
 func actualizar(delta: float) -> void:
 	super.actualizar(delta)
+	_derramado_antes = noche.repique_derramado if noche != null else 0.0
 	_llevar_luz(delta)
 	if _disco != null:
 		_disco.call("actualizar", delta)
@@ -216,8 +242,16 @@ func toque(segundos: float) -> void:
 		_pasar_al_candelero()
 		_candelero.call("toque", segundos)
 
-## Chispas que caen de la esquila.
+## Se ha perdido la bola y con ella parte de lo juntado en la campana: chispas que caen
+## de la esquila (si está puesta la campanilla) y, con `[sala] derrame_visible`, chispas
+## de oro que se van de los discos por entre las palas, más cuantas más se pierdan. Lo
+## perdido se saca de la noche: lo que ha subido `repique_derramado`.
 func derrame() -> void:
+	if _disco != null and noche != null:
+		var perdido := noche.repique_derramado - _derramado_antes
+		_derramado_antes = noche.repique_derramado
+		if perdido > 0.0 and interruptor("sala", "derrame_visible", false):
+			_disco.call("derrame", perdido)
 	if _candelero != null:
 		_candelero.call("derrame")
 
@@ -230,6 +264,13 @@ func gota() -> void:
 func hora(n: int) -> void:
 	if _candelero != null:
 		_candelero.call("hora", n)
+
+## La cera de toda la vida de quien juega: una vela encendida en la sala por cada
+## una. Al abrir la noche y cada vez que se gana cera; con 0 no hay nada. `de_golpe`, al
+## empezar la noche de alguien: las suyas ya estaban encendidas, así que salen ardiendo.
+func poner_cera(n: int, de_golpe: bool = false) -> void:
+	if _velas_sala != null:
+		_velas_sala.call("poner", n, de_golpe)
 
 ## La sala se calienta (lo lleva `actualizar` en cuanto la noche dice `alba`;
 ## esto lo empieza ya, por si la escena llega antes).
@@ -244,8 +285,11 @@ func apagar() -> void:
 
 ## Todo como al empezar: cirio sin llama, penumbra (sin noche, la luz de base).
 func reiniciar_noche() -> void:
+	_derramado_antes = noche.repique_derramado if noche != null else 0.0
 	if _disco != null:
 		_disco.call("reiniciar")
+	if _mejoras != null:
+		_mejoras.call("reiniciar")
 	if _candelero != null:
 		_pasar_al_candelero()
 		_candelero.call("reiniciar")
@@ -411,6 +455,9 @@ func _aplicar_luz() -> void:
 func _pasar_al_candelero() -> void:
 	var c := _candelero
 	c.set("compensa", 1.0 / maxf(_luz, 0.05))
+	# El PABILO: con la bola en un raíl la vela no arde, y su llama se queda quieta y pálida.
+	var las_mejoras: Object = noche.get("mejoras") if noche != null else null
+	c.set("guardada", las_mejoras != null and bool(las_mejoras.get("pabilo_guarda")))
 	c.set("brillo", lerpf(1.0, BRILLO_APAGADO, _apagado))
 	# La campanilla colgada junto al cirio, y de dónde sale el jirón del toque.
 	c.set("campanilla", interruptor("sala", "campanilla", false))

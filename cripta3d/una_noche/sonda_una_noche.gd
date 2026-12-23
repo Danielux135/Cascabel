@@ -83,6 +83,22 @@ extends SceneTree
 ## solo las noches con la huella de ahora, encendida o apagada; la ENTER y las pistas,
 ## de todas).
 ##
+## Y (30) LO QUE SE LEE DE LAS MEJORAS (22-dic), apagado en `BASE`: la frase junto a la vela al
+## coger una, el «+12 s» o «NO CABE MÁS VELA» de una fila, la pausa que dice cómo vas, el cartel del
+## final que las nombra y el corto de dejar la noche, con los textos escritos aquí enteros, el
+## alto de los carteles en el peor caso y cuándo pide la escena cada sonido de las mejoras.
+## Lo que se lee, lo que suena y la gota de la vela dicen lo mismo («no cabe» o no); y al dejar la
+## noche con una oferta abierta y la campana sonando 4 s no queda nada en marcha.
+##
+## Y (31) EL LIBRO (22-dic), apagado en `BASE`: seis noches seguidas de una persona, con lo que se
+## lee en cada pantalla; el peor caso de cada cartel; y `misiones.cfg` estropeado con el juego
+## abierto (con la portada, con el cartel del final y a mitad de noche), que retiene y avisa como
+## el de números. La misión de junto a la vela se monta una vez por fotograma.
+##
+## Y (32) LO QUE FALTABA POR DECIR (23-dic), apagado en `BASE`: «BOLA PERDIDA: SE VA LA MITAD» y «EL
+## CUENCO GUARDA TU REPIQUE» encima del número grande, «NO SE GASTA VELA» junto a la vela (que no se mueve,
+## no parpadea y no se pisa con los avisos), y qué es el repique, en la pausa, con otros `derrame`.
+##
 ## Lo nuevo de la escena se llama con `get`, `set` y `call`: así la sonda también
 ## compila contra la escena de antes del arreglo, y sus fallos se pueden ver.
 ##
@@ -98,6 +114,7 @@ const Marcador := preload("res://cripta3d/marcador.gd")
 const Noche := preload("res://cripta3d/prueba/noche.gd")
 const Numeros := preload("res://cripta3d/una_noche/numeros.gd")
 const Telemetria := preload("res://cripta3d/prueba/telemetria.gd")
+const MejorasNoche := preload("res://cripta3d/una_noche/mejoras_noche.gd")
 const ESCENA := "res://cripta3d/una_noche/una_noche.tscn"
 const BAT := "res://cripta3d/una_noche/JUGAR_UNA_NOCHE.bat"
 const SOLO_AQUI := "C:/dev/cascabel-rumbo/una_noche/sonda"
@@ -189,22 +206,32 @@ const BASE := [
 	["sonido", "agache_hora", "false"], ["sonido", "aire_calla_al_final", "false"],
 	["sonido", "primera_bola_suena", "false"], ["sonido", "dianas_sueltas", "false"],
 	["sonido", "campanada_por_valor", "false"],
-	["fin", "apagado", "1.0"], ["fin", "espera", "0.5"],
+	# Lo del 22-dic, apagado en su apartado (como es de serie): los sonidos de las mejoras,
+	# el cartel que las nombra, la pausa que explica, el derrame que se ve y el libro.
+	["sonido", "mejoras", "false"], ["sonido", "mejoras_db", "0.0"],
+	["fin", "apagado", "1.0"], ["fin", "espera", "0.5"], ["fin", "cuenta_mejoras", "false"],
 	["ayuda", "pistas_noches", "3"], ["ayuda", "pistas_campana", "true"], ["ayuda", "vela_2d", "false"],
 	# Las dos de la portada (17-dic), apagadas: como el 7-dic, que es también lo de serie.
 	# Las prueban los bloques (26) y (27).
 	["ayuda", "espera_portada", "0.0"], ["ayuda", "mejores_de_ahora", "false"],
+	["ayuda", "pausa_explica", "false"],
 	# Los interruptores del 11-dic, AL REVÉS de numeros.cfg: la demo del 7-dic, que es lo
 	# que miran todos los bloques de esta sonda. El bloque (22) prueba los de hoy.
 	["pantalla", "letrero_campana", "true"], ["pantalla", "segundos_vela", "true"],
 	["sala", "disco", "false"], ["sala", "bocas_arden", "false"], ["sala", "campanilla", "true"],
 	# La campana grande y el rótulo (12-dic): como el 7-dic, que es también lo de serie.
 	["sala", "campana_grande", "2"], ["sala", "rotulo_campana", "false"],
+	["sala", "derrame_visible", "false"],
 	# Las mejoras (18-dic), APAGADAS: como el 7-dic, que es también lo de serie. Los demás
 	# números, a su valor de numeros.cfg (apagadas no hacen nada).
 	["mejoras", "encendidas", "false"], ["mejoras", "braseros", "true"], ["mejoras", "lapidas", "true"],
 	["mejoras", "vela", "true"], ["mejoras", "mas_brasero", "100"], ["mejoras", "tope_brasero", "1000"],
 	["mejoras", "paso_lapida", "1.0"], ["mejoras", "fila_doble", "2.0"], ["mejoras", "vela_fila", "12.0"],
+	["mejoras", "letrero", "0"], ["mejoras", "se_nota", "false"], ["mejoras", "cuenco", "false"],
+	["mejoras", "fuelle", "false"], ["mejoras", "pabilo", "false"], ["mejoras", "tres_golpes", "false"],
+	["mejoras", "fuelle_menos", "1.0"], ["mejoras", "tercera_vale", "3.0"],
+	["libro", "encendido", "false"], ["libro", "a_la_vista", "3"], ["libro", "dejar_cobra", "true"],
+	["libro", "facil_tras", "2"], ["libro", "linea", "true"],
 ]
 
 var inst: UnaNoche = null
@@ -1624,6 +1651,469 @@ func _mejoras_en_la_escena() -> void:
 	_ok(r3[0] == 1 and r3[1] == 0 and r3[2] == 0,
 		"(29) la grabación de la noche apagada no lleva ningún renglón de mejoras (grabaciones %d, n_oferta %d, n_mejora %d)" % r3)
 
+## (30) Pulsa P, copia los párrafos de la pausa y sigue jugando (P otra vez).
+func _leer_pausa(foto: String = "") -> PackedStringArray:
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	var p := _parrafos().duplicate() if inst._estado == Prueba.Estado.PAUSA else PackedStringArray(["(no hay pausa)"])
+	if foto != "":
+		await _cuadros(15)
+		await _capturar(foto)
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	return p
+
+## (30) ¿Son `p` exactamente estos párrafos? Si no, dice los dos.
+func _ok_parrafos(p: PackedStringArray, debe: Array, que: String) -> void:
+	_ok(p == PackedStringArray(debe), "(30) %s: se esperaba %s y salió %s" % [que, str(PackedStringArray(debe)), str(p)])
+
+## (30) Los avisos que hay junto a la vela («+12 s», «NO CABE MÁS VELA»), en orden.
+func _avisos_junto_vela() -> PackedStringArray:
+	var salida := PackedStringArray()
+	for a: Dictionary in inst._avisos_vela:
+		salida.append(str(a["texto"]))
+	return salida
+
+## (30) Una fila de `banco` entera con la vela a `vela`: lo que se lee después junto a la
+## vela. Antes se vacía lo que hubiera.
+func _fila_con_vela(banco: int, vela: float) -> PackedStringArray:
+	inst._avisos_vela.clear()
+	inst._reglas.vela = vela
+	inst._golpe("banco", banco)
+	await _cuadros(2)
+	return _avisos_junto_vela()
+
+## (30) Lo mismo, y lo que dicen los TRES a la vez: lo que se lee, lo que se pide que suene y lo
+## que hace la gota de la vela («sube», «no cabe» o «nada»).
+func _los_tres(banco: int, vela: float) -> Array:
+	inst._son._mejoras_esperan.clear()
+	var texto := ", ".join(await _fila_con_vela(banco, vela))
+	var dib: Object = inst._mundo_n.get("_mejoras")
+	var gota := "nada"
+	if dib != null and float(dib.get("_got_t")) >= 0.0:
+		gota = "no cabe" if bool(dib.get("_no_cabe")) else "sube"
+	return [texto, ", ".join(inst._son.mejoras_esperando()), gota]
+
+## (30) Una noche con las mejoras y lo del 22-dic que se lee, encendido (`cambios`, encima).
+## Las ánimas por hora, enormes: ningún toque cumple hora (las horas se ponen a mano).
+func _noche_que_se_lee(cambios: Dictionary = {}) -> bool:
+	var c := {"mejoras.encendidas": "true", "mejoras.letrero": "1", "mejoras.se_nota": "true",
+		"ayuda.pausa_explica": "true", "fin.cuenta_mejoras": "true", "sonido.mejoras": "true",
+		"sonido.mejoras_db": "-3.0", "sala.bocas_arden": "true", "pantalla.segundos_vela": "false",
+		"horas.animas_por_hora": "100000.0"}
+	for k: String in cambios:
+		c[k] = cambios[k]
+	return await _noche_bien(c) and inst._reglas.mejoras != null
+
+## (30) LO QUE SE LEE DE LAS MEJORAS (22-dic): la frase junto a la vela, lo que da una fila,
+## la pausa que explica, el cartel del final y el corto de dejar la noche, y cuándo se pide
+## cada sonido. Los textos van escritos aquí a mano, enteros. Ocho noches.
+func _lo_que_se_lee() -> void:
+	var parada := "La vela y la mesa están paradas."
+	var alto_max := minf(inst._vista.size.y, 1080.0) - 12.0
+	# --- noche 1: las mejoras encendidas y TODO LO NUEVO APAGADO: nada de esto sale.
+	var csv0 := _csvs()
+	inst._son.oidos.clear()
+	var juega := await _noche_bien({"mejoras.encendidas": "true"})
+	var m = inst._reglas.mejoras
+	_ok(juega and m != null, "(30) apagado: se empieza una noche con mejoras")
+	if not juega or m == null:
+		await _a_la_portada()
+		return
+	await _tocar_en_escena()
+	inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+	m.cogidas.append("vela")
+	m.racha_braseros = 4
+	inst.mesa.bumper_golpeado.emit(inst.mesa.bumpers[_bumper_de(false)], 300.0)
+	await _cuadros(3)
+	var filas0 := PackedStringArray()
+	for v: float in [100.0, inst._reglas.vela_tope]:
+		filas0.append_array(await _fila_con_vela(0, v))
+	await _segundos(1.6)
+	_ok(m.cogidas.size() == 3 and filas0.is_empty() and inst._letrero.is_empty() and inst._junto_vela == null,
+		"(30) apagado: coger una mejora y dos filas que dan vela no escriben nada junto a la vela (cogidas %s, avisos %s, letrero %s, papel %s)" % [
+		str(m.cogidas), str(filas0), str(inst._letrero), str(inst._junto_vela)])
+	_ok(not inst._son.mejoras_suena and _cuantos_oidos(SonidoNoche.SONIDOS_MEJORAS) == 0 and inst._son.mejoras_esperando().is_empty(),
+		"(30) apagado: ninguna mejora suena (%s)" % str(inst._son.oidos))
+	_ok_parrafos(await _leer_pausa(), [parada], "apagado: la pausa, la de siempre")
+	await _pulsar(KEY_P)
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(1)
+	_ok(inst._estado == Prueba.Estado.QUIEN and inst._vista._titulo == "UNA NOCHE",
+		"(30) apagado: dejar la noche va derecho a la portada: %s" % _foto_cartel())
+	juega = await _noche_bien({"mejoras.encendidas": "true"})
+	await _tocar_en_escena()
+	await _apagar_hasta_el_cartel()
+	_ok(inst._vista._titulo == "VISTE EL ALBA" or inst._vista._titulo == "LA VELA SE APAGA", "(30) apagado: sale el cartel del final: %s" % _foto_cartel())
+	_ok(not _hay_parrafo("mejora:") and not _hay_parrafo("mejoras") and not _hay_parrafo("ninguna mejora"),
+		"(30) apagado: el cartel del final no nombra las mejoras: %s" % str(_parrafos()))
+	await _a_la_portada()
+	# --- noche 3: todo encendido. La pausa en cada momento.
+	juega = await _noche_que_se_lee()
+	m = inst._reglas.mejoras
+	_ok(juega, "(30) encendido: se empieza una noche: %s" % _foto_cartel())
+	if not juega:
+		await _a_la_portada()
+		return
+	var son: SonidoNoche = inst._son
+	_ok(son.mejoras_suena and is_equal_approx(son.mejoras_db, -3.0) and inst._letrero_mejoras == 1 and inst._se_nota
+		and inst._pausa_explica and inst._cuenta_mejoras,
+		"(30) los seis números llegan: mejoras %s, mejoras_db %.1f, letrero %d, se_nota %s, pausa_explica %s, cuenta_mejoras %s" % [
+		son.mejoras_suena, son.mejoras_db, inst._letrero_mejoras, inst._se_nota, inst._pausa_explica, inst._cuenta_mejoras])
+	var seis := "Para la primera hora faltan las 6 ánimas (las llamas azules): las enciende la campana."
+	_ok_parrafos(await _leer_pausa(), [parada, "Todavía no llevas ninguna mejora: se encienden con la primera campanada.",
+		REPIQUE_ES, seis, "LLENA LA CAMPANA METIENDO LA BOLA POR LOS RAÍLES"], "la pausa al empezar")
+	# Llena y sin armar (la bola en el raíl que la llenó); después, armada.
+	inst._al_entrar(int(_idx["orbita"]), 1.0)
+	var p_llena := await _leer_pausa()
+	_ok(p_llena.size() == 5 and p_llena[4] == "LA CAMPANA ESTÁ LLENA: COMPLETA UN RAÍL Y QUEDARÁ LISTA",
+		"(30) la pausa con la campana llena y sin armar: %s" % str(p_llena))
+	inst._al_salir(Vector2.ZERO, int(_idx["orbita"]))
+	var p_lista := await _leer_pausa()
+	_ok(p_lista.size() == 5 and p_lista[4] == "LA CAMPANA ESTÁ LISTA: ENTRA POR UNA FLECHA QUE ARDE",
+		"(30) la pausa con la campana lista: %s" % str(p_lista))
+	inst._num.valores["sala.bocas_arden"] = false
+	p_lista = await _leer_pausa()
+	inst._num.valores["sala.bocas_arden"] = true
+	_ok(p_lista.size() == 5 and p_lista[4] == "LA CAMPANA ESTÁ LISTA: COMPLETA UN RAÍL DE LOS QUE LA TOCAN",
+		"(30) la pausa con la campana lista y sin bocas_arden no habla de flechas que arden: %s" % str(p_lista))
+	# El toque abre la oferta: suena a su hora (con la campanada encima, 1,2 s después).
+	son.oidos.clear()
+	await _tocar_en_escena()
+	_ok(son.mejoras_esperando() == PackedStringArray(["oferta_abierta"]), "(30) la oferta que se abre pide su sonido: %s" % str(son.mejoras_esperando()))
+	_ok_parrafos(await _leer_pausa("lee_pausa_oferta"), [parada, "Todavía no llevas ninguna mejora.", REPIQUE_ES, seis,
+		"HAY UNA MEJORA ENCENDIDA: COMPLETA UNO DE LOS SITIOS CON LUZ"], "la pausa con la oferta abierta")
+	await _segundos(1.5)
+	_ok("oferta_abierta" in son.oidos, "(30) la oferta suena: %s" % str(son.oidos))
+	await _armar()
+	p_lista = await _leer_pausa()
+	_ok(p_lista.size() == 5 and p_lista[4] == "LA CAMPANA ESTÁ LISTA: ENTRA POR UNA FLECHA QUE ARDE",
+		"(30) con la oferta abierta y la campana lista, manda la campana: %s" % str(p_lista))
+	# Coger la de los braseros con el CORO (que además toca la campana armada).
+	son.oidos.clear()
+	inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+	await _cuadros(20)
+	var l: Dictionary = inst._letrero
+	_ok(m.cogidas == ["braseros"] and str(l.get("nombre", "")) == "BRASEROS"
+		and " ".join(l.get("renglones", PackedStringArray())) == "CADA BRASERO SEGUIDO VALE 100 MÁS",
+		"(30) al coger la de los braseros, junto a la vela sale su nombre y su frase: %s" % str(l))
+	_ok(_cuantos_oidos(["mejora_cogida"]) == 1, "(30) coger la mejora suena una vez: %s" % str(son.oidos))
+	_mirar_letrero("con el candelero")
+	await _capturar("lee_letrero")
+	# En la pausa el letrero no corre; jugando, se va a los 5 segundos.
+	var t_antes: float = float(inst._letrero.get("t", -1.0))
+	await _pulsar(KEY_P)
+	await _segundos(1.0)
+	var t_pausa: float = float(inst._letrero.get("t", -1.0))
+	await _pulsar(KEY_P)
+	_ok(t_antes > 0.0 and t_pausa >= 0.0 and t_pausa - t_antes < 0.06, "(30) el letrero no corre en la pausa: %.2f → %.2f s" % [t_antes, t_pausa])
+	await _segundos(4.3)
+	var sigue: bool = not inst._letrero.is_empty()
+	await _segundos(0.6)
+	_ok(sigue and inst._letrero.is_empty(), "(30) el letrero está a la vista unos 5 s de juego y se va (a los 4,6: %s; a los 5,3: %s)" % [
+		sigue, not inst._letrero.is_empty()])
+	_ok_parrafos(await _leer_pausa(), [parada, "Llevas 1 mejora:\nBRASEROS · Cada brasero seguido vale 100 más", REPIQUE_ES, seis,
+		"LLENA LA CAMPANA METIENDO LA BOLA POR LOS RAÍLES"], "la pausa con una mejora")
+	# Los braseros seguidos: el segundo suena, el primero no, y un incensario no cuenta.
+	son.oidos.clear()
+	inst._reglas.toca_pala()
+	inst.mesa.bumper_golpeado.emit(inst.mesa.bumpers[_bumper_de(false)], 300.0)
+	var uno := _cuantos_oidos(["brasero_seguido"])
+	await _cuadros(8)
+	inst.mesa.bumper_golpeado.emit(inst.mesa.bumpers[_bumper_de(false)], 300.0)
+	var dos := _cuantos_oidos(["brasero_seguido"])
+	await _cuadros(8)
+	inst.mesa.bumper_golpeado.emit(inst.mesa.bumpers[_bumper_de(true)], 300.0)
+	_ok(uno == 0 and dos == 1 and _cuantos_oidos(["brasero_seguido"]) == 1,
+		"(30) el primer brasero no suena a seguido (%d), el segundo sí (%d) y un incensario no (%d)" % [uno, dos, _cuantos_oidos(["brasero_seguido"])])
+	# La fila de lápidas que DA la mejora no suena a huesos (y saca su letrero); la siguiente, sí.
+	m.tras_toque(false, 1)
+	son.oidos.clear()
+	await _fila_con_vela(0, 100.0)
+	var con_la_que_da := _cuantos_oidos(["fila_de_huesos"])
+	_ok(m.cogidas == ["braseros", "lapidas"] and str(inst._letrero.get("nombre", "")) == "LÁPIDAS"
+		and " ".join(inst._letrero.get("renglones", PackedStringArray())) == "CADA LÁPIDA VALE MÁS Y LA FILA ×2",
+		"(30) la fila que coge la de las lápidas saca su letrero: %s, %s" % [str(m.cogidas), str(inst._letrero)])
+	inst._golpe("banco", 1)
+	var con_escudos := _cuantos_oidos(["fila_de_huesos"])
+	inst._golpe("banco", 0)
+	_ok(con_la_que_da == 0 and con_escudos == 0 and _cuantos_oidos(["fila_de_huesos"]) == 1,
+		"(30) los huesos: con la fila que da la mejora %d, con la de escudos %d, con la siguiente de lápidas %d (0, 0 y 1)" % [
+		con_la_que_da, con_escudos, _cuantos_oidos(["fila_de_huesos"])])
+	_ok(_avisos_junto_vela().is_empty(), "(30) sin la mejora de la vela, una fila no escribe nada junto a ella: %s" % str(_avisos_junto_vela()))
+	# Con una sola mejora por coger, un solo sitio encendido.
+	m.tras_toque(false, 1)
+	var p_una := await _leer_pausa()
+	_ok(m.encendidos.size() == 1 and p_una.size() == 5 and p_una[4] == "HAY UNA MEJORA ENCENDIDA: COMPLETA EL SITIO CON LUZ",
+		"(30) la pausa con un solo sitio encendido (%s): %s" % [str(m.encendidos), str(p_una)])
+	inst._al_salir(Vector2.ZERO, int(_idx["gusano"]))
+	await _cuadros(2)
+	_ok(m.cogidas == ["braseros", "lapidas", "vela"] and str(inst._letrero.get("nombre", "")) == "VELA"
+		and " ".join(inst._letrero.get("renglones", PackedStringArray())) == "FILA DE LÁPIDAS O ESCUDOS: +12 S",
+		"(30) la CATACUMBA da la de la vela y saca su letrero en lugar del de antes: %s" % str(inst._letrero))
+	# Lo que da la fila, con el letrero puesto: por encima de él.
+	var con_letrero := await _fila_con_vela(1, 100.0)
+	var r_aviso: Rect2 = inst._rect_aviso(0, 0) if con_letrero.size() == 1 else Rect2()
+	_ok(con_letrero == PackedStringArray(["+12 s"]) and r_aviso.has_area() and not r_aviso.intersects(inst._caja_letrero())
+		and not r_aviso.intersects(_caja_candelero()) and r_aviso.position.y > 0.0,
+		"(30) el «+12 s» con el letrero a la vista no lo pisa, ni al candelero, ni se sale: %s, aviso %s, letrero %s, candelero %s" % [
+		str(con_letrero), str(r_aviso), str(inst._caja_letrero()), str(_caja_candelero())])
+	await _cuadros(6)
+	await _capturar("lee_letrero_y_segundos")
+	inst._letrero = {}
+	# LOS SEGUNDOS QUE HAN ENTRADO DE VERDAD, con `segundos_vela` en false (que quita los demás «+N s»).
+	var tope: float = inst._reglas.vela_tope
+	son.oidos.clear()
+	var a12 := await _fila_con_vela(0, 100.0)
+	await _cuadros(8)
+	r_aviso = inst._rect_aviso(0, 0)
+	_ok(a12 == PackedStringArray(["+12 s"]) and _avisos_junto_vela() == a12 and not r_aviso.intersects(_caja_candelero()),
+		"(30) una fila con sitio en la vela: «+12 s», sin pisar el candelero (%s, %s)" % [str(a12), str(r_aviso)])
+	await _capturar("lee_mas_12")
+	var a3 := await _fila_con_vela(1, tope - 3.3)
+	var a0 := await _fila_con_vela(0, tope)
+	await _cuadros(8)
+	r_aviso = inst._rect_aviso(0, 0)
+	await _capturar("lee_vela_llena")
+	var a03 := await _fila_con_vela(0, tope - 0.3)
+	_ok(a3 == PackedStringArray(["+3 s"]) and a0 == PackedStringArray(["NO CABE MÁS VELA"]) and a03 == PackedStringArray(["NO CABE MÁS VELA"]),
+		"(30) con 3,3 s de sitio «+3 s», y con la vela llena (o casi: 0,3 s) «NO CABE MÁS VELA»: %s, %s, %s" % [str(a3), str(a0), str(a03)])
+	_ok(not r_aviso.intersects(_caja_candelero()) and r_aviso.position.x >= 0.0 and r_aviso.end.x <= inst._vista.size.x * 0.25,
+		"(30) «NO CABE MÁS VELA» no pisa el candelero ni se mete en la mesa: %s" % str(r_aviso))
+	await _segundos(1.0)
+	_ok("gota_sube" in son.oidos and "gota_no_cabe" in son.oidos, "(30) la gota suena, y la que no cabe también: %s" % str(son.oidos))
+	# UNA SOLA DECISIÓN: lo que se lee, lo que suena y la gota que se ve dicen lo mismo. Con un
+	# paso de vela gastado (0,008 s), con 0,3 y con 0,6 de sitio; y una fila que solo vale 0,4 s.
+	var no_cabe := ["NO CABE MÁS VELA", "gota_no_cabe", "no cabe"]
+	for caso: Array in [[12.0, tope - 0.008, no_cabe], [12.0, tope - 0.3, no_cabe], [12.0, tope - 0.6, ["+1 s", "gota_sube", "sube"]],
+			[0.4, 100.0, ["+0,4 s", "gota_sube", "sube"]], [0.4, tope - 0.2, no_cabe]]:
+		m.vela_fila = caso[0]
+		var tres := await _los_tres(1, caso[1])
+		_ok(str(tres) == str(caso[2]), "(30) una fila de %.1f s con %.3f s de sitio: texto, sonido y gota tenían que decir %s y dicen %s" % [
+			caso[0], tope - float(caso[1]), str(caso[2]), str(tres)])
+		if caso[0] == 0.4 and caso[1] == 100.0:
+			await _cuadros(8)
+			await _capturar("s01")
+	m.vela_fila = 12.0
+	inst._avisos_vela.clear()
+	inst._reglas.vela = 100.0
+	inst._noche.vela_golpe.emit(16.0)
+	inst._vista.destello("+16 s", Color.WHITE)
+	await _cuadros(2)
+	_ok(_avisos_junto_vela().is_empty() and inst._vista._destellos.is_empty(),
+		"(30) los segundos de un toque no salen por aquí, y sin segundos_vela tampoco por el otro sitio: %s, %s" % [
+		str(_avisos_junto_vela()), str(inst._vista._destellos)])
+	# Con el panel plano de la vela (RASANTE): encima de él, y la pausa no habla de llamas azules.
+	await _ir_a_vista("RASANTE")
+	inst._poner_letrero("tres_golpes")
+	await _cuadros(20)
+	_mirar_letrero("en RASANTE, con el panel plano")
+	_ok(inst._caja_letrero().end.y <= inst._vista.size.y - 208.0, "(30) en RASANTE el letrero va encima del panel plano de la vela: %s" % str(inst._caja_letrero()))
+	await _capturar("lee_letrero_rasante")
+	var p_plana := await _leer_pausa()
+	_ok(p_plana.size() == 5 and p_plana[3] == "Para la primera hora faltan las 6 ánimas: las enciende la campana.",
+		"(30) con el panel plano la pausa no habla de las llamas azules: %s" % str(p_plana))
+	await _ir_a_vista("SEGUIMIENTO")
+	# TRAS EL ALBA, y las cuentas de las ánimas: 5, 1.
+	inst._reglas.horas_cumplidas = 4
+	inst._reglas.alba = true
+	inst._reglas.animas = inst._reglas.animas_por_hora * 0.95
+	_ok_parrafos(await _leer_pausa("lee_pausa_tres"), [parada,
+		"Llevas 3 mejoras:\nBRASEROS · Cada brasero seguido vale 100 más\nLÁPIDAS · Cada lápida vale más y la fila ×2\nVELA · Fila de lápidas o escudos: +12 s", REPIQUE_ES,
+		"Ya has visto el alba. Para la quinta hora falta 1 de las 6 ánimas (las llamas azules): la enciende la campana.",
+		"LLENA LA CAMPANA METIENDO LA BOLA POR LOS RAÍLES"], "la pausa tras el alba, con las tres mejoras")
+	inst._reglas.horas_cumplidas = 1
+	inst._reglas.alba = false
+	inst._reglas.animas = inst._reglas.animas_por_hora * 0.2
+	var p_5 := await _leer_pausa()
+	_ok(p_5.size() == 5 and p_5[3] == "Para la segunda hora faltan 5 de las 6 ánimas (las llamas azules): las enciende la campana.", "(30) la pausa con cinco ánimas por encender: %s" % str(p_5))
+	# EL PEOR CASO DE LA PAUSA: las siete mejoras que conoce el juego, con la campana lista.
+	var todas: Array[String] = []
+	for x: String in MejorasNoche.NOMBRES:
+		todas.append(x)
+	m.cogidas = todas.duplicate()
+	inst._reglas.alba = true
+	inst._reglas.horas_cumplidas = 6
+	await _armar()
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	var alto_pausa := _alto_del_cartel()
+	var renglones_mejoras: PackedStringArray = inst._vista._renglones(inst._vista._letra_texto, inst._vista.MED, _parrafos()[1], inst._vista.ANCHO_TEXTO)
+	await _cuadros(15)
+	await _capturar("lee_pausa_peor")
+	_dato("(30) la pausa con las siete mejoras mide %.0f px de alto (caben %.0f)" % [alto_pausa, alto_max])
+	_ok(alto_pausa <= alto_max and renglones_mejoras.size() == 8,
+		"(30) la pausa con las siete mejoras cabe entera, a un renglón por mejora: %.0f de %.0f px, %d renglones (8)" % [
+		alto_pausa, alto_max, renglones_mejoras.size()])
+	_ok(_parrafos().has(REPIQUE_ES), "(30) y con el repique explicado: %s" % str(_parrafos()))
+	# DEJAR LA NOCHE: el cartel corto, con la grabación ya cerrada y como la de siempre.
+	m.cogidas.assign(["braseros", "vela"])
+	inst._reglas.alba = false
+	inst._reglas.horas_cumplidas = 1
+	inst._reglas.reloj = 178.0
+	inst._reglas.toques = 7
+	inst._reglas.mayor_toque_s = 30.2
+	var ruta := inst._grab.ruta
+	var noches_antes: int = inst._noches_de("DANIEL")
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(1)
+	var dejada := ["La noche duró 2:58.", "Cumpliste 1 hora. Te faltaron 5 de 6 ánimas para la segunda.",
+		"La campana tocó 7 veces. El toque más grande dio 30 s de vela.",
+		"Cogiste 2 mejoras: BRASEROS y VELA. Sin coger: LÁPIDAS.", "Como la dejas a medias, no cuenta para tu mejor noche."]
+	_ok(inst._estado == Prueba.Estado.FIN and inst._vista.hay_cartel() and inst._vista._titulo == "NOCHE A MEDIAS",
+		"(30) dejar la noche saca el cartel corto antes de la portada: %s" % _foto_cartel())
+	_ok_parrafos(_parrafos(), dejada, "el cartel de la noche dejada")
+	_ok(inst._vista._opciones.size() == 1 and _opcion("ESC") == "PORTADA", "(30) del cartel corto se sale con ESC, PORTADA: %s" % str(inst._vista._opciones))
+	var filas: Array[PackedStringArray] = _leer_csv(ruta)["filas"]
+	var ultimo: PackedStringArray = filas[filas.size() - 1]
+	_ok(bool(_leer_csv(ruta)["cerrada"]) and not inst._grab.abierta() and _cuenta(filas, "tramo_fin", "abandono") == 1
+		and _cuenta(filas, "tramo_fin") == 1 and _cuenta(filas, "n_fin") == 0 and ultimo[2] == "tramo_fin",
+		"(30) la grabación queda cerrada al dejarla, con su tramo_fin «abandono» de último renglón y sin n_fin: %s" % str(ultimo))
+	# ESC antes de tiempo (quien aporrea) no se lo salta; después, a la portada.
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(1)
+	_ok(inst._vista._titulo == "NOCHE A MEDIAS", "(30) la ESC de quien aporrea no se salta el cartel corto: %s" % _foto_cartel())
+	await _segundos(1.0)
+	await _capturar("lee_dejada")
+	await _segundos(1.0)
+	_ok(inst._estado == Prueba.Estado.FIN and inst._vista._titulo == "NOCHE A MEDIAS" and not inst._fin_corre,
+		"(30) el cartel corto espera a que lo quiten: %s" % _foto_cartel())
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(2)
+	_ok(inst._estado == Prueba.Estado.QUIEN and inst._vista._titulo == "UNA NOCHE" and inst._son.mudo and inst._noches_de("DANIEL") == noches_antes,
+		"(30) ESC lleva a la portada, y la noche dejada no cuenta (noches de DANIEL %d → %d): %s" % [
+		noches_antes, inst._noches_de("DANIEL"), _foto_cartel()])
+	# --- noche 4: dejada nada más empezar, y ENTER en el cartel corto (no empieza otra noche).
+	juega = await _noche_que_se_lee()
+	var n4 := _csvs().size()
+	await _pulsar(KEY_P)
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(1)
+	var p4 := _parrafos().duplicate()
+	_ok(p4.size() == 5 and p4[1] == "No cumpliste ninguna hora ni llegaste a encender ninguna ánima." and p4[2] == "La campana no llegó a tocar."
+		and p4[3] == "No cogiste ninguna mejora: se encienden con la primera campanada.",
+		"(30) el cartel corto de una noche sin empezar: %s" % str(p4))
+	await _segundos(0.8)
+	await _pulsar(KEY_ENTER)
+	await _cuadros(2)
+	_ok(inst._estado == Prueba.Estado.QUIEN and _csvs().size() == n4, "(30) ENTER en el cartel corto va a la portada y no empieza otra noche: %s, %d .csv (%d)" % [
+		_foto_cartel(), _csvs().size(), n4])
+	# --- noche 5: la campana suena 4 segundos (como de serie), no los 0,2 de las demás noches.
+	juega = await _noche_que_se_lee({"campana.sonando": "4.0"})
+	m = inst._reglas.mejoras
+	await _tocar_en_escena()
+	inst._al_salir(Vector2.ZERO, int(_idx["gusano"]))
+	var sonaba: float = inst._reglas.sonando
+	var p_suena := await _leer_pausa("s02")
+	_ok(m.cogidas == ["vela"] and m.encendidos.is_empty() and sonaba > 3.0
+		and p_suena[p_suena.size() - 1] == "LA CAMPANA ESTÁ SONANDO: CUANDO CALLE, LLÉNALA POR LOS RAÍLES",
+		"(30) mientras la campana suena (le quedan %.1f s), la pausa no manda llenarla: %s" % [sonaba, str(p_suena)])
+	await _segundos(4.2)
+	p_suena = await _leer_pausa()
+	_ok(inst._reglas.sonando <= 0.0 and p_suena[p_suena.size() - 1] == "LLENA LA CAMPANA METIENDO LA BOLA POR LOS RAÍLES",
+		"(30) y en cuanto calla, sí: %s" % str(p_suena))
+	# DEJARLA con todo en marcha: sitios encendidos, la campana volteando y un sonido esperando.
+	await _tocar_en_escena()
+	m.tras_toque(false, 1)
+	await _cuadros(2)
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	_ok(_ultimo_parrafo() == "HAY UNA MEJORA ENCENDIDA: COMPLETA UNO DE LOS SITIOS CON LUZ" and inst._reglas.sonando > 0.0,
+		"(30) con la campana sonando y una oferta abierta, manda la oferta: %s" % _ultimo_parrafo())
+	var habia := [m.encendidos.size(), _luces_mejoras(true), inst.mesa.descarga_restante, inst._son.mejoras_esperando().size()]
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(2)
+	var queda := [m.encendidos.size(), _luces_mejoras(true), inst.mesa.descarga_restante, inst._son.mejoras_esperando().size()]
+	_ok(inst._vista._titulo == "NOCHE A MEDIAS" and habia.min() > 0 and queda.max() <= 0 and m.ofertas_en_cola == 0,
+		"(30) al dejar la noche no queda nada en marcha (sitios, luces, segundos de campana, sonidos esperando): de %s a %s" % [str(habia), str(queda)])
+	await _segundos(0.8)
+	await _a_la_portada()
+	# --- noche 6: las siete encendidas y cuatro cogidas (las que caben), oferta a oferta: el cartel
+	# del final dice también las que se quedaron. Es el peor caso que se puede dar jugando.
+	juega = await _noche_que_se_lee({"mejoras.cuenco": "true", "mejoras.fuelle": "true", "mejoras.pabilo": "true", "mejoras.tres_golpes": "true"})
+	m = inst._reglas.mejoras
+	for rail: String in ["gusano", "estacion", "gusano", "estacion"]:
+		m.tras_toque(false, 1)
+		inst._al_salir(Vector2.ZERO, int(_idx[rail]))
+	var cuatro := "Cogiste 4 mejoras: VELA, BRASEROS, PABILO y FUELLE. Sin coger: LÁPIDAS, CUENCO y TRES GOLPES."
+	await _apagar_hasta_el_cartel()
+	_ok(_parrafos().has(cuatro), "(30) con cuatro cogidas, el cartel dice también las que quedaron: %s" % str(_parrafos()))
+	await _cuadros(18)
+	await _capturar("s03")
+	inst._error_cfg = "«baja» en [vela] tiene que ser un número y pone «veinte segundos», que no lo es (línea 43). Escríbelo así: baja = 20.0"
+	inst._fin_con_error()
+	var alto_4 := _alto_del_cartel()
+	_dato("(30) el cartel del final con cuatro cogidas, tres sin coger y un error del fichero mide %.0f px de alto (caben %.0f)" % [alto_4, alto_max])
+	_ok(alto_4 <= alto_max and _parrafos().has(cuatro), "(30) y cabe, también con un error del fichero: %.0f de %.0f px" % [alto_4, alto_max])
+	inst._error_cfg = ""
+	await _a_la_portada()
+	# --- noche 7: el cartel del final, y el peor caso de los dos.
+	juega = await _noche_que_se_lee()
+	m = inst._reglas.mejoras
+	await _tocar_en_escena()
+	_ok(inst._parrafo_mejoras() == "No cogiste ninguna mejora. Sin coger: BRASEROS, LÁPIDAS y VELA.",
+		"(30) con la oferta sin coger: «%s»" % inst._parrafo_mejoras())
+	inst._al_salir(Vector2.ZERO, int(_idx["gusano"]))
+	var hay_letrero: bool = not inst._letrero.is_empty()
+	await _apagar_hasta_el_cartel()
+	_ok(hay_letrero and inst._letrero.is_empty(), "(30) al acabar la noche el letrero de junto a la vela se va (%s, %s)" % [hay_letrero, str(inst._letrero)])
+	await _segundos(1.5)
+	await _capturar("lee_fin")
+	_ok(inst._vista._titulo == "LA VELA SE APAGA" and _parrafos().has("Cogiste 1 mejora: VELA. Sin coger: BRASEROS y LÁPIDAS."),
+		"(30) el cartel del final nombra la mejora cogida y las que no: %s" % str(_parrafos()))
+	m.cogidas.assign(["lapidas", "braseros", "vela"])
+	_ok(inst._parrafo_mejoras() == "Cogiste 3 mejoras: LÁPIDAS, BRASEROS y VELA.", "(30) con todas cogidas no hay «sin coger»: «%s»" % inst._parrafo_mejoras())
+	var ofrecer: Dictionary = m.ofrecer.duplicate()
+	m.cogidas.clear()
+	for x: String in m.ofrecer:
+		m.ofrecer[x] = false
+	_ok(inst._parrafo_mejoras() == "", "(30) si ninguna mejora sale esta noche, el cartel no habla de ellas: «%s»" % inst._parrafo_mejoras())
+	m.ofrecer = ofrecer
+	m.cogidas = todas.duplicate()
+	inst._reglas.horas_cumplidas = 12
+	inst._reglas.horas_alba = 4
+	inst._reglas.toques = 188
+	inst._reglas.alba = true
+	inst._error_cfg = "«baja» en [vela] tiene que ser un número y pone «veinte segundos», que no lo es (línea 43). Escríbelo así: baja = 20.0"
+	inst._preparar_fin()
+	inst._vista.mostrar_cartel(inst._fin_titulo, inst._fin_parrafos, [["ENTER", "OTRA NOCHE"], ["ESC", "PORTADA"]], UnaNoche.PIE_ERROR_FIN)
+	var alto_fin := _alto_del_cartel()
+	await _cuadros(15)
+	await _capturar("lee_fin_peor")
+	_dato("(30) el cartel del final con las siete mejoras y un error del fichero mide %.0f px de alto (caben %.0f)" % [alto_fin, alto_max])
+	_ok(alto_fin <= alto_max and _hay_parrafo("Cogiste 7 mejoras: BRASEROS, LÁPIDAS, VELA, CUENCO, FUELLE, PABILO y TRES GOLPES."),
+		"(30) el cartel del final cabe en el peor caso: %.0f de %.0f px, %s" % [alto_fin, alto_max, str(_parrafos())])
+	inst._error_cfg = ""
+	await _a_la_portada()
+	# --- noche 8: `cuenta_mejoras` con las mejoras apagadas: el cartel corto sale igual, sin nombrarlas.
+	juega = await _noche_bien({"fin.cuenta_mejoras": "true", "ayuda.pausa_explica": "true", "horas.animas_por_hora": "100000.0"})
+	_ok_parrafos(await _leer_pausa(), [parada, REPIQUE_ES, seis, "LLENA LA CAMPANA METIENDO LA BOLA POR LOS RAÍLES"], "la pausa que explica, sin mejoras en la noche")
+	await _pulsar(KEY_P)
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(1)
+	_ok(inst._vista._titulo == "NOCHE A MEDIAS" and _parrafos().size() == 4 and not _hay_parrafo("mejora:") and not _hay_parrafo("ninguna mejora"),
+		"(30) sin mejoras en la noche, el cartel corto no las nombra: %s" % str(_parrafos()))
+	await _segundos(0.8)
+	await _a_la_portada()
+	_ok(_csvs().size() == csv0.size() + 8, "(30) ocho noches, ocho grabaciones: %d → %d" % [csv0.size(), _csvs().size()])
+
+## (30) El letrero de junto a la vela: entero en la pantalla, sin pisar el candelero y sin
+## meterse en la mesa (a la izquierda de donde empieza: un cuarto largo del lienzo).
+func _mirar_letrero(donde: String) -> void:
+	var r: Rect2 = inst._caja_letrero()
+	var s: Vector2 = inst._vista.size
+	_dato("(30) el letrero %s: %s; candelero %s" % [donde, str(r), str(_caja_candelero())])
+	_ok(r.has_area() and r.position.x >= 0.0 and r.position.y >= 0.0 and r.end.x <= s.x * 0.25 and r.end.y <= s.y
+		and not r.intersects(_caja_candelero()),
+		"(30) el letrero %s cabe a la izquierda de la mesa y no pisa el candelero: %s en %s, candelero %s" % [donde, str(r), str(s), str(_caja_candelero())])
+
+## (30) El primer bumper de la nave (un brasero) o, con `arriba`, del ábside (un incensario).
+func _bumper_de(arriba: bool) -> int:
+	for i in inst.mesa.bumpers.size():
+		if (inst.mesa.bumpers[i].y < MesaGrande.ZONA_ABSIDE.end.y) == arriba:
+			return i
+	return 0
+
 ## (29) Completa el CORO a mano (con mejoras, cogería; apagadas, solo paga).
 func _golpe_a_mano_estacion() -> void:
 	inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
@@ -1674,6 +2164,1302 @@ func _a_la_portada() -> void:
 			await _cuadro()
 			continue
 		await _cuadros(2)
+
+# --------------------------------------------------------------- (31) el libro
+
+## (31) Las misiones de esta sonda (las de serie pueden cambiar cuando se quiera): la primera
+## noche se ven las tres primeras. Las cuentas no dependen de por dónde vaya la bola suelta.
+const MISIONES_SONDA := "[campanas]\nclase = campanadas_en\ncuantas = 3\nsegundos = 60\nfacil_cuantas = 2\nmejora = tres_golpes\n" \
+	+ "[filas]\nclase = filas_en\ncuantas = 3\nsegundos = 60\nfacil_cuantas = 2\ncera = 3\n" \
+	+ "[pronto]\nclase = hora_antes\nhora = 6\nsegundos = 600\nfacil_segundos = 660\ncera = 5\n" \
+	+ "[dos]\nclase = mejoras\ncuantas = 2\nfacil_cuantas = 1\nmejora = pabilo\n"
+## Las más largas de leer, para ver si cabe todo en el peor caso.
+const MISIONES_LARGAS := "[a]\nclase = campanadas_en\ncuantas = 14\nsegundos = 210\nfacil_cuantas = 13\nmejora = tres_golpes\n" \
+	+ "[b]\nclase = campanadas_sin_perder\ncuantas = 12\nfacil_cuantas = 11\nmejora = pabilo\n" \
+	+ "[c]\nclase = filas_en\ncuantas = 12\nsegundos = 210\nfacil_cuantas = 11\nmejora = fuelle\n"
+
+## Dos de cera; y otra más. Con las mejoras apagadas, dos toques son una hora: 1 de cera.
+const DOS_DE_CERA := "[toques]\nclase = campanadas_sin_perder\ncuantas = 3\nfacil_cuantas = 2\ncera = 3\n" \
+	+ "[muchas]\nclase = horas\ncuantas = 6\nfacil_cuantas = 5\ncera = 6\n"
+const TRES_DE_CERA := DOS_DE_CERA + "[pronto]\nclase = hora_antes\nhora = 6\nsegundos = 600\nfacil_segundos = 660\ncera = 5\n"
+## La misión que da el error más largo de leer (y dos errores más).
+const MISION_MALA := "[una_mision_con_el_nombre_largo]\nclase = campanadas_que_se_tocan_todas_en_un_minuto\n[x]\nclase = x\n[z]\nclase = z\n"
+const MISIONES_MAL := "El fichero de las misiones tiene un error y se juega sin ellas: "
+const LAS_DOS_MAL := "Números y misiones tienen un error: se juega sin misiones y con los últimos números buenos: "
+const CERA_QUE_ES := " La cera no se gasta: cada una es una vela que se queda encendida en la sala."
+## (30), (31) y (32) Qué es el repique, en la pausa, con el derrame de serie (la mitad).
+const REPIQUE_ES := "El repique (el número grande) lo sumas con cada golpe. Al tocar la campana se convierte en vela; si pierdes la bola, se va la mitad."
+const ERROR_LARGO := "«baja» en [vela] tiene que ser un número y pone «veinte segundos», que no lo es (línea 43). Escríbelo así: baja = 20.0"
+const TOQUES_CUMPLIDA := "Misión cumplida: toca la campana 3 veces sin perder la bola. Te da 3 de cera."
+
+## Un libro que cuenta las veces que se monta la lista de misiones.
+class Contador extends "res://cripta3d/una_noche/libro_noche.gd":
+	var veces := 0
+	func a_la_vista() -> Array[Dictionary]:
+		veces += 1
+		return super.a_la_vista()
+
+func _escribir_misiones(texto: String, nombre: String) -> String:
+	var ruta := _registro.path_join(nombre)
+	var f := FileAccess.open(ruta, FileAccess.WRITE)
+	f.store_string(texto)
+	f.close()
+	return ruta
+
+## (31) Los números de una noche con libro: 24 ánimas por hora (dos toques de 120), solo el
+## raíl COMETA toca, y perder la bola apaga la vela (así la noche acaba jugando, y la
+## grabación se puede repetir).
+func _cfg_libro(cambios: Dictionary = {}) -> Dictionary:
+	var c := {"libro.encendido": "true", "libro.facil_tras": "1", "mejoras.encendidas": "true",
+		"mejoras.letrero": "1", "mejoras.cuenco": "true", "mejoras.fuelle": "true",
+		"mejoras.pabilo": "true", "mejoras.tres_golpes": "true", "sonido.mejoras": "true",
+		"horas.animas_por_hora": "24.0", "pagan.estacion": "0", "vela.inicial": "5.0", "vela.por_drenaje": "250.0",
+		"tocan.orbita": "false", "tocan.estacion": "false", "tocan.gusano": "false", "tocan.escalinata": "false"}
+	for k: String in cambios:
+		c[k] = cambios[k]
+	return c
+
+## (31) Lanza la bola, la deja caer y espera al cartel del final.
+func _perder_y_ver_el_cartel() -> bool:
+	await _lanzar_a_tope()
+	for _i in 60 * 60:
+		await _cuadro()
+		if inst._estado == Prueba.Estado.FIN and inst._fin_cartel:
+			await _cuadros(3)
+			return true
+	return false
+
+func _velas_de_la_sala() -> int:
+	return int(inst._mundo_n._velas_sala.encendidas())
+
+## (31) ¿Hay alguna vela de la sala prendiendo todavía (la que se acaba de ganar)?
+func _velas_prendiendo() -> bool:
+	var t: Tween = inst._mundo_n._velas_sala.get("_prende")
+	return t != null and t.is_valid() and t.is_running()
+
+## (31) Los renglones de tipo `tipo` de la grabación `ruta`, cada uno «a;b;c».
+func _abc(ruta: String, tipo: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if inst._grab.abierta():
+		inst._grab.volcar()
+	for c: PackedStringArray in _leer_csv(ruta)["filas"]:
+		if c[2] == tipo:
+			out.append(";".join(c.slice(3, 6)))
+	return out
+
+func _igual31(tiene: Variant, debe: Variant, que: String) -> void:
+	_ok(str(tiene) == str(debe), "(31) %s: se esperaba %s y salió %s" % [que, str(debe), str(tiene)])
+
+## (31) Los párrafos del libro en el cartel del final: los de detrás del de la mejor noche.
+func _del_libro() -> Array:
+	var p := Array(_parrafos())
+	for i in p.size():
+		if str(p[i]).contains("ejor noche") or str(p[i]).contains("MEJOR NOCHE"):
+			return p.slice(i + 1)
+	return ["(no está el párrafo de la mejor noche)"] + p
+
+## (31) EL LIBRO EN LA ESCENA: la vida de una persona, noche tras noche. En su propia carpeta de
+## grabaciones (dentro de la de la sonda), que después se puede pasar por `repetir.gd --cruzar`.
+func _el_libro() -> void:
+	var registro := _registro
+	var de_serie: String = inst._reglas.ruta_misiones
+	_registro = registro.path_join("libro")
+	DirAccess.make_dir_recursive_absolute(_registro)
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	inst._dir_registro = _registro
+	# --- ANTES, con el libro apagado: ni papel ni velas ni renglones ni párrafos.
+	inst._reglas.ruta_misiones = _escribir_misiones(MISIONES_SONDA, "misiones.cfg")
+	await _noche_bien(_cfg_libro({"libro.encendido": "false"}))
+	var ruta: String = inst._grab.ruta
+	await _tocar_en_escena()
+	await _tocar_en_escena()
+	await _cuadros(3)
+	_ok(inst._reglas.libro == null and inst._que_letrero().is_empty() and not inst._cera_puesta and _velas_de_la_sala() == 0
+		and _avisos_junto_vela().is_empty(), "(31) con el libro apagado no hay nada junto a la vela ni velas en la sala: %s, %d velas" % [
+		str(inst._que_letrero()), _velas_de_la_sala()])
+	_igual31((await _leer_pausa()).size(), 1, "con el libro apagado la pausa es la de siempre")
+	await _pulsar(KEY_P)
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(2)
+	_ok(inst._estado == Prueba.Estado.QUIEN and not _hay_parrafo("MISI") and not _hay_parrafo("CERA"),
+		"(31) con el libro apagado, dejar la noche lleva a la portada, y la portada no nombra misiones: %s" % _foto_cartel())
+	_igual31([_abc(ruta, "n_libro"), _abc(ruta, "n_pide"), _abc(ruta, "n_cera"), _abc(ruta, "n_mision"), _abc(ruta, "n_reparto"),
+		_abc(ruta, "n_hora").size()], [[], [], [], [], [], 1], "con el libro apagado, ni un renglón suyo en la grabación (y hubo una hora)")
+	DirAccess.remove_absolute(ruta)
+	# --- LA PORTADA de quien no ha jugado con libro.
+	_escribir_cfg(_cfg_libro())
+	inst._ir_a_quien()
+	await _cuadros(2)
+	_ok(_hay_parrafo("DANIEL · 0 DE CERA · MISIONES\nToca la campana 3 veces en un minuto · mejora TRES GOLPES\n"
+		+ "Tumba 3 filas enteras en un minuto · 3 de cera\nCumple 6 horas antes de 10 minutos · 5 de cera"),
+		"(31) la portada enseña las tres misiones con su premio: %s" % str(_parrafos()))
+	# --- NOCHE 1: cumple la primera.
+	await _pulsar_y_jugar(KEY_D, 2)
+	ruta = inst._grab.ruta
+	_igual31([_abc(ruta, "n_libro"), _abc(ruta, "n_pide"), _abc(ruta, "n_reparto")],
+		[["campanas+filas+pronto;;0"], ["campanas;campanadas_en+3+60;mejora:tres_golpes", "filas;filas_en+3+60;cera:3",
+		"pronto;hora_antes+6+600;cera:5"], ["pabilo+tres_golpes;;"]], "noche 1: lo que se apunta al empezar")
+	await _cuadros(5)
+	_igual31([inst._que_letrero().get("nombre"), " ".join(inst._que_letrero().get("renglones", []))],
+		["MISIÓN · 0 DE 3", "TOCA LA CAMPANA 3 VECES EN UN MINUTO"], "noche 1: la misión junto a la vela")
+	_mirar_letrero("con la misión")
+	await _tocar_en_escena()
+	inst._golpe("banco", 1)
+	await _cuadros(2)
+	_igual31(inst._que_letrero().get("nombre"), "MISIÓN · 1 DE 3", "noche 1: el primer toque sube la cuenta")
+	await _segundos(1.5)
+	await _capturar("m01")
+	_ok(not inst._reglas.mejoras.encendidos.values().has("tres_golpes") and not inst._reglas.mejoras.encendidos.is_empty(),
+		"(31) noche 1: la mejora de la misión no sale todavía: %s" % str(inst._reglas.mejoras.encendidos))
+	await _tocar_en_escena()
+	await _cuadros(2)
+	_igual31([_avisos_junto_vela(), _velas_de_la_sala(), inst._que_letrero().get("nombre"), inst._son.mejoras_esperando().has("cera_ganada")],
+		[["+1 DE CERA"], 1, "MISIÓN · 2 DE 3", true], "noche 1: la hora da cera: se lee, suena y enciende una vela")
+	_ok(_velas_prendiendo(), "(31) noche 1: la vela que se acaba de ganar prende poco a poco")
+	await _cuadros(12)
+	await _capturar("m02")
+	var avisos: Array[Rect2] = []
+	# Con el «+16 s» debajo y sin él (con `segundos_vela` en false, que es lo de serie, cae más bajo).
+	var pisa := false
+	for debajo in 2:
+		var r: Rect2 = inst._rect_aviso(0, debajo)
+		avisos.append(r)
+		pisa = pisa or r.intersects(inst._caja_letrero()) or r.intersects(_caja_candelero()) \
+			or r.position.x < 0.0 or r.end.x > inst._vista.size.x * 0.26
+	_ok(not pisa,
+		"(31) el «+1 DE CERA» no pisa la misión ni el candelero: %s, letrero %s" % [str(avisos), str(inst._caja_letrero())])
+	var pausa := await _leer_pausa("m03")
+	_igual31(Array(pausa).slice(1), ["Tus misiones. Cera de esta noche: 1.\nToca la campana 3 veces en un minuto · 2 de 3 · mejora TRES GOLPES\n"
+		+ "Tumba 3 filas enteras en un minuto · 1 de 3 · 3 de cera\nCumple 6 horas antes de 10 minutos · quedan %s · 5 de cera" % str(pausa[1]).trim_suffix(" · 5 de cera").right(4)],
+		"noche 1: la pausa lleva las tres con lo que se lleva y su premio")
+	_igual31(inst._que_letrero().get("nombre"), "MISIÓN · 2 DE 3", "noche 1: el letrero de junto a la vela no nombra el premio")
+	_igual31(" ".join(inst._que_letrero().get("renglones", [])), "TOCA LA CAMPANA 3 VECES EN UN MINUTO", "noche 1: ni en su texto")
+	# La mejora cogida manda en el letrero, y la misión cumplida manda sobre las dos.
+	_golpe_a_mano_estacion()
+	await _cuadros(2)
+	_igual31(inst._que_letrero().get("nombre"), "BRASEROS", "noche 1: la mejora recién cogida tapa la misión")
+	await _tocar_en_escena()
+	await _cuadros(3)
+	_igual31([inst._que_letrero().get("nombre"), inst._que_letrero().get("renglones")], ["MISIÓN CUMPLIDA", ["MAÑANA: TRES GOLPES"]],
+		"noche 1: la misión cumplida, en grande")
+	_igual31([_abc(ruta, "n_mision"), _abc(ruta, "n_cera")], [["campanas;normal;mejora:tres_golpes"], ["1;hora;1"]], "noche 1: lo que se apunta al cumplirla")
+	_mirar_letrero("con la misión cumplida")
+	await _segundos(1.0)
+	await _capturar("m04")
+	await _segundos(4.0)
+	_igual31(inst._que_letrero().get("nombre"), "BRASEROS", "noche 1: el letrero de la mejora esperaba detrás")
+	await _segundos(5.5)
+	_ok(inst._que_letrero().is_empty(), "(31) noche 1: cumplida la de hoy, no queda nada junto a la vela: %s" % str(inst._que_letrero()))
+	_igual31((await _leer_pausa())[1], "Misión cumplida: toca la campana 3 veces en un minuto. La próxima noche te espera la mejora TRES GOLPES. Cera de esta noche: 1.",
+		"noche 1: la pausa con la misión cumplida")
+	_ok(await _perder_y_ver_el_cartel(), "(31) noche 1: la vela se apaga y sale el cartel: %s" % _foto_cartel())
+	_igual31(_del_libro(), ["Misión cumplida: toca la campana 3 veces en un minuto. La próxima noche te espera la mejora TRES GOLPES.",
+		"Misión nueva para la próxima noche: coge 2 mejoras.",
+		"Cera de esta noche: 1. En total: 1." + CERA_QUE_ES], "noche 1: el cartel del final")
+	await _cuadros(20)
+	await _capturar("m05")
+	# --- NOCHE 2, OTRA NOCHE en el mismo fichero: arranca con el premio, la cera y la vela de la 1.
+	await _segundos(1.0)
+	await _pulsar(KEY_ENTER)
+	await _cuadros(3)
+	_ok(_jugando() and inst._grab.ruta == ruta, "(31) noche 2: ENTER empieza otra en el mismo fichero: %s" % inst._grab.ruta)
+	_igual31([_abc(ruta, "n_libro").slice(1), _abc(ruta, "n_reparto").slice(1), _velas_de_la_sala(), inst._reglas.libro.cera_noche],
+		[["filas+pronto+dos;;1"], ["pabilo;tres_golpes;"], 1, 0], "noche 2: empieza con lo de la 1")
+	await _tocar_en_escena()
+	_igual31(inst._reglas.mejoras.encendidos.get("coro"), "tres_golpes", "noche 2: el premio sale en la primera oferta, delante de los braseros")
+	_golpe_a_mano_estacion()
+	await _cuadros(2)
+	_igual31(inst._que_letrero().get("nombre"), "TRES GOLPES", "noche 2: se coge")
+	_ok(inst._reglas.mejoras.mejora_actua.is_connected(inst._al_actuar_mejora), "(31) la señal de las mejoras que actúan llega a la escena")
+	for _i in 2:
+		await _tocar_en_escena()
+		await _segundos(1.4)
+	await _tocar_en_escena()
+	await _cuadros(2)
+	var tocas := _abc(ruta, "n_toca")
+	var destello := ""
+	for dd: Dictionary in inst._vista._destellos:
+		if str(dd["texto"]).begins_with("+"):
+			destello = str(dd["texto"])
+	_igual31([tocas[tocas.size() - 2].get_slice(";", 1), tocas[tocas.size() - 1], destello], ["120.0", "cometa;360.0;44.0", "+44 s"],
+		"noche 2: la tercera campanada apunta y enseña el triple (360, no 120)")
+	await _cuadros(8)
+	await _capturar("m06")
+	await _segundos(6.0)
+	# (3 horas de 6 y 1 mejora de 2 van igual: gana la que está antes en la lista, no la primera
+	# de todas, que va a cero.)
+	_ok(str(inst._que_letrero().get("nombre")).begins_with("MISIÓN · QUEDAN 9:"), "(31) noche 2: se enseña la misión que más cerca está: %s" % str(inst._que_letrero()))
+	_ok(await _perder_y_ver_el_cartel(), "(31) noche 2: sale el cartel: %s" % _foto_cartel())
+	_igual31(_del_libro(), ["Tus misiones:\nTumba 3 filas enteras en un minuto · te faltaron 3 filas\nCumple 6 horas antes de 10 minutos · te faltaron 3 horas\n"
+		+ "Coge 2 mejoras · te faltó 1 mejora", "La próxima noche las 3 son más fáciles.", "Cera de esta noche: 6. En total: 7." + CERA_QUE_ES],
+		"noche 2: el cartel del final dice lo que faltó")
+	await _cuadros(20)
+	await _capturar("m07")
+	await _a_la_portada()
+	await _cuadros(20)
+	var portada := "DANIEL · %d DE CERA · MISIONES\nTumba 2 filas enteras en un minuto · 3 de cera\nCumple 6 horas antes de 11 minutos · 5 de cera\nCoge una mejora · mejora PABILO"
+	_ok(_hay_parrafo(portada % 7), "(31) la portada, después: %s" % str(_parrafos()))
+	_igual31(_velas_de_la_sala(), 7, "en la portada están encendidas las velas de quien jugó la última vez")
+	await _capturar("m08")
+	# --- NOCHE 3: dejada a medias con `dejar_cobra`. Se queda con la cera.
+	await _pulsar_y_jugar(KEY_D, 2)
+	await _tocar_en_escena()
+	await _tocar_en_escena()
+	await _cuadros(2)
+	await _pulsar(KEY_P)
+	_ok(not _explica("ESC").contains("cera"), "(31) con dejar_cobra, la pausa no dice que se pierda nada: %s" % _explica("ESC"))
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(1)
+	_igual31([inst._vista._titulo, Array(_parrafos()).slice(-4)], ["NOCHE A MEDIAS", ["Como la dejas a medias, no cuenta para tu mejor noche.",
+		"Tus misiones:\nTumba 2 filas enteras en un minuto · te faltaron 2 filas\nCumple 6 horas antes de 11 minutos · te faltaron 5 horas\nCoge una mejora · te faltó 1 mejora",
+		"La próxima noche te esperan las mismas.", "Cera de esta noche: 1. En total: 8." + CERA_QUE_ES]], "noche 3: el cartel de dejarla")
+	await _segundos(1.0)
+	await _capturar("m09")
+	await _a_la_portada()
+	_ok(_hay_parrafo(portada % 8), "(31) noche 3: dejada, la cera se queda: %s" % str(_parrafos()))
+	# --- NOCHE 4: dejada a medias SIN `dejar_cobra`, con la misión ya cumplida. Se pierde.
+	_escribir_cfg(_cfg_libro({"libro.dejar_cobra": "false", "libro.linea": "false"}))
+	inst._ir_a_quien()
+	await _cuadros(2)
+	await _pulsar_y_jugar(KEY_D, 2)
+	ruta = inst._grab.ruta
+	await _tocar_en_escena()
+	_ok(inst._que_letrero().is_empty() and inst._reglas.libro != null, "(31) con «linea» en false la misión no sale junto a la vela: %s" % str(inst._que_letrero()))
+	await _tocar_en_escena()
+	_golpe_a_mano_estacion()
+	await _cuadros(3)
+	await _pulsar(KEY_P)
+	_ok(_explica("ESC").ends_with(" También pierdes su cera y su misión."), "(31) noche 4: la pausa avisa de lo que se pierde: %s" % _explica("ESC"))
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(1)
+	_igual31([_ultimo_parrafo(), _abc(ruta, "n_mision")], ["Al dejarla a medias pierdes 1 de cera y la misión que habías cumplido.",
+		["dos;facil;mejora:pabilo"]], "noche 4: el cartel dice lo que se pierde")
+	await _segundos(1.0)
+	await _capturar("m10")
+	await _a_la_portada()
+	_ok(_hay_parrafo(portada % 8), "(31) noche 4: la cera y la misión siguen como estaban: %s" % str(_parrafos()))
+	_igual31(_velas_de_la_sala(), 8, "noche 4: y las velas de la sala")
+	# --- NOCHE 5: otra persona empieza de cero, y cumple lo último al irse (el libro se cierra
+	# antes que la grabación).
+	await _pulsar_y_jugar(KEY_F, 2)
+	ruta = inst._grab.ruta
+	_igual31([_abc(ruta, "n_libro"), _velas_de_la_sala()], [["campanas+filas+pronto;;0"], 0], "noche 5: otra persona empieza con lo suyo")
+	for _i in 2:
+		await _tocar_en_escena()
+	await _armar()
+	inst._al_salir(Vector2.ZERO, int(_idx["cometa"]))
+	inst._acabar_tramo("abandono")
+	var filas: Array[PackedStringArray] = _leer_csv(ruta)["filas"]
+	_igual31([_abc(ruta, "n_mision"), filas[filas.size() - 1][2]], [["campanas;normal;mejora:tres_golpes"], "tramo_fin"],
+		"noche 5: lo cumplido en el instante de dejarla se apunta antes del final")
+	await _a_la_portada()
+	# --- NOCHE 6: vuelve la primera persona. Sus ocho velas son de otras noches: ya encendidas.
+	await _pulsar_y_jugar(KEY_D, 2)
+	_igual31([_velas_de_la_sala(), _velas_prendiendo()], [8, false], "noche 6: las velas de otras noches salen ya encendidas, no prenden al empezar")
+	await _capturar("s04")
+	await _a_la_portada()
+	# --- Con las misiones mal escritas: se dice y se juega sin libro.
+	inst._reglas.ruta_misiones = _escribir_misiones(MISIONES_SONDA + "hola\n", "mal.cfg")
+	inst._ir_a_quien()
+	await _cuadros(2)
+	_ok(_hay_parrafo("El fichero de las misiones tiene un error y se juega sin ellas: ") and _hay_parrafo(inst._reglas.libro_error)
+		and inst._reglas.libro_error != "" and not _hay_parrafo("DE CERA"), "(31) la portada dice que las misiones están mal: %s" % str(_parrafos()))
+	_igual31(inst._espera_en, Prueba.Estado.QUIEN, "la portada que llega con las misiones mal, sin haberlo dicho antes, espera como con los números")
+	await _cuadros(20)
+	await _capturar("m11")
+	await _pasar_la_espera()
+	_ok(await _pulsar_y_jugar(KEY_D, 2) > 0 and inst._reglas.libro == null and _abc(inst._grab.ruta, "n_libro").is_empty(),
+		"(31) con las misiones mal escritas se juega sin libro")
+	await _tocar_en_escena()
+	_ok(await _perder_y_ver_el_cartel() and _hay_parrafo("El fichero de las misiones tiene un error"), "(31) y el cartel del final también lo dice: %s" % str(_parrafos()))
+	await _a_la_portada()
+	_igual31(_csvs().size(), 6, "seis grabaciones (la 1 y la 2 van juntas)")
+	# --- EL PEOR CASO, con las misiones más largas y las siete mejoras: ¿cabe todo?
+	_registro = registro.path_join("libro_peor")
+	DirAccess.make_dir_recursive_absolute(_registro)
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	inst._dir_registro = _registro
+	inst._reglas.ruta_misiones = _escribir_misiones(MISIONES_LARGAS, "misiones.cfg")
+	var alto_max: float = inst._vista.size.y - 12.0
+	await _noche_bien(_cfg_libro({"ayuda.pausa_explica": "true", "fin.cuenta_mejoras": "true"}))
+	await _cuadros(5)
+	_mirar_letrero("con la misión más larga")
+	await _capturar("m12")
+	await _ir_a_vista("CORO")
+	await _cuadros(30)
+	_ok(inst._caja_letrero().has_area() and inst._caja_letrero().position.y > 0.0, "(31) la misión se lee también en la vista del CORO: %s" % str(inst._caja_letrero()))
+	await _capturar("m16")
+	await _ir_a_vista("SEGUIMIENTO")
+	inst._reglas.mejoras.cogidas.assign(["braseros", "lapidas", "vela", "cuenco", "fuelle", "pabilo", "tres_golpes"])
+	await _pulsar(KEY_P)
+	await _cuadros(18)
+	var alto := _alto_del_cartel()
+	_dato("(31) la pausa con siete mejoras y tres misiones mide %.0f px (caben %.0f)" % [alto, alto_max])
+	_ok(alto <= alto_max, "(31) la pausa cabe en el peor caso: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+	await _capturar("m13")
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	await _la_pausa_mas_llena(alto_max)
+	await _la_pausa_de_serie(de_serie, alto_max)
+	inst._reglas.horas_cumplidas = 12
+	inst._reglas.libro.horas = 12
+	inst._reglas.toques = 188
+	inst._reglas.mejoras.cogidas.assign(["braseros", "lapidas", "cuenco", "tres_golpes"])
+	inst._reglas.apagar_ya()
+	for _i in 300:
+		await _cuadro()
+		if inst._estado == Prueba.Estado.FIN and inst._fin_cartel:
+			break
+	await _cuadros(18)
+	alto = _alto_del_cartel()
+	_dato("(31) el cartel del final con tres misiones mide %.0f px (caben %.0f)" % [alto, alto_max])
+	_ok(alto <= alto_max, "(31) el cartel del final cabe con las misiones más largas: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+	await _capturar("m14")
+	inst._error_cfg = "«baja» en [vela] tiene que ser un número y pone «veinte segundos», que no lo es (línea 43). Escríbelo así: baja = 20.0"
+	inst._fin_con_error()
+	alto = _alto_del_cartel()
+	_dato("(31) y con un error en los números, %.0f px" % alto)
+	_ok(alto <= alto_max and _hay_parrafo("más fáciles") and _hay_parrafo("veinte segundos"),
+		"(31) el cartel del final cabe con las misiones más largas y un error en los números: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+	await _capturar("t07")
+	# Las misiones mal escritas con el cartel del final delante: el error más largo, y los dos.
+	inst._error_cfg = ""
+	_escribir_misiones(MISIONES_LARGAS + MISION_MALA, "misiones.cfg")
+	await _segundos(1.5)
+	await _pulsar(KEY_ENTER)
+	await _cuadros(18)
+	alto = _alto_del_cartel()
+	_dato("(31) el cartel del final con el error más largo de las misiones mide %.0f px" % alto)
+	_ok(_sigue_en_el_fin() and alto <= alto_max and _veces_en_cartel(MISIONES_MAL) == 1 and _hay_parrafo("y 2 errores más"),
+		"(31) el cartel del final cabe con el error más largo de las misiones: %.0f de %.0f px, %s" % [alto, alto_max, _foto_cartel()])
+	await _capturar("t08")
+	if _sigue_en_el_fin():
+		inst._error_cfg = "«baja» en [vela] tiene que ser un número y pone «veinte segundos», que no lo es (línea 43). Escríbelo así: baja = 20.0"
+		inst._fin_con_error()
+	alto = _alto_del_cartel()
+	_dato("(31) y con los dos ficheros mal, %.0f px" % alto)
+	_ok(alto <= alto_max and _veces_en_cartel(LAS_DOS_MAL) == 1 and _veces_en_cartel("veinte segundos") == 1
+		and inst._vista._pie == "Corrige los dos ficheros y pulsa ENTER.",
+		"(31) el cartel del final cabe con los dos ficheros mal: %.0f de %.0f px, %s" % [alto, alto_max, _foto_cartel()])
+	inst._error_cfg = ""
+	_escribir_misiones(MISIONES_LARGAS, "misiones.cfg")
+	_grabacion_falsa(_registro.path_join("x1.csv"), "FÁTIMA", 2, 500.0, 3)
+	_grabacion_falsa(_registro.path_join("x2.csv"), "INVITADO", 2, 400.0, 2)
+	await _a_la_portada()
+	await _cuadros(18)
+	alto = _alto_del_cartel()
+	_dato("(31) la portada con tres personas y tres misiones mide %.0f px (caben %.0f)" % [alto, alto_max])
+	_ok(alto <= alto_max, "(31) la portada cabe con tres personas y las misiones más largas: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+	await _capturar("m15")
+	inst._error_cfg = "«baja» en [vela] tiene que ser un número y pone «veinte segundos», que no lo es (línea 43). Escríbelo así: baja = 20.0"
+	inst._mostrar_portada()
+	alto = _alto_del_cartel()
+	_dato("(31) y con un error en los números, %.0f px" % alto)
+	_ok(alto <= alto_max and not _hay_parrafo("DE CERA"), "(31) con un error en los números la portada también cabe (sin las misiones): %.0f de %.0f px" % [alto, alto_max])
+	inst.set("_error_misiones", "x")
+	inst._mostrar_portada()
+	alto = _alto_del_cartel()
+	_dato("(31) y con los dos ficheros mal, %.0f px" % alto)
+	_ok(alto <= alto_max and _veces_en_cartel(LAS_DOS_MAL) == 1, "(31) la portada con los dos ficheros mal cabe: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+	inst._error_cfg = ""
+	_escribir_misiones(MISIONES_LARGAS + MISION_MALA, "misiones.cfg")
+	inst._ir_a_quien()
+	await _cuadros(2)
+	alto = _alto_del_cartel()
+	_dato("(31) la portada con el error más largo de las misiones, %.0f px" % alto)
+	_ok(alto <= alto_max and _hay_parrafo("y 2 errores más"), "(31) la portada cabe con el error más largo de las misiones: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+	# El corto de dejar la noche, en su peor caso: con las misiones bien y con ellas mal.
+	for mal in 2:
+		_escribir_misiones(MISIONES_LARGAS, "misiones.cfg")
+		inst._ir_a_quien()
+		await _cuadros(2)
+		await _pulsar_y_jugar(KEY_D, 2)
+		inst._reglas.horas_cumplidas = 12
+		inst._reglas.libro.horas = 12
+		inst._reglas.toques = 188
+		inst._reglas.mejoras.cogidas.assign(["braseros", "lapidas", "cuenco", "tres_golpes"])
+		if mal == 1:
+			_escribir_misiones(MISIONES_LARGAS + MISION_MALA, "misiones.cfg")
+		await _pulsar(KEY_P)
+		await _cuadros(2)
+		await _pulsar(KEY_ESCAPE)
+		await _cuadros(18)
+		alto = _alto_del_cartel()
+		_dato("(31) el cartel de dejar la noche%s mide %.0f px (caben %.0f)" % [" con las misiones mal" if mal == 1 else "", alto, alto_max])
+		_ok(inst._vista._titulo == "NOCHE A MEDIAS" and alto <= alto_max and not _parrafos().has("") and _hay_parrafo("y 2 errores más") == (mal == 1),
+			"(31) el cartel de dejar la noche cabe: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+		await _a_la_portada()
+	await _los_finales_mas_llenos(registro, alto_max)
+	await _el_libro_se_estropea(registro)
+	# --- Se apaga el libro con el juego abierto y las velas de alguien puestas.
+	inst._dir_registro = registro.path_join("libro")
+	inst._reglas.ruta_misiones = inst._dir_registro.path_join("misiones.cfg")
+	inst._ir_a_quien()
+	await _cuadros(2)
+	var habia := _velas_de_la_sala()
+	_escribir_cfg(_cfg_libro({"libro.encendido": "false"}))
+	inst._ir_a_quien()
+	await _cuadros(2)
+	_igual31([habia, _velas_de_la_sala(), inst._cera_puesta], [8, 0, false], "al apagar el libro con el juego abierto, las velas de la sala se van")
+	# --- Todo como estaba.
+	inst._reglas.ruta_misiones = de_serie
+	_registro = registro
+	inst._dir_registro = registro
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+
+## (31) EL PEOR CASO DE LA PAUSA que se puede dar jugando: las cuatro mejoras de renglón más largo,
+## las tres misiones más largas con su premio, y todo lo que explica. Con el cobro de dejarla y sin él.
+func _la_pausa_mas_llena(alto_max: float) -> void:
+	var m = inst._reglas.mejoras
+	var v := inst._vista
+	var largas: Array = MejorasNoche.NOMBRES.keys()
+	var mide := func(x: String) -> float:
+		return v._ancho(v._letra_texto, v.MED, "%s · %s" % [MejorasNoche.nombre_de(x), inst._en_frase(m.frase_de(x))])
+	largas.sort_custom(func(a: String, b: String) -> bool: return mide.call(a) > mide.call(b))
+	var antes: Array[String] = m.cogidas.duplicate()
+	m.cogidas.assign(largas.slice(0, 4))
+	inst._reglas.alba = true
+	inst._reglas.horas_cumplidas = 6
+	for deja: bool in [true, false]:
+		inst._reglas.libro.dejar_cobra = deja
+		# La frase más larga de lo que toca, la de la campana sonando: dos renglones.
+		inst._reglas.sonando = 3.0
+		await _pulsar(KEY_P)
+		await _cuadros(18)
+		var alto := _alto_del_cartel()
+		_dato("(31) la pausa más llena (cuatro mejoras: %s; dejar_cobra %s) mide %.0f px (caben %.0f): %s" % [
+			str(m.cogidas), deja, alto, alto_max, str(_parrafos())])
+		_ok(alto <= alto_max and _hay_parrafo("Llevas 4 mejoras:") and _hay_parrafo(" · mejora TRES GOLPES\n") and _hay_parrafo(" · mejora FUELLE")
+			and _ultimo_parrafo() == "LA CAMPANA ESTÁ SONANDO: CUANDO CALLE, LLÉNALA POR LOS RAÍLES",
+			"(31) la pausa más llena cabe, con las mejoras y las misiones enteras: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+		# Lo que se quita si no cabe es LO MENOS que haga falta. Aquí quitar la coletilla de las ánimas no
+		# gana ni un renglón: se queda, y se va el párrafo del repique (que son dos renglones).
+		var con_coletilla := _hay_parrafo("enciende la campana.")
+		var con_repique := _hay_parrafo("El repique")
+		_ok(con_coletilla and not con_repique, "(31) en la pausa más llena se quita solo qué es el repique, y se sigue diciendo quién enciende las ánimas: %s" % str(_parrafos()))
+		_ok(_hay_parrafo("Para la séptima hora falta") or _hay_parrafo("Para la séptima hora faltan"), "(31) y lo que falta para la hora se dice siempre: %s" % str(_parrafos()))
+		_dato("(31) la pausa más llena lleva la coletilla de las ánimas: %s; el repique: %s" % [con_coletilla, con_repique])
+		await _capturar("u10" if deja else "u11")
+		await _pulsar(KEY_P)
+		await _cuadros(2)
+	# Con la frase corta de lo que toca y dejándola cobrar (lo de serie), cabe TODO.
+	inst._reglas.sonando = 0.0
+	inst._reglas.libro.dejar_cobra = true
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	_dato("(31) la misma, sin la campana sonando y con dejar_cobra, mide %.0f px" % _alto_del_cartel())
+	_ok(_alto_del_cartel() <= alto_max and _parrafos().has(REPIQUE_ES) and _hay_parrafo("enciende la campana."),
+		"(31) sin la campana sonando cabe todo, sin quitar nada: %.0f px, %s" % [_alto_del_cartel(), str(_parrafos())])
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	# Sin el alba, quitar la coletilla de las ánimas SÍ gana un renglón, y con eso basta: el repique se
+	# queda. (Es la única de las cuatro combinaciones del juego que no salía en ningún otro caso: sin
+	# este, quitarla de su lista o cruzar sus dos valores no lo cantaba nadie.)
+	inst._reglas.alba = false
+	inst._reglas.sonando = 3.0
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	_dato("(31) la misma, sin el alba y con la campana sonando, mide %.0f px; la coletilla: %s; el repique: %s" % [
+		_alto_del_cartel(), _hay_parrafo("enciende la campana."), _parrafos().has(REPIQUE_ES)])
+	_ok(_alto_del_cartel() <= alto_max and _parrafos().has(REPIQUE_ES) and not _hay_parrafo("enciende la campana.")
+		and _hay_parrafo("Para la séptima hora falta"),
+		"(31) sin el alba y con la campana sonando se quita solo quién enciende las ánimas: %.0f px, %s" % [_alto_del_cartel(), str(_parrafos())])
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	inst._reglas.sonando = 0.0
+	# Con más renglones de los que se pueden dar (las siete mejoras): cobrando al dejarla se va solo el
+	# repique; sin cobrar, la opción de ESC lleva un renglón más y ni así cabe: se van las dos cosas.
+	m.cogidas.assign(MejorasNoche.NOMBRES.keys())
+	inst._reglas.alba = false
+	for deja: bool in [true, false]:
+		inst._reglas.libro.dejar_cobra = deja
+		await _pulsar(KEY_P)
+		await _cuadros(2)
+		_dato("(31) la pausa con siete mejoras (dejar_cobra %s) mide %.0f px (caben %.0f); la coletilla: %s; el repique: %s" % [
+			deja, _alto_del_cartel(), alto_max, _hay_parrafo("enciende la campana."), _hay_parrafo("El repique")])
+		_ok(_alto_del_cartel() <= alto_max and _hay_parrafo("enciende la campana.") == deja and not _hay_parrafo("El repique"),
+			"(31) con siete mejoras se quita el repique y, solo cuando hace falta, también la coletilla (dejar_cobra %s), y cabe: %.0f px, %s" % [
+			deja, _alto_del_cartel(), str(_parrafos())])
+		await _pulsar(KEY_P)
+		await _cuadros(2)
+	inst._reglas.libro.dejar_cobra = true
+	m.cogidas.assign(antes)
+	inst._reglas.alba = false
+
+## (31) Y CON LAS MISIONES DE SERIE, que son las que se juegan y son más cortas que las de arriba: de
+## tres en tres según se van cumpliendo, normales y fáciles, cada una a punto de cumplirse (su avance
+## más largo de escribir); con las cuatro mejoras de renglón más largo, la campana sonando, y con el
+## alba vista y sin verla. Cobrando al dejar la noche (lo de serie) CABE TODO: no se quita nada. Sin
+## cobrar, la opción de ESC lleva un renglón más: cabe siempre, y se apunta qué se quita.
+func _la_pausa_de_serie(de_serie: String, alto_max: float) -> void:
+	var l = inst._reglas.libro
+	var m = inst._reglas.mejoras
+	var v := inst._vista
+	var reloj: float = l.ahora
+	if not l.leer_misiones(de_serie):
+		_ok(false, "(31) las misiones de serie se leen: %s" % str(l.error))
+		l.leer_misiones(inst._reglas.ruta_misiones)
+		l.empezar(inst._libro_lleva)
+		return
+	var ids: Array = []
+	for mi: Dictionary in l.misiones:
+		ids.append(mi["id"])
+	var largas: Array = MejorasNoche.NOMBRES.keys()
+	var mide := func(x: String) -> float:
+		return v._ancho(v._letra_texto, v.MED, "%s · %s" % [MejorasNoche.nombre_de(x), inst._en_frase(m.frase_de(x))])
+	largas.sort_custom(func(a: String, b: String) -> bool: return mide.call(a) > mide.call(b))
+	var antes: Array[String] = m.cogidas.duplicate()
+	m.cogidas.assign(largas.slice(0, 4))
+	inst._reglas.horas_cumplidas = 6
+	var ventanas := maxi(ids.size() - 2, 1)
+	var casos := 0
+	var de_tres := 0            # casos con tres misiones a la vista
+	var cobrando := 0           # casos mirados cobrando al dejarla, y de ellos los que caben ENTEROS
+	var enteras := 0
+	var mas_alta := 0.0
+	var mal := PackedStringArray()
+	var sin_cobrar := {"entera": 0, "sin las ánimas": 0, "sin el repique": 0, "sin las dos": 0}
+	var ancho := 0.0
+	var el_mas_ancho := ""
+	for cumplidas: int in ventanas:
+		for facil: bool in [false, true]:
+			for alba: bool in [true, false]:
+				for deja: bool in [true, false]:
+					var fallos := {}
+					for id: String in ids:
+						fallos[id] = 9 if facil else 0
+					l.empezar({"cumplidas": ids.slice(0, cumplidas), "fallos": fallos, "abiertas": []})
+					l.ahora = reloj
+					# Cada misión, a falta de una para cumplirse: «15 de 16» es más largo que «0 de 16».
+					# (Las que cuentan en una ventana de tiempo sacan su avance de sus marcas.)
+					for vista: Dictionary in l._vistas:
+						var n := maxi(int(vista["cuantas"]) - 1, 0)
+						var marcas: Array = []
+						marcas.resize(n)
+						marcas.fill(reloj)
+						vista["marcas"] = marcas
+						vista["avance"] = n
+						vista["mejor"] = n
+					l.dejar_cobra = deja
+					inst._reglas.alba = alba
+					inst._reglas.sonando = 3.0
+					await _pulsar(KEY_P)
+					await _cuadros(2)
+					casos += 1
+					de_tres += 1 if l._vistas.size() == 3 else 0
+					var alto := _alto_del_cartel()
+					var con_coletilla := _hay_parrafo("enciende la campana.")
+					var con_repique := _parrafos().has(REPIQUE_ES)
+					var llena := _hay_parrafo("Llevas 4 mejoras:") and _hay_parrafo("Tus misiones.") \
+						and _ultimo_parrafo() == "LA CAMPANA ESTÁ SONANDO: CUANDO CALLE, LLÉNALA POR LOS RAÍLES"
+					if alto > alto_max or not llena:
+						mal.append("%d cumplidas, fácil %s, alba %s, dejar_cobra %s: %.0f px, %s" % [cumplidas, facil, alba, deja, alto, str(_parrafos())])
+					for p in _parrafos():
+						if p.begins_with("Tus misiones."):
+							for renglon: String in p.split("\n").slice(1):
+								var a: float = v._ancho(v._letra_texto, v.MED, renglon)
+								if a > ancho:
+									ancho = a
+									el_mas_ancho = renglon
+					if deja:
+						cobrando += 1
+						enteras += 1 if (con_coletilla and con_repique) else 0
+						mas_alta = maxf(mas_alta, alto)
+					else:
+						var que := "entera" if (con_coletilla and con_repique) else (
+							"sin las ánimas" if con_repique else ("sin el repique" if con_coletilla else "sin las dos"))
+						sin_cobrar[que] = int(sin_cobrar[que]) + 1
+					await _pulsar(KEY_P)
+					await _cuadros(2)
+	_dato("(31) con las %d misiones de serie, el renglón de misión más ancho de la pausa mide %.0f px (caben %.0f): «%s»" % [
+		ids.size(), ancho, v.ANCHO_TEXTO, el_mas_ancho])
+	_dato("(31) con las misiones de serie y cobrando al dejarla, la pausa más alta mide %.0f px (caben %.0f); sin cobrar, de %d casos: %s" % [
+		mas_alta, alto_max, casos - cobrando, str(sin_cobrar)])
+	_ok(casos == 8 * ventanas and de_tres == casos and mal.is_empty(),
+		"(31) con las misiones de serie la pausa más llena cabe siempre (%d casos, %d con tres misiones): %s" % [casos, de_tres, str(mal)])
+	_ok(cobrando > 0 and enteras == cobrando,
+		"(31) y cobrando al dejar la noche, que es lo de serie, cabe ENTERA, sin quitar nada: %d de %d casos (la más alta, %.0f px de %.0f)" % [
+		enteras, cobrando, mas_alta, alto_max])
+	# Todo como estaba: las misiones de la sonda, sin nada llevado.
+	l.leer_misiones(inst._reglas.ruta_misiones)
+	l.empezar(inst._libro_lleva)
+	l.ahora = reloj
+	l.dejar_cobra = true
+	inst._reglas.sonando = 0.0
+	inst._reglas.alba = false
+	m.cogidas.assign(antes)
+
+## (31) Lo que el cartel del final quita POR SITIO, sin ningún error, y por su orden: con dos párrafos
+## de más se va solo qué es la cera; con tres, también los nombres de las misiones. Nada a medias y
+## nada antes de tiempo. (Jugando no se llega: los párrafos de más se le dan aquí a mano.)
+func _lo_que_se_quita_por_sitio(larga: String, corta: String) -> void:
+	var cera := "Cera de esta noche: 0. En total: 0."
+	var opciones := [["ENTER", "OTRA NOCHE"], ["ESC", "PORTADA"]]
+	var titulo := str(inst._fin_titulo)
+	for de_mas: int in [0, 2, 3]:
+		var p: PackedStringArray = inst._fin_parrafos_noche.duplicate()
+		for _i in de_mas:
+			p.append("Un párrafo de más, de un renglón.")
+		var q: PackedStringArray = inst._fin_que_quepa(titulo, p, opciones, "")
+		var cabe: bool = inst._cabe(titulo, q, opciones, "")
+		var tiene := [q.has(cera + CERA_QUE_ES), q.has(cera), q.has(larga), q.has(corta), cabe]
+		var debe := [de_mas == 0, de_mas > 0, de_mas < 3, de_mas == 3, true]
+		_dato("(31) el cartel del final con %d párrafos de más mide %.0f px: explica la cera %s, nombra las misiones %s, cabe %s" % [
+			de_mas, inst._alto_cartel(titulo, q, opciones, ""), tiene[0], tiene[2], cabe])
+		_ok(tiene == debe, "(31) con %d párrafos de más el cartel del final quita lo justo y por su orden ([cera explicada, cera sin explicar, misiones con nombre, frase corta, cabe]): se esperaba %s y salió %s; %s" % [
+			de_mas, str(debe), str(tiene), str(q)])
+
+## (31) Los dos carteles del final con lo más largo que pueden decir de la próxima noche: «una es más
+## fácil: …», «siguen: …» y tres nuevas, sin error, con uno en los números y con las misiones mal.
+func _los_finales_mas_llenos(registro: String, alto_max: float) -> void:
+	_registro = registro.path_join("libro_fin")
+	DirAccess.make_dir_recursive_absolute(_registro)
+	inst._dir_registro = _registro
+	inst._reglas.ruta_misiones = _registro.path_join("misiones.cfg")
+	# Una sola se hace más fácil: las otras dos ya lo son (llevan una noche sin cumplirse).
+	var una := MISIONES_LARGAS
+	var otras := MISIONES_LARGAS.replace("[a]", "[d]").replace("[b]", "[e]").replace("[c]", "[f]").replace("cuantas = 14", "cuantas = 15").replace("cuantas = 12", "cuantas = 13")
+	var solo_dos := una.get_slice("[c]", 0)
+	# De cada caso: la frase entera de la próxima noche y la corta que queda cuando no cabe, letra a letra.
+	for caso: Array in [
+			["una", una, "La próxima noche una es más fácil: toca la campana 13 veces en 3 minutos y medio.", "La próxima noche una es más fácil."],
+			["siguen", solo_dos, "Para la próxima noche siguen: toca la campana 14 veces en 3 minutos y medio; toca la campana 12 veces sin perder la bola.", "Para la próxima noche siguen 2 de ellas."],
+			["nuevas", otras, "Misiones nuevas para la próxima noche: toca la campana 15 veces en 3 minutos y medio; toca la campana 13 veces sin perder la bola; tumba 13 filas enteras en 3 minutos y medio.", "Hay misiones nuevas para la próxima noche."]]:
+		for dejada: bool in [false, true]:
+			for f in _csvs():
+				DirAccess.remove_absolute(f)
+			_escribir_misiones(una, "misiones.cfg")
+			var c := _cfg_libro({"ayuda.pausa_explica": "true", "fin.cuenta_mejoras": "true"})
+			if caso[0] == "siguen":
+				c["libro.facil_tras"] = "0"
+			await _noche_bien(c)
+			if caso[0] == "una":
+				inst._libro_lleva["fallos"] = {"b": 1, "c": 1}
+				inst._reglas.libro.empezar(inst._libro_lleva)
+			inst._reglas.horas_cumplidas = 12
+			inst._reglas.libro.horas = 12
+			inst._reglas.toques = 188
+			inst._reglas.animas = inst._reglas.animas_por_hora * 0.3
+			inst._reglas.mejoras.cogidas.assign(["braseros", "lapidas", "cuenco", "tres_golpes"])
+			_escribir_misiones(caso[1], "misiones.cfg")
+			if dejada:
+				await _pulsar(KEY_P)
+				await _cuadros(2)
+				await _pulsar(KEY_ESCAPE)
+			else:
+				await _fin_admitido()
+			await _cuadros(18)
+			var que := "%s de «%s»" % ["el corto de dejarla" if dejada else "el del final", caso[0]]
+			var alto := _alto_del_cartel()
+			_dato("(31) %s mide %.0f px (caben %.0f); la cera explicada: %s; %s" % [que, alto, alto_max, _hay_parrafo(CERA_QUE_ES), str(_parrafos())])
+			_ok(alto <= alto_max and _parrafos().has(str(caso[2])) and _parrafos().has("Cera de esta noche: 0. En total: 0." + CERA_QUE_ES),
+				"(31) %s cabe entero, con los nombres de las misiones y qué es la cera: %.0f de %.0f px, %s" % [que, alto, alto_max, str(_parrafos())])
+			if caso[0] == "nuevas" and not dejada:
+				_lo_que_se_quita_por_sitio(str(caso[2]), str(caso[3]))
+			if caso[0] == "una":
+				await _capturar("u13" if dejada else "u12")
+			if not dejada:
+				inst._error_cfg = ERROR_LARGO
+				inst._fin_con_error()
+				alto = _alto_del_cartel()
+				_dato("(31) %s con un error en los números, %.0f px: %s" % [que, alto, str(_parrafos())])
+				_ok(alto <= alto_max and _hay_parrafo("veinte segundos") and _parrafos().has(str(caso[3])) and _parrafos().has("Cera de esta noche: 0. En total: 0."),
+					"(31) %s con un error en los números cabe, con la frase corta de la próxima noche y sin explicar la cera: %.0f de %.0f px, %s" % [que, alto, alto_max, str(_parrafos())])
+				if caso[0] == "una":
+					await _cuadros(2)
+					await _capturar("u14")
+				# Y el que nace ya con el error (el fichero se estropeó en la portada, a sabiendas).
+				inst._preparar_fin()
+				inst._vista.mostrar_cartel(inst._fin_titulo, inst._fin_parrafos, [["ENTER", "OTRA NOCHE"], ["ESC", "PORTADA"]], "")
+				_ok(_alto_del_cartel() <= alto_max and _hay_parrafo("veinte segundos"), "(31) %s que nace con el error cabe: %.0f px, %s" % [que, _alto_del_cartel(), str(_parrafos())])
+				inst._error_cfg = ""
+			await _a_la_portada()
+
+## (31) Con las misiones estropeadas, una MEJORA ganada: «has ganado», y nada de la próxima noche. Con
+## el cartel del final delante, a mitad de noche (cartel del final) y dejándola a medias.
+func _con_una_mejora_ganada() -> void:
+	var c := _cfg_libro({"libro.facil_tras": "0"})
+	var cumplida := "Misión cumplida: toca la campana 3 veces en un minuto. "
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	await _a_la_portada()
+	await _noche_cumplida(MISIONES_SONDA, c)
+	_igual31(_del_libro()[0], cumplida + "La próxima noche te espera la mejora TRES GOLPES.", "con las misiones bien, la mejora ganada espera la próxima noche")
+	_escribir_misiones(MISIONES_SONDA + "hola\n", "misiones.cfg")
+	await _pulsar(KEY_ENTER)
+	await _cuadros(3)
+	var casos := {"con el cartel delante": [_sigue_en_el_fin(), _del_libro()]}
+	await _capturar("u15")
+	await _pasar_la_espera()
+	await _a_la_portada()
+	for dejada: bool in [false, true]:
+		for f in _csvs():
+			DirAccess.remove_absolute(f)
+		_escribir_misiones(MISIONES_SONDA, "misiones.cfg")
+		await _noche_bien(c)
+		for _i in 3:
+			await _tocar_en_escena()
+		_escribir_misiones(MISIONES_SONDA + "hola\n", "misiones.cfg")
+		if dejada:
+			await _pulsar(KEY_P)
+			await _cuadros(2)
+			await _pulsar(KEY_ESCAPE)
+			await _cuadros(3)
+			casos["dejándola a medias"] = [inst._vista._titulo == "NOCHE A MEDIAS", Array(_parrafos()).slice(-3)]
+			await _segundos(1.0)
+		else:
+			await _fin_admitido()
+			casos["estropeadas a mitad de noche"] = [_sigue_en_el_fin(), _del_libro()]
+		await _a_la_portada()
+	for k: String in casos:
+		var p: Array = casos[k][1]
+		_ok(casos[k][0] and p[0] == cumplida + "Has ganado la mejora TRES GOLPES." and not " ".join(p).contains("róxima noche") and " ".join(p).contains(MISIONES_MAL),
+			"(31) misiones mal, %s: la mejora se ha ganado y no se promete nada: %s" % [k, str(casos[k])])
+	# (Se deja como lo encontró: la portada con dos de cera y sin errores.)
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	await _noche_cumplida(DOS_DE_CERA, _cfg_libro({"mejoras.encendidas": "false", "libro.facil_tras": "0"}))
+	await _a_la_portada()
+
+# --------------------------------------------------------- (32) lo que faltaba por decir
+
+## (32) Lo que hay escrito encima del repique ("" nada), y sus cajas.
+func _perdida() -> String:
+	var p: Variant = inst.get("_perdida")
+	return str((p as Dictionary).get("texto", "")) if p is Dictionary else ""
+
+func _cajas_de_la_perdida() -> Array[Rect2]:
+	var nada: Array[Rect2] = []
+	return inst.call("_cajas_perdida") if inst.has_method("_cajas_perdida") else nada
+
+## (32) Las cajas del marcador de abajo a la derecha: el número (con ocho cifras, el más ancho y tan
+## alto como cualquiera), su rótulo y, con el panel plano, el bloque de la hora.
+func _cajas_del_marcador() -> Array[Rect2]:
+	var k := inst.marcador
+	var s: Vector2 = k.size
+	var x1: float = s.x - k.MARGEN
+	var ancho: float = k._ancho(k._letra_cifra, k.GRA, "88.888.888")
+	var base: float = s.y - k.ABAJO - 18.0
+	var x0: float = x1 - k._ancho_esquina(s)
+	var cajas: Array[Rect2] = [Rect2(x1 - ancho, base - k._letra_cifra.get_ascent(k.GRA), ancho, k._letra_cifra.get_ascent(k.GRA) + 1.0),
+		Rect2(x0, s.y - k.ABAJO - 10.0, 150.0, 12.0)]
+	if inst._vela_plana():
+		cajas.append(Rect2(x0, s.y - 110.0 - 14.0, x1 - x0, 14.0 + 25.0 + 2.0))
+	return cajas
+
+## (32) ¿Lo de encima del repique cabe en su columna y no pisa nada?
+func _perdida_en_su_sitio(donde: String) -> void:
+	var cajas := _cajas_de_la_perdida()
+	var s: Vector2 = inst._vista.size
+	var bien := not cajas.is_empty()
+	for r in cajas:
+		bien = bien and r.position.x >= s.x - 24.0 - inst.marcador._ancho_esquina(s) - 0.5 and r.end.x <= s.x and r.position.y >= s.y - 124.0 - 40.0
+		for q in _cajas_del_marcador():
+			bien = bien and not r.intersects(q)
+	_dato("(32) %s: «%s» en %s; el marcador en %s" % [donde, _perdida(), str(cajas), str(_cajas_del_marcador())])
+	_ok(bien, "(32) %s: no pisa el número, ni su rótulo, ni la mesa: %s, marcador %s" % [donde, str(cajas), str(_cajas_del_marcador())])
+
+## (32) Pierde la bola con `repique` en la campana y la vela a 100. Devuelve lo que se lee.
+func _perder_con(repique: float) -> String:
+	inst._reglas.vela = 100.0
+	inst._reglas.repique = repique
+	inst._al_perder()
+	await _cuadros(2)
+	return _perdida()
+
+func _se_ve_no_arde() -> float:
+	var a: Variant = inst.get("_guarda_a")
+	return float(a) if a is float else 0.0
+
+func _caja_no_arde() -> Rect2:
+	return inst.call("_rect_guarda") if inst.has_method("_rect_guarda") else Rect2()
+
+## (32) `s` segundos mirando en cada fotograma que «NO SE GASTA VELA», los avisos y los destellos de la
+## vela no se pisan entre sí, ni al candelero ni al letrero, y que ni el texto ni los avisos dan un
+## salto (suben despacio, como siempre). Devuelve
+## [fotogramas con él y algún aviso, choques, movimientos, lo menos que se ve, ejemplo].
+## LO QUE NO MIRA: el fotograma en que nace o se va un aviso (cambia cuántos hay, y ese fotograma no se
+## compara con el de antes). Ahí hay un salto sabido y DE ANTES de este letrero: con `segundos_vela` y el
+## libro, cuando se va un «+16 s» que tenía encima un «+1 DE CERA», este baja 50 px de golpe (leído en
+## el código, en la altura de `_rect_aviso`; no visto en marcha). Está apuntado en el manual.
+func _mirar_no_arde(s: float, a_la_segunda: Callable = Callable()) -> Array:
+	var juntos := 0
+	var choques := 0
+	var mueve := 0
+	var menos := 1.0
+	var ej := ""
+	var y := INF
+	var antes: Array[Rect2] = []
+	for _i in int(s * FPS):
+		if _i == 1 and a_la_segunda.is_valid():
+			a_la_segunda.call()
+		await _cuadro()
+		menos = minf(menos, _se_ve_no_arde())
+		var otros: Array[Rect2] = _rects_destellos()
+		var nd := otros.size()
+		for i in inst._avisos_vela.size():
+			otros.append(inst._rect_aviso(i, nd))
+		for i in (otros.size() if otros.size() == antes.size() else 0):
+			mueve += 1 if absf(otros[i].position.y - antes[i].position.y) > 3.0 else 0
+		antes = otros.duplicate()
+		var r := _caja_no_arde()
+		if not r.has_area():
+			y = INF
+			continue
+		if y != INF and absf(r.position.y - y) > 0.01:
+			mueve += 1
+		y = r.position.y
+		juntos += 1 if not otros.is_empty() else 0
+		otros.append(_caja_candelero())
+		otros.append(inst._caja_letrero())
+		for q in otros:
+			if q.has_area() and q.intersects(r) or r.position.y < 0.0 or r.end.x > 236.5:
+				choques += 1
+				if ej == "":
+					ej = "%s contra %s" % [str(r), str(q)]
+				break
+	return [juntos, choques, mueve, menos, ej]
+
+## (32) LO QUE FALTABA POR DECIR (23-dic). Seis noches.
+func _lo_que_faltaba() -> void:
+	var c := {"mejoras.encendidas": "true", "mejoras.cuenco": "true", "mejoras.pabilo": "true", "horas.animas_por_hora": "100000.0",
+		"pantalla.segundos_vela": "false"}
+	# --- 1: sus líneas apagadas. Nada.
+	var juega := await _noche_bien(c)
+	var m = inst._reglas.mejoras
+	_ok(juega and m != null, "(32) apagado: se empieza una noche")
+	# (El papel de junto a la vela puede estar ya, de otra noche: lo que no puede es salir uno nuevo.)
+	var papel: Variant = inst._junto_vela
+	await _tocar_en_escena()
+	m.poner("pabilo")
+	var sale := [await _perder_con(9460.0)]
+	m.poner("cuenco")
+	sale.append(await _perder_con(9460.0))
+	inst._al_entrar(int(_idx["estacion"]), 1.0)
+	await _cuadros(20)
+	_ok(sale == ["", ""] and _se_ve_no_arde() == 0.0 and m.pabilo_guarda and inst._junto_vela == papel,
+		"(32) con derrame_visible y se_nota apagadas no sale nada: %s, papel %s" % [str(sale), str(inst._junto_vela)])
+	await _a_la_portada()
+	# --- 2: solo `derrame_visible`: la bola perdida, y el cuenco callado.
+	c["sala.derrame_visible"] = "true"
+	juega = await _noche_bien(c)
+	m = inst._reglas.mejoras
+	await _tocar_en_escena()
+	_igual32(await _perder_con(0.0), "", "sin repique no se dice nada")
+	_igual32(await _perder_con(0.4), "", "ni con menos de medio punto")
+	m.poner("cuenco")
+	_igual32(await _perder_con(9460.0), "", "sin se_nota, el cuenco no se dice (y no se ha perdido nada)")
+	_igual32(await _perder_con(9460.0), "BOLA PERDIDA: SE VA LA MITAD", "la parte que se ha ido")
+	await _cuadros(10)
+	_igual32(roundi(inst._reglas.repique), 4730, "y es lo que se ha ido de verdad: queda la otra mitad")
+	_perdida_en_su_sitio("la bola perdida")
+	await _segundos(1.0)
+	await _capturar("u02")
+	# Unos 3 s de juego; en la pausa no corre.
+	await _pulsar(KEY_P)
+	await _segundos(1.5)
+	await _pulsar(KEY_P)
+	await _segundos(1.2)
+	var a_los_2_4 := _perdida()
+	await _segundos(1.0)
+	_ok(a_los_2_4 != "" and _perdida() == "", "(32) se queda unos 3 s de juego y se va, y la pausa no cuenta (a los 2,4: «%s»; a los 3,4: «%s»)" % [a_los_2_4, _perdida()])
+	# Con otro derrame, la parte que toque (la más larga de las tres frases); y el número más largo debajo.
+	inst._reglas.derrame = 0.3
+	_igual32(await _perder_con(1000.0), "BOLA PERDIDA: SE VA UNA PARTE", "con derrame 0,3")
+	_igual32(roundi(inst._reglas.repique), 700, "y con derrame 0,3 se van 300 de 1000")
+	_perdida_en_su_sitio("la bola perdida con derrame 0,3, la frase más larga")
+	inst._reglas.derrame = 1.0
+	_igual32(await _perder_con(1000.0), "BOLA PERDIDA: SE VA TODO", "con derrame 1")
+	_igual32(roundi(inst._reglas.repique), 0, "y con derrame 1 no queda nada")
+	inst._reglas.derrame = 0.5
+	_igual32(await _perder_con(2469134.0), "BOLA PERDIDA: SE VA LA MITAD", "con un repique enorme, la misma frase")
+	_perdida_en_su_sitio("la bola perdida con un millón")
+	await _a_la_portada()
+	_igual32([_perdida(), _cajas_de_la_perdida().size()], ["", 0], "en la portada no queda nada")
+	# --- 2b: solo `se_nota`, sin `derrame_visible`: el cuenco se dice y la bola perdida no.
+	c["sala.derrame_visible"] = "false"
+	c["mejoras.se_nota"] = "true"
+	juega = await _noche_bien(c)
+	m = inst._reglas.mejoras
+	await _tocar_en_escena()
+	_igual32(await _perder_con(9460.0), "", "con se_nota y sin derrame_visible, la bola perdida no se dice")
+	await _cuadros(10)
+	_igual32(roundi(inst._reglas.repique), 4730, "aunque se pierde lo mismo")
+	m.poner("cuenco")
+	_igual32(await _perder_con(9460.0), "EL CUENCO GUARDA TU REPIQUE", "con se_nota y sin derrame_visible, el cuenco sí se dice")
+	await _cuadros(10)
+	_igual32(roundi(inst._reglas.repique), 9460, "y lo guarda")
+	await _a_la_portada()
+	c["sala.derrame_visible"] = "true"
+	# --- 3: todo encendido.
+	juega = await _noche_bien(c)
+	m = inst._reglas.mejoras
+	_igual32(_perdida(), "", "otra noche empieza sin nada")
+	await _tocar_en_escena()
+	m.poner("cuenco")
+	_igual32(await _perder_con(4730.0), "EL CUENCO GUARDA TU REPIQUE", "el cuenco lo salva")
+	_igual32(roundi(inst._reglas.repique), 4730, "y es verdad")
+	await _cuadros(20)
+	_perdida_en_su_sitio("el cuenco")
+	await _capturar("u03")
+	await _ir_a_vista("RASANTE")
+	_perdida_en_su_sitio("el cuenco, con el panel plano")
+	await _cuadros(5)
+	await _capturar("u16")
+	_igual32(await _perder_con(4730.0), "BOLA PERDIDA: SE VA LA MITAD", "la bola siguiente ya no: y sale en su lugar")
+	_perdida_en_su_sitio("la bola perdida, con el panel plano")
+	inst._reglas.derrame = 0.3
+	_igual32(await _perder_con(4730.0), "BOLA PERDIDA: SE VA UNA PARTE", "la frase más larga, con el panel plano")
+	_perdida_en_su_sitio("la bola perdida con la frase más larga, con el panel plano")
+	inst._reglas.derrame = 0.5
+	await _ir_a_vista("SEGUIMIENTO")
+	m.poner("cuenco")
+	_igual32([await _perder_con(0.0) == "EL CUENCO GUARDA TU REPIQUE"], [false], "sin repique, el cuenco no ha guardado nada")
+	# Con `derrame = 0` no se pierde nada: ni la bola perdida ni el cuenco tienen nada que decir.
+	inst._reglas.derrame = 0.0
+	var con_cero: Array = []
+	for lleno: bool in [false, true]:
+		m.cuenco_lleno = lleno
+		inst._perdida = {}
+		con_cero.append(await _perder_con(9460.0))
+		await _cuadros(10)
+		con_cero.append(roundi(inst._reglas.repique))
+	_igual32(con_cero, ["", 9460, "", 9460], "con derrame 0 no se dice nada y no se pierde nada, con el cuenco vacío o lleno")
+	inst._reglas.derrame = 0.5
+	inst._perdida = {}
+	# EL PABILO. Su letrero dice lo mismo que acaba diciendo su frase (la que se lee al cogerlo y en la pausa).
+	var no_arde := str((inst.get_script() as Script).get_script_constant_map().get("NO_ARDE", "(no hay)"))
+	_igual32(no_arde, "NO SE GASTA VELA", "lo que se lee junto a la vela")
+	_ok(str(m.frase_de("pabilo")).ends_with(no_arde), "(32) y la frase del PABILO acaba con esas mismas palabras: «%s»" % str(m.frase_de("pabilo")))
+	await _segundos(3.2)
+	m.poner("pabilo")
+	await _cuadros(20)
+	_ok(_se_ve_no_arde() == 0.0, "(32) sin bola en un raíl la vela arde")
+	inst._al_entrar(int(_idx["estacion"]), 1.0)
+	await _cuadros(15)
+	_ok(_se_ve_no_arde() > 0.99 and _caja_no_arde().has_area(), "(32) con la bola en un raíl, «NO SE GASTA VELA»: %.2f, %s" % [_se_ve_no_arde(), str(_caja_no_arde())])
+	var quieto := await _mirar_no_arde(1.0)
+	_ok(quieto[1] == 0 and quieto[2] == 0 and quieto[3] > 0.99, "(32) y se queda quieto, entero y sin pisar nada: %s" % str(quieto))
+	await _capturar("u05")
+	# Dos raíles seguidos: ni parpadea ni se mueve.
+	inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+	var hueco := await _mirar_no_arde(0.2)
+	inst._al_entrar(int(_idx["gusano"]), 1.0)
+	var otra := await _mirar_no_arde(0.3)
+	_ok(hueco[3] > 0.99 and otra[3] > 0.99 and hueco[2] + otra[2] == 0, "(32) con dos raíles seguidos no parpadea: %s, %s" % [str(hueco), str(otra)])
+	# Y si el segundo tarda un poco más, vuelve desde donde iba, sin apagarse del todo.
+	inst._al_salir(Vector2.ZERO, int(_idx["gusano"]))
+	await _segundos(0.42)
+	var medio := _se_ve_no_arde()
+	inst._al_entrar(int(_idx["estacion"]), 1.0)
+	await _cuadro()
+	_ok(medio > 0.05 and medio < 0.95 and _se_ve_no_arde() >= medio, "(32) si entra en otro mientras se va, vuelve desde donde iba: %.2f → %.2f" % [medio, _se_ve_no_arde()])
+	# En la pausa se queda como está; al volver a arder, se va.
+	await _cuadros(12)
+	await _pulsar(KEY_P)
+	await _segundos(1.0)
+	_ok(_se_ve_no_arde() > 0.99, "(32) en la pausa se queda: %.2f" % _se_ve_no_arde())
+	await _pulsar(KEY_P)
+	inst._al_fallar(int(_idx["estacion"]), "no llega")
+	await _segundos(0.7)
+	_ok(_se_ve_no_arde() == 0.0 and not _caja_no_arde().has_area(), "(32) cuando la vela vuelve a arder se va: %.2f" % _se_ve_no_arde())
+	# El tope del pabilo: la bola sigue en el raíl y la vela ya arde.
+	inst._al_entrar(int(_idx["estacion"]), 1.0)
+	await _cuadros(15)
+	m.pabilo_guarda = false
+	await _segundos(0.7)
+	_ok(_se_ve_no_arde() == 0.0, "(32) pasado lo que guarda el pabilo, también se va aunque la bola siga en el raíl")
+	# CON LOS AVISOS: el aviso nace con el texto puesto, y al revés. Y con un letrero debajo.
+	m.poner("vela")
+	for con_letrero: bool in [false, true]:
+		if con_letrero:
+			inst._poner_letrero("pabilo")
+			inst._letrero["t"] = 0.2
+		inst._al_entrar(int(_idx["estacion"]), 1.0)
+		await _cuadros(12)
+		await _fila_con_vela(0, 100.0)
+		inst._avisos_vela.append({"texto": "+1 DE CERA", "color": Color.WHITE, "t": 0.0})
+		await _cuadros(6)
+		await _capturar("u17" if con_letrero else "u18")
+		var v1 := await _mirar_no_arde(0.6)
+		inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+		var v2 := await _mirar_no_arde(1.6)
+		_ok(v1[0] > 30 and v1[1] + v2[1] == 0 and v1[2] + v2[2] == 0,
+			"(32) el «+12 s» y el «+1 DE CERA» que salen con él puesto no lo pisan ni lo mueven (letrero %s): %s, %s" % [con_letrero, str(v1), str(v2)])
+		await _segundos(0.5)
+		await _fila_con_vela(0, 200.0)
+		await _cuadros(20)
+		var v0 := await _mirar_no_arde(0.1, func() -> void: inst._al_entrar(int(_idx["estacion"]), 1.0))
+		var v3 := await _mirar_no_arde(1.7)
+		v3[2] += v0[2]
+		inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+		var v4 := await _mirar_no_arde(0.8)
+		_ok(v3[0] > 60 and v3[1] + v4[1] == 0 and v3[2] + v4[2] == 0,
+			"(32) y si sale con «NO CABE MÁS VELA» ya puesto, tampoco (letrero %s): %s, %s" % [con_letrero, str(v3), str(v4)])
+		inst._letrero = {}
+	# Al coger una mejora (el letrero sale justo al acabar el raíl, debajo): se aparta sin pisarlo.
+	inst._al_entrar(int(_idx["estacion"]), 1.0)
+	await _cuadros(12)
+	inst._avisos_vela.append({"texto": "+1 DE CERA", "color": Color.WHITE, "t": 0.0})
+	inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+	inst._poner_letrero("pabilo")
+	var v5 := await _mirar_no_arde(1.0)
+	_ok(v5[1] == 0 and _se_ve_no_arde() == 0.0 and not inst._rect_aviso(0, 0).intersects(inst._caja_letrero()),
+		"(32) el letrero de una mejora cogida al salir del raíl no se pisa con él: %s" % str(v5))
+	inst._letrero = {}
+	# Con el panel plano.
+	await _ir_a_vista("RASANTE")
+	inst._al_entrar(int(_idx["estacion"]), 1.0)
+	await _cuadros(15)
+	_ok(_caja_no_arde().has_area() and _caja_no_arde().end.y <= inst._vista.size.y - 204.0, "(32) con el panel plano, encima de él: %s" % str(_caja_no_arde()))
+	await _capturar("u19")
+	await _ir_a_vista("SEGUIMIENTO")
+	# La bola que apaga la vela: nada queda en el final.
+	inst._reglas.repique = 5000.0
+	inst._reglas.vela = 1.0
+	m.cuenco_lleno = false
+	inst._al_perder()
+	for _i in 300:
+		await _cuadro()
+		if inst._estado == Prueba.Estado.FIN:
+			break
+	await _cuadros(2)
+	_igual32([inst._estado == Prueba.Estado.FIN, _perdida(), _se_ve_no_arde()], [true, "", 0.0], "al apagarse la vela no queda nada escrito")
+	await _apagar_hasta_el_cartel()
+	await _a_la_portada()
+	# --- 4: con `segundos_vela` (los «+16 s» de siempre), tampoco se pisan.
+	c["pantalla.segundos_vela"] = "true"
+	juega = await _noche_bien(c)
+	m = inst._reglas.mejoras
+	await _tocar_en_escena()
+	await _segundos(1.5)
+	m.poner("pabilo")
+	for al_reves: bool in [false, true]:
+		if al_reves:
+			inst._vista.destello("+16 s", Color.WHITE)
+			await _cuadros(4)
+		inst._al_entrar(int(_idx["estacion"]), 1.0)
+		await _cuadros(12)
+		if not al_reves:
+			inst._vista.destello("+16 s", Color.WHITE)
+			inst._avisos_vela.append({"texto": "+1 DE CERA", "color": Color.WHITE, "t": 0.0})
+		var d1 := await _mirar_no_arde(0.5)
+		inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+		var d2 := await _mirar_no_arde(1.6)
+		_ok(d1[0] > 20 and d1[1] + d2[1] == 0 and d1[2] + d2[2] == 0, "(32) con los «+16 s» de segundos_vela tampoco se pisan (al revés: %s): %s, %s" % [al_reves, str(d1), str(d2)])
+	await _a_la_portada()
+	# --- 5: QUÉ ES EL REPIQUE, con otros derrames y con el cuenco.
+	juega = await _noche_bien({"mejoras.encendidas": "true", "mejoras.cuenco": "true", "ayuda.pausa_explica": "true"})
+	m = inst._reglas.mejoras
+	var fijo := "El repique (el número grande) lo sumas con cada golpe. Al tocar la campana se convierte en vela"
+	for caso: Array in [[0.5, false, "; si pierdes la bola, se va la mitad."], [0.3, false, "; si pierdes la bola, se va una parte."],
+			[1.0, false, "; si pierdes la bola, se va todo."], [0.0, false, "."], [0.0, true, "."], [0.5, true, "; si pierdes la bola, el cuenco te lo guarda."]]:
+		inst._reglas.derrame = caso[0]
+		m.cuenco_lleno = caso[1]
+		var p := await _leer_pausa()
+		var renglones: int = inst._vista._renglones(inst._vista._letra_texto, inst._vista.MED, fijo + str(caso[2]), inst._vista.ANCHO_TEXTO).size()
+		_ok(p.has(fijo + str(caso[2])) and renglones <= 2, "(32) el repique en la pausa con derrame %.1f y cuenco lleno %s (%d renglones): %s" % [caso[0], caso[1], renglones, str(p)])
+	inst._reglas.derrame = 0.5
+	# Con el panel plano de la vela el número más grande es el de sus segundos: ahí no se dice «el número grande».
+	m.cuenco_lleno = false
+	await _ir_a_vista("RASANTE")
+	var plano := await _leer_pausa()
+	_ok(plano.has("El repique lo sumas con cada golpe. Al tocar la campana se convierte en vela; si pierdes la bola, se va la mitad.")
+		and not "\n".join(plano).contains("número grande"), "(32) con el panel plano el repique se explica sin «el número grande»: %s" % str(plano))
+	await _ir_a_vista("SEGUIMIENTO")
+	var de_vuelta := await _leer_pausa()
+	_ok(de_vuelta.has(REPIQUE_ES), "(32) y al volver al candelero, con él: %s" % str(de_vuelta))
+	await _a_la_portada()
+
+func _igual32(tiene: Variant, debe: Variant, que: String) -> void:
+	_ok(str(tiene) == str(debe), "(32) %s: se esperaba %s y salió %s" % [que, str(debe), str(tiene)])
+
+## (31) Una noche como DANIEL desde la portada con las misiones `texto`, que cumple la primera (tres
+## toques, con una hora por medio) y llega al cartel del final con las teclas admitidas.
+func _noche_cumplida(texto: String, cambios: Dictionary) -> void:
+	_escribir_misiones(texto, "misiones.cfg")
+	await _noche_bien(cambios)
+	for _i in 3:
+		await _tocar_en_escena()
+	await _cuadros(3)
+	await _fin_admitido()
+
+## (31) ¿La portada, reteniendo o recién llegada, con el error de las misiones una vez?
+func _portada_sin_misiones() -> bool:
+	return inst._estado == Prueba.Estado.QUIEN and inst._vista._titulo == "UNA NOCHE" and _veces_en_cartel(MISIONES_MAL) == 1
+
+## (31) ¿La portada, con el aviso de los dos ficheros (el error de los números, una vez) y su pie?
+func _portada_sin_nada() -> bool:
+	return inst._estado == Prueba.Estado.QUIEN and inst._error_cfg != "" and _veces_en_cartel(inst._error_cfg) == 1 		and _veces_en_cartel(LAS_DOS_MAL) == 1 and inst._vista._pie == "Corrige los dos ficheros y vuelve a elegir quién juega."
+
+## (31) `misiones.cfg` CAMBIA O SE ESTROPEA CON EL JUEGO ABIERTO, lo que se dice de la próxima noche
+## y las veces que se monta la misión. En su propia carpeta de grabaciones.
+func _el_libro_se_estropea(registro: String) -> void:
+	_registro = registro.path_join("libro_roto")
+	DirAccess.make_dir_recursive_absolute(_registro)
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	inst._dir_registro = _registro
+	inst._reglas.ruta_misiones = _registro.path_join("misiones.cfg")
+	var c := _cfg_libro({"mejoras.encendidas": "false", "libro.facil_tras": "0"})
+	# --- LO QUE ESPERA LA PRÓXIMA NOCHE tras cumplir una: de tres, de dos y de una.
+	await _noche_cumplida(TRES_DE_CERA, c)
+	_igual31(_del_libro(), [TOQUES_CUMPLIDA, "Las otras dos siguen para la próxima noche.", "Cera de esta noche: 4. En total: 4." + CERA_QUE_ES],
+		"cumplida una de tres, siguen las otras dos")
+	await _cuadros(18)
+	await _capturar("t01")
+	await _a_la_portada()
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	await _noche_cumplida(DOS_DE_CERA, c)
+	_igual31(_del_libro(), [TOQUES_CUMPLIDA, "La otra sigue para la próxima noche.", "Cera de esta noche: 4. En total: 4." + CERA_QUE_ES],
+		"cumplida una de dos, sigue la otra")
+	await _cuadros(18)
+	await _capturar("t02")
+	# --- SE ESTROPEA CON EL CARTEL DEL FINAL DELANTE. La ENTER no empieza: lo dice, y espera.
+	var n := _csvs().size()
+	_escribir_misiones(DOS_DE_CERA + "hola\n", "misiones.cfg")
+	await _pulsar(KEY_ENTER)
+	await _cuadros(3)
+	var p := Array(_del_libro())
+	_ok(_sigue_en_el_fin() and _veces_en_cartel(MISIONES_MAL) == 1 and _hay_parrafo("la línea 11, «hola»")
+		and inst._vista._pie == "",
+		"(31) con las misiones estropeadas en el cartel del final, ENTER no empieza y el cartel lo dice: %s" % _foto_cartel())
+	_igual31(p.slice(0, 2), [TOQUES_CUMPLIDA, "Cera de esta noche: 4. En total: 4."], "y ya no promete nada para la próxima noche")
+	await _cuadros(5)
+	await _capturar("t03")
+	await _pulsar(KEY_ENTER)
+	await _cuadros(3)
+	_ok(_sigue_en_el_fin(), "(31) la ENTER seguida no se salta el aviso de las misiones: %s" % _foto_cartel())
+	await _pasar_la_espera()
+	_ok(await _pulsar_y_jugar(KEY_ENTER, 2) > 0 and inst._reglas.libro == null, "(31) leído el aviso, ENTER empieza sin libro: %s" % _foto_cartel())
+	await _a_la_portada()
+	_ok(_portada_sin_misiones() and inst._espera_en == -1, "(31) la portada también lo dice, y ya leído no hace esperar: %s, _espera_en %d" % [_foto_cartel(), inst._espera_en])
+	await _con_una_mejora_ganada()
+	# --- SE ESTROPEA CON LA PORTADA DELANTE (la misma errata, después de estar bien).
+	_escribir_misiones(DOS_DE_CERA, "misiones.cfg")
+	inst._ir_a_quien()
+	await _cuadros(2)
+	var antes := _velas_de_la_sala()
+	n = _csvs().size()
+	_escribir_misiones(DOS_DE_CERA + "hola\n", "misiones.cfg")
+	await _pulsar(KEY_D)
+	await _cuadros(3)
+	_ok(_portada_sin_misiones() and _csvs().size() == n and not _hay_parrafo("DE CERA"),
+		"(31) con las misiones estropeadas en la portada, la D no empieza y la portada lo dice: %s" % _foto_cartel())
+	_igual31([antes, _velas_de_la_sala()], [4, 0], "y se van las velas de la sala, como al llegar con ellas mal")
+	await _cuadros(5)
+	await _capturar("t04")
+	await _pulsar(KEY_D)
+	await _cuadros(3)
+	_ok(_portada_sin_misiones() and _csvs().size() == n, "(31) la D seguida no se salta el aviso de las misiones: %s" % _foto_cartel())
+	await _pasar_la_espera()
+	_ok(await _pulsar_y_jugar(KEY_D, 2) > 0 and inst._reglas.libro == null, "(31) leído el aviso, la D empieza sin libro: %s" % _foto_cartel())
+	await _a_la_portada()
+	# --- Arreglado con el aviso delante: a la primera, y con lo de antes.
+	_escribir_misiones(DOS_DE_CERA, "misiones.cfg")
+	_ok(await _pulsar_y_jugar(KEY_D, 2) > 0 and inst._reglas.libro != null and _velas_de_la_sala() == 4,
+		"(31) arregladas las misiones, la D empieza a la primera, con libro y con las 4 velas: %d velas, %s" % [_velas_de_la_sala(), _foto_cartel()])
+	# --- SE ESTROPEA A MITAD DE LA NOCHE, y se deja.
+	_escribir_misiones(DOS_DE_CERA + "hola\n", "misiones.cfg")
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(18)
+	p = Array(_parrafos())
+	_ok(inst._vista._titulo == "NOCHE A MEDIAS" and not p.has("") and p.has("Cera de esta noche: 0. En total: 4.") and _veces_en_cartel(MISIONES_MAL) == 1,
+		"(31) estropeadas a mitad de noche, el cartel de dejarla lo dice, dice la cera y no tiene huecos: %s" % str(p))
+	await _capturar("t05")
+	await _a_la_portada()
+	_igual31([_portada_sin_misiones(), inst._espera_en], [true, -1], "leído en el cartel de dejarla, la portada ya no hace esperar")
+	# --- Y a mitad de otra que llega al final: la ENTER, ya dicho, empieza a la primera.
+	_escribir_misiones(DOS_DE_CERA, "misiones.cfg")
+	await _noche_bien(c)
+	_escribir_misiones(DOS_DE_CERA + "hola\n", "misiones.cfg")
+	await _fin_admitido()
+	p = _del_libro()
+	_ok(not p.has("") and p.has("Cera de esta noche: 0. En total: 4.") and _veces_en_cartel(MISIONES_MAL) == 1,
+		"(31) estropeadas a mitad de noche, el cartel del final lo dice, dice la cera y no tiene huecos: %s" % str(p))
+	_ok(await _pulsar_y_jugar(KEY_ENTER, 2) > 0 and inst._reglas.libro == null, "(31) dicho ya en el cartel, ENTER empieza a la primera, sin libro: %s" % _foto_cartel())
+	await _a_la_portada()
+	# --- LOS DOS FICHEROS MAL, con la portada delante.
+	_escribir_misiones(DOS_DE_CERA, "misiones.cfg")
+	inst._ir_a_quien()
+	await _cuadros(2)
+	var malo := c.duplicate()
+	malo["vela.inicial"] = "ciento"
+	_escribir_cfg(malo)
+	_escribir_misiones(DOS_DE_CERA + "hola\n", "misiones.cfg")
+	await _pulsar(KEY_D)
+	await _cuadros(18)
+	_ok(_portada_sin_nada(), "(31) con los dos ficheros mal, la portada dice los dos: %s" % _foto_cartel())
+	await _capturar("t06")
+	await _pasar_la_espera()
+	_ok(await _pulsar_y_jugar(KEY_D, 2) > 0 and inst._reglas.libro == null, "(31) y leídos, la D empieza: %s" % _foto_cartel())
+	await _a_la_portada()
+	_ok(_portada_sin_nada(), "(31) al llegar a la portada con los dos mal, también: %s" % _foto_cartel())
+	await _pasar_la_espera()
+	_escribir_cfg(c)
+	await _pulsar(KEY_D)
+	await _cuadros(3)
+	_ok(_portada_sin_misiones() and _hay_parrafo("«hola»"), "(31) arreglados los números, la D enseña entero el error de las misiones: %s" % _foto_cartel())
+	await _a_la_portada()
+	# --- Un error ya leído se olvida en cuanto deja de estar (aquí, apagando el libro una noche).
+	await _pasar_la_espera()
+	_escribir_cfg(_cfg_libro({"mejoras.encendidas": "false", "libro.encendido": "false"}))
+	await _pulsar_y_jugar(KEY_D, 2)
+	_escribir_cfg(c)
+	await _a_la_portada()
+	_igual31([_portada_sin_misiones(), inst._espera_en], [true, Prueba.Estado.QUIEN], "el mismo error, después de no estar, vuelve a hacer esperar")
+	# --- UNA MISIÓN MENOS en el fichero, sin cumplir ninguna: no son «las mismas».
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	_escribir_misiones(TRES_DE_CERA, "misiones.cfg")
+	await _noche_bien(c)
+	inst._libro_lleva["cera"] = 40
+	_escribir_misiones(DOS_DE_CERA, "misiones.cfg")
+	await _fin_admitido()
+	_igual31(_del_libro().slice(1), ["Para la próxima noche siguen: toca la campana 3 veces sin perder la bola; cumple 6 horas.",
+		"Cera de esta noche: 0. En total: 40."], "quitada una misión del fichero se dice cuáles siguen; y con 40 de cera ya no se explica qué es")
+	await _a_la_portada()
+	await _noche_bien(c)
+	inst._libro_lleva["cera"] = 39
+	await _fin_admitido()
+	_igual31(_del_libro().slice(1), ["La próxima noche te esperan las mismas.", "Cera de esta noche: 0. En total: 39." + CERA_QUE_ES], "con 39 de cera todavía se explica")
+	await _a_la_portada()
+	# --- LA MISIÓN DE JUNTO A LA VELA se monta una vez por fotograma, y no se queda vieja.
+	_escribir_misiones(TRES_DE_CERA, "misiones.cfg")
+	_escribir_cfg(c)
+	var k := Contador.new()
+	inst._reglas.libro = k
+	inst._ir_a_quien()
+	await _cuadros(2)
+	await _pulsar_y_jugar(KEY_D, 2)
+	var veces := {}
+	for caso: String in ["jugando", "con un aviso", "en la pausa"]:
+		if caso == "con un aviso":
+			inst._avisos_vela.append({"texto": "+1 DE CERA", "color": Color.WHITE, "t": 0.0})
+		elif caso == "en la pausa":
+			await _pulsar(KEY_P)
+			await _cuadros(3)
+		k.veces = 0
+		await _cuadros(30)
+		veces[caso] = k.veces
+	_dato("(31) veces que se monta la lista de misiones en 30 fotogramas: %s" % str(veces))
+	_ok(inst._reglas.libro == k and veces.values().max() <= 30 and veces["jugando"] > 0,
+		"(31) la misión de junto a la vela se monta una vez por fotograma como mucho: %s en 30" % str(veces))
+	await _pulsar(KEY_P)
+	await _tocar_en_escena()
+	await _cuadros(2)
+	var visto := "(no hay)"
+	if inst.has_method("_letrero_a_la_vista"):
+		visto = str(inst.call("_letrero_a_la_vista").get("nombre"))
+	_igual31([visto, inst._que_letrero().get("nombre")], ["MISIÓN · 1 DE 3", "MISIÓN · 1 DE 3"], "lo que se dibuja va al día tras un toque")
+	await _a_la_portada()
 
 # -------------------------------------------------------------------- la sonda
 
@@ -3123,6 +4909,21 @@ func _correr() -> void:
 	_ok(_csvs() == csv_antes_29, "(29) las grabaciones del bloque se han borrado: quedan %s" % str(_csvs()))
 	_escribir_cfg()
 	inst._ir_a_quien()
+	await _cuadros(2)
+
+	# --- (30) LO QUE SE LEE DE LAS MEJORAS (22-dic). Ocho noches; sus grabaciones se borran
+	# al acabar.
+	var csv_antes_30 := _csvs()
+	await _lo_que_se_lee()
+	await _el_libro()
+	await _lo_que_faltaba()
+	for f in _csvs():
+		if not (f in csv_antes_30):
+			DirAccess.remove_absolute(f)
+	_ok(_csvs() == csv_antes_30, "(30) las grabaciones del bloque se han borrado: quedan %s" % str(_csvs()))
+	_escribir_cfg()
+	inst._ir_a_quien()
+	inst._son.oidos.clear()
 	await _cuadros(2)
 
 	# --- (25) LA GRABACIÓN DE SERIE, COMO ANOCHE. La última columna de cada renglón dice

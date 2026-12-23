@@ -31,9 +31,17 @@ extends RefCounted
 ## CADA BOLA HACE SOMBRA en su luz (`SOMBRA_*`): un círculo blando alrededor de
 ## cada bola apaga el disco, para que la bola se lea encima, también armado.
 ##
+## EL DERRAME (`derrame(perdido)`, con `[sala] derrame_visible = true`; lo mira
+## `mundo_noche.gd`): al perder la bola, chispas de oro que saltan de cada disco,
+## ruedan por el suelo y se van por el hueco entre las palas de su piso; más, y más
+## gordas, cuanto más se pierda. El dibujo del disco no baja: enseña lo llena que está
+## la campana, no lo juntado, y eso no cambia al perder la bola. Las chispas no se crean
+## hasta la primera vez que hacen falta. En la pausa se quedan quietas.
+##
 ## LO QUE SE LE PREGUNTA: `punto_jiron()` y `punto_jiron_otro()` (el del disco de
 ## la otra planta), `visibles()` (cuántos discos se ven),
-## `estado()` (lo que enseña ahora) y `contar()`.
+## `estado()` (lo que enseña ahora), `contar()`, `chispas_vistas()` y
+## `chispas_creadas()` (las del derrame).
 
 const Nucleo := preload("res://cripta3d/mundo_cripta.gd")
 const SOMBREADOR: Shader = preload("res://cripta3d/una_noche/mundo/disco.gdshader")
@@ -124,6 +132,41 @@ const SOMBRA_ALTO := 0.3
 ## sin dibujo (visto en captura); con 1,25 sigue siendo lo que más luce del suelo.
 const TOPE_LUZ := 1.25
 
+## LAS CHISPAS DEL DERRAME. De `CHISPAS_MIN` (se pierde muy poco) a `CHISPAS_MUCHO`
+## (se pierde `DERRAME_MUCHO` o más; en las cuatro noches jugadas, lo más fueron unos
+## 5.000 y lo normal entre 300 y 3.500). `CHISPAS_TOPE`: las que caben en el aire si se
+## pierden dos bolas seguidas.
+const CHISPAS_MIN := 5
+const CHISPAS_MUCHO := 64
+const DERRAME_MUCHO := 4500.0
+const CHISPAS_TOPE := 128
+## Lo que tardan en salir todas (s), y lo que dura cada una de la que sale a la que se va.
+const CHISPA_SALE_S := 0.40
+const CHISPA_VIVE_S := Vector2(0.95, 1.45)
+## El tamaño (ancho y largo, en unidades: 0,01 es un px de mesa) con poco y con mucho.
+const CHISPA_TAM_POCO := Vector2(0.022, 0.050)
+const CHISPA_TAM_MUCHO := Vector2(0.034, 0.085)
+const CHISPA_ENERGIA := 2.6
+## Por dónde se van (px de mesa): el hueco entre las palas y el fondo, en cada piso.
+const HUECO_NAVE := Vector2(200.0, 1222.0)
+const FONDO_NAVE := Vector2(200.0, 1300.0)
+const HUECO_ABSIDE := Vector2(200.0, 528.0)
+const FONDO_ABSIDE := Vector2(200.0, 562.0)
+## Media anchura del chorro al pasar por el hueco (px de mesa), en cada piso.
+const ANCHO_NAVE := 13.0
+const ANCHO_ABSIDE := 9.0
+const SOMBREADOR_CHISPA := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform float energia = 2.6;
+void fragment() {
+	vec2 q = abs(UV - vec2(0.5)) * 2.0;
+	float a = (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
+	ALBEDO = COLOR.rgb * energia;
+	ALPHA = clamp(a * a * COLOR.a, 0.0, 1.0);
+}
+"""
+
 var _mundo: Nucleo
 var _calidad := 0
 var _mat: ShaderMaterial
@@ -144,6 +187,13 @@ var _carga_antes := 0.0
 var _sonando_antes := 0.0
 ## Cuándo empezó la última onda (s de `mundo.tiempo`), para no darla dos veces.
 var _onda_en := -100.0
+## Las chispas del derrame: {t, vive, sale (de −1 a 1 y de −1 a 1, en radios), va, tam}.
+## Las dos plantas enseñan las mismas. `_mm_chispas`: el dibujo de cada planta, vacío
+## hasta el primer derrame.
+var _chispas: Array[Dictionary] = []
+var _mm_chispas: Array[MultiMeshInstance3D] = []
+var _mat_chispa: ShaderMaterial = null
+var _azar := RandomNumberGenerator.new()
 
 func montar(mundo: Node3D) -> void:
 	_mundo = mundo as Nucleo
@@ -218,6 +268,37 @@ func reiniciar() -> void:
 	_rescoldo_propio = 0.0
 	_rescoldo = 0.0
 	_sonando_antes = 0.0
+	_quitar_chispas()
+
+## Se pierde repique (`perdido`, más de cero): sus chispas. Sin disco a la vista no
+## hay de dónde salgan.
+func derrame(perdido: float) -> void:
+	if not _encendido or perdido <= 0.0:
+		return
+	_crear_chispas()
+	var f := _fuerza_derrame(perdido)
+	for _k in cuantas_chispas(perdido):
+		if _chispas.size() >= CHISPAS_TOPE:
+			_chispas.pop_front()
+		# De cualquier sitio del disco (repartidas por su superficie).
+		var ang := _azar.randf_range(0.0, TAU)
+		var de := Vector2.from_angle(ang) * sqrt(_azar.randf_range(0.02, 0.92))
+		_chispas.append({"t": -_azar.randf_range(0.0, CHISPA_SALE_S),
+			"vive": _azar.randf_range(CHISPA_VIVE_S.x, CHISPA_VIVE_S.y),
+			"sale": de, "va": _azar.randf_range(-1.0, 1.0), "bota": _azar.randf_range(0.05, 0.16),
+			"tam": CHISPA_TAM_POCO.lerp(CHISPA_TAM_MUCHO, f) * _azar.randf_range(0.8, 1.2)})
+	_poner_chispas(0.0)
+
+## Cuánto es lo perdido, de 0 a 1 (sube deprisa al principio: entre perder 300 y
+## perder 1.500 se tiene que notar).
+static func _fuerza_derrame(perdido: float) -> float:
+	return pow(clampf(perdido / DERRAME_MUCHO, 0.0, 1.0), 0.7)
+
+## Cuántas chispas echa cada disco al perder `perdido` de repique.
+static func cuantas_chispas(perdido: float) -> int:
+	if perdido <= 0.0:
+		return 0
+	return int(round(lerpf(CHISPAS_MIN, CHISPAS_MUCHO, _fuerza_derrame(perdido))))
 
 # ----------------------------------------------------------------- preguntas
 
@@ -264,7 +345,28 @@ func estado() -> Dictionary:
 
 func contar() -> Dictionary:
 	var n := visibles()
-	return {"mallas": n, "triangulos": n * 2, "llamadas": n}
+	var c := 0
+	for mmi in _mm_chispas:
+		if mmi.visible:
+			c += 1
+	return {"mallas": n + c, "triangulos": n * 2 + c * chispas_vistas() * 2, "llamadas": n + c}
+
+## Cuántas chispas del derrame hay en el aire en cada disco.
+func chispas_vistas() -> int:
+	return _mm_chispas[0].multimesh.visible_instance_count \
+		if not _mm_chispas.is_empty() and _mm_chispas[0].visible else 0
+
+## Los dibujos de las chispas que hay creados: 0 hasta el primer derrame, luego 2.
+func chispas_creadas() -> int:
+	return _mm_chispas.size()
+
+## Dónde están ahora las chispas de una planta (0 la nave, 1 el ábside), en el mundo.
+func sitios_chispas(planta: int) -> PackedVector3Array:
+	var a := PackedVector3Array()
+	for c: Dictionary in _chispas:
+		if float(c["t"]) >= 0.0:
+			a.append(_sitio_chispa(c, planta, float(c["t"]) / float(c["vive"])))
+	return a
 
 # ------------------------------------------------------------------ cada cuadro
 
@@ -291,6 +393,8 @@ func actualizar(delta: float) -> void:
 			mi.visible = si
 		if si:
 			reiniciar()
+		else:
+			_quitar_chispas()
 	if not si:
 		return
 	var carga := _carga_de_la_noche()
@@ -337,6 +441,106 @@ func actualizar(delta: float) -> void:
 		luz = float(_mundo.call("luz_compensada"))
 	_mat.set_shader_parameter("luz", minf(luz, TOPE_LUZ))
 	_pasar_bolas()
+	if not _chispas.is_empty():
+		_mat_chispa.set_shader_parameter("energia", CHISPA_ENERGIA * minf(luz, TOPE_LUZ))
+		var quieto: bool = _mundo.has_method("en_pausa") and bool(_mundo.call("en_pausa"))
+		_poner_chispas(0.0 if quieto else delta)
+
+# -------------------------------------------------------- las chispas del derrame
+
+func _crear_chispas() -> void:
+	if not _mm_chispas.is_empty():
+		return
+	_azar.randomize()
+	var sh := Shader.new()
+	sh.code = SOMBREADOR_CHISPA
+	_mat_chispa = ShaderMaterial.new()
+	_mat_chispa.shader = sh
+	_mat_chispa.set_shader_parameter("energia", CHISPA_ENERGIA)
+	for nombre: String in ["DerrameNave", "DerrameAbside"]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		mm.mesh = q
+		mm.instance_count = CHISPAS_TOPE
+		mm.visible_instance_count = 0
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = nombre
+		mmi.multimesh = mm
+		mmi.material_override = _mat_chispa
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.layers = Nucleo.CAPA_SIN_REFLEJO
+		# La mesa entera: las chispas se mueven y la caja no se vuelve a calcular.
+		mmi.custom_aabb = AABB(Vector3(0.0, -0.5, 0.0), Vector3(4.0, 2.0, 13.5))
+		mmi.visible = false
+		_mundo.add_child(mmi)
+		_mm_chispas.append(mmi)
+
+func _quitar_chispas() -> void:
+	_chispas.clear()
+	for mmi in _mm_chispas:
+		mmi.visible = false
+		mmi.multimesh.visible_instance_count = 0
+
+## Avanza las chispas y las dibuja en las dos plantas.
+func _poner_chispas(delta: float) -> void:
+	var quedan: Array[Dictionary] = []
+	for c: Dictionary in _chispas:
+		c["t"] = float(c["t"]) + delta
+		if float(c["t"]) < float(c["vive"]):
+			quedan.append(c)
+	_chispas = quedan
+	var cam: Camera3D = _mundo.get_viewport().get_camera_3d() if _mundo.is_inside_tree() else null
+	for planta in _mm_chispas.size():
+		var mm := _mm_chispas[planta].multimesh
+		var n := 0
+		for c: Dictionary in _chispas:
+			if float(c["t"]) < 0.0:
+				continue
+			var u := float(c["t"]) / float(c["vive"])
+			var p := _sitio_chispa(c, planta, u)
+			var v := _sitio_chispa(c, planta, minf(u + 0.02, 1.02)) - p
+			var y := v.normalized() if v.length() > 1.0e-5 else Vector3.BACK
+			# De cara a la cámara, estirada hacia donde va.
+			var z := (cam.global_position - p).normalized() if cam != null else Vector3.UP
+			var x := y.cross(z)
+			x = x.normalized() if x.length() > 1.0e-3 else Vector3.RIGHT
+			z = x.cross(y).normalized()
+			var tam: Vector2 = c["tam"]
+			if planta == 1:
+				tam *= 0.8
+			mm.set_instance_transform(n, Transform3D(Basis(x * tam.x, y * tam.y * lerpf(0.7, 1.6, u), z), p))
+			# De oro claro a ascua, y se apaga al llegar al fondo.
+			var color := Paleta.ORO_CLARO.lerp(Paleta.NARANJA, u * u).srgb_to_linear()
+			color.a = smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.78, 1.0, u))
+			mm.set_instance_color(n, color)
+			n += 1
+		mm.visible_instance_count = n
+		_mm_chispas[planta].visible = n > 0
+
+## Por dónde va una chispa cuando lleva `u` (0 a 1) de su vida: salta del disco, y
+## acelera hacia el hueco entre las palas y el fondo, como lo que rueda cuesta abajo.
+func _sitio_chispa(c: Dictionary, planta: int, u: float) -> Vector3:
+	var centro := CENTRO_NAVE if planta == 0 else CENTRO_ABSIDE
+	var radio := RADIO_NAVE if planta == 0 else RADIO_ABSIDE
+	var hueco := HUECO_NAVE if planta == 0 else HUECO_ABSIDE
+	var fondo := FONDO_NAVE if planta == 0 else FONDO_ABSIDE
+	var ancho := ANCHO_NAVE if planta == 0 else ANCHO_ABSIDE
+	var va := float(c["va"])
+	var p0: Vector2 = centro + (c["sale"] as Vector2) * radio
+	var p1 := hueco + Vector2(va * ancho, 0.0)
+	var p2 := fondo + Vector2(va * ancho * 0.7, 0.0)
+	var s := pow(maxf(u, 0.0), 1.7)
+	var p := p0.lerp(p1, s).lerp(p1.lerp(p2, s), s)
+	# El salto de salida, y un segundo bote más bajo.
+	var alto := 0.0
+	if u < 0.35:
+		alto = float(c["bota"]) * 4.0 * (u / 0.35) * (1.0 - u / 0.35)
+	elif u < 0.60:
+		alto = float(c["bota"]) * 1.4 * ((u - 0.35) / 0.25) * (1.0 - (u - 0.35) / 0.25)
+	return Vector3(p.x * Nucleo.E, _mundo.altura_en(p0) + ALTO_SUELO + 0.02 + alto, p.y * Nucleo.E)
 
 ## Dónde están las bolas (hasta cuatro) para su sombra en la luz del disco: x y z
 ## del mundo y la fuerza, que se apaga al subir del suelo (como la sombra de

@@ -32,7 +32,7 @@ extends SceneTree
 ##                     todas sus noches juntas (una noche repetida cuenta una vez)
 ##   --con-mejora=M    SOLO DE ESTA SONDA (no es una opción del juego ni va a
 ##                     numeros.cfg): con `[mejoras] encendidas = true`, la mejora M
-##                     (braseros, lapidas o vela) se lleva puesta desde el primer
+##                     (una de `MejorasNoche.MEJORAS`) se lleva puesta desde el primer
 ##                     segundo de cada noche y NO hay ofertas. Sirve para medir lo que
 ##                     da cada mejora por separado, sin lo que cuesta coger su sitio.
 ##                     El resumen lo dice.
@@ -40,11 +40,24 @@ extends SceneTree
 ##                     compara la cuenta de lápidas tumbadas de las reglas con las que
 ##                     la mesa tiene tumbadas en ese banco, y dice los desajustes
 ##
+## EL LIBRO: con `[libro] encendido = true` en el fichero de `--numeros=`, cada noche se
+## juega con él (los jugadores no apuntan a ninguna misión: cumplen lo que cae sin querer) y
+## dice qué misiones tenía a la vista, cuál cumplió y en qué segundo, hasta dónde llegó en las
+## otras y la cera; y el resumen, cuántas noches cumplen cada una y la cera que da la noche
+## entera contra cortarla antes. Cada noche empieza IGUAL (no se acumula de una a otra), con:
+##   --misiones=RUTA   otra lista de misiones (`misiones.cfg` del repo)
+##   --cumplidas=A+B   esas misiones ya cumplidas, con sus mejoras abiertas
+##   --faciles=A+B     esas, en su versión fácil (con `facil_tras` a 1 o más)
+## Se cobra UNA por noche, y cobrada una las demás se paran: para saber cuántas noches cumplen
+## UNA misión, `a_la_vista = 1` y las otras en `--cumplidas=`.
+##
 ## LAS MEJORAS: con `[mejoras] encendidas = true` en el fichero de `--numeros=`, cada
 ## noche apunta además cuándo se abrió la primera oferta y qué mejoras se cogieron, en
 ## qué sitio y cuándo, y el resumen dice quién se lleva la primera, cuándo y cuántas
 ## noches la cogen antes de 2 minutos. Para medir una mejora sola, las líneas
-## `braseros`, `lapidas` y `vela` de ese fichero. Los jugadores NO apuntan a lo
+## `braseros`, `lapidas`, `vela`, `cuenco`, `fuelle`, `pabilo` y `tres_golpes` de ese
+## fichero. Con el pabilo cogido, la noche dice además cuántos segundos guardó la vela y
+## cuántas entradas cortó el tope (tienen que ser 0). Los jugadores NO apuntan a lo
 ## encendido: lo que se coge es lo que cae sin querer. Con ellas apagadas, las líneas
 ## de cada noche y el resumen son los de siempre.
 ##
@@ -55,6 +68,7 @@ extends SceneTree
 const MesaGrande := preload("res://cripta3d/grande/mesa_grande.gd")
 const ReglasNoche := preload("res://cripta3d/una_noche/reglas_noche.gd")
 const Numeros := preload("res://cripta3d/una_noche/numeros.gd")
+const MejorasNoche := preload("res://cripta3d/una_noche/mejoras_noche.gd")
 
 ## El tic de la escena (`physics_ticks_per_second` = 120).
 const DT := 1.0 / 120.0
@@ -69,6 +83,8 @@ const OBJ_DURA := [5.0, 9.0]        # mediana de la noche, min (torpe y bolas de
 const OBJ_HORA1_MIN := 60.0         # % que cumple la hora 1, como poco (torpe y bolas de Daniel)
 const OBJ_MISMO_MAX := 25.0         # % de toques dados por el raíl que la armó, como mucho
 const OBJ_RAIL_MAX := 40.0          # % de los toques de un solo raíl, como mucho
+## Los minutos a los que el resumen corta la noche para contar la cera (con el libro).
+const CORTES_CERA := [2.0, 3.0, 5.0, 8.0]
 
 func _init() -> void:
 	var noches := 40
@@ -82,6 +98,9 @@ func _init() -> void:
 	var resumir := ""
 	var con_mejora := ""
 	var vigilar := false
+	var misiones := ReglasNoche.LibroNoche.RUTA_POR_DEFECTO
+	var cumplidas := PackedStringArray()
+	var faciles := PackedStringArray()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--noches="):
 			noches = maxi(int(arg.trim_prefix("--noches=")), 0)
@@ -105,6 +124,12 @@ func _init() -> void:
 			con_mejora = arg.trim_prefix("--con-mejora=")
 		elif arg == "--vigilar-lapidas":
 			vigilar = true
+		elif arg.begins_with("--misiones="):
+			misiones = arg.trim_prefix("--misiones=")
+		elif arg.begins_with("--cumplidas="):
+			cumplidas = arg.trim_prefix("--cumplidas=").split("+", false)
+		elif arg.begins_with("--faciles="):
+			faciles = arg.trim_prefix("--faciles=").split("+", false)
 
 	if resumir != "":
 		var juntas := leer_datos(resumir)
@@ -124,14 +149,21 @@ func _init() -> void:
 			return
 		que = "números %s · huella %s" % [ruta, n.huella()]
 	var encendidas := n != null and bool(n.dame("mejoras", "encendidas", false))
-	if con_mejora != "" and (not encendidas or not (con_mejora in ["braseros", "lapidas", "vela"])):
-		print("NO SE PUEDE: --con-mejora=%s pide `[mejoras] encendidas = true` en los números y una de braseros, lapidas o vela" % con_mejora)
+	if con_mejora != "" and (not encendidas or not (con_mejora in MejorasNoche.MEJORAS)):
+		print("NO SE PUEDE: --con-mejora=%s pide `[mejoras] encendidas = true` en los números y una de %s" % [
+			con_mejora, ", ".join(PackedStringArray(MejorasNoche.MEJORAS))])
 		quit()
 		return
 	if vigilar and not encendidas:
 		print("NO SE PUEDE: --vigilar-lapidas pide `[mejoras] encendidas = true` en los números")
 		quit()
 		return
+	var libro := _libro_de(n, misiones, cumplidas, faciles)
+	if libro.has("error"):
+		print("NO SE PUEDE: ", libro["error"])
+		quit()
+		return
+	que += str(libro.get("dice", ""))
 	if con_mejora != "":
 		que += " · con la mejora %s PUESTA desde el primer segundo, sin ofertas (opción de la sonda)" % con_mejora
 	print("== NOCHES · %d desde la %d · %s · acierto %s · tope %s min · %d hilos ==" % [
@@ -143,7 +175,7 @@ func _init() -> void:
 		var lanzados: Array[Thread] = []
 		for j in mini(hilos, noches - i):
 			var hilo := Thread.new()
-			hilo.start(_una_noche.bind(desde + i + j, acierto, tope_min, n, con_mejora, vigilar))
+			hilo.start(_una_noche.bind(desde + i + j, acierto, tope_min, n, con_mejora, vigilar, libro))
 			lanzados.append(hilo)
 		for hilo in lanzados:
 			var r: Dictionary = hilo.wait_to_finish()
@@ -163,13 +195,15 @@ func _init() -> void:
 # ===================================================================== una noche
 
 func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora: String = "",
-		vigilar: bool = false) -> Dictionary:
+		vigilar: bool = false, libro: Dictionary = {}) -> Dictionary:
 	var mesa: MesaGrande = MesaGrande.new()
 	mesa.campana_nueva = true
 	mesa.rng.seed = 7 + 100 * k
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11 + 100 * k
 	var reglas: ReglasNoche = ReglasNoche.new()
+	if libro.has("misiones"):
+		reglas.ruta_misiones = libro["misiones"]
 	if n != null:
 		reglas.aplicar(n)
 	var nombres: Array[String] = []
@@ -209,10 +243,23 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora:
 	var apunte := {}
 	if reglas.mejoras != null:
 		apunte = {"ofertas": [], "mejoras": []}
+		reglas.mejoras.mejora_actua.connect(func(m: String, cuanto: float) -> void:
+			var a: Dictionary = apunte.get_or_add("actua", {})
+			var s: Array = a.get_or_add(m, [0, 0.0])
+			s[0] += 1
+			s[1] += cuanto)
 		reglas.mejoras.oferta_abierta.connect(func(_num: int) -> void:
 			apunte["ofertas"].append(float(reglas.reloj)))
 		reglas.mejoras.mejora_cogida.connect(func(m: String, sitio: String) -> void:
 			apunte["mejoras"].append([m, sitio, float(reglas.reloj)]))
+	# EL LIBRO, solo encendido: la misión cobrada y cada cera, con su segundo.
+	if reglas.libro != null:
+		apunte["libro"] = {"ini": str(libro.get("ini", "")), "cumplida": "", "version": "", "premio": "", "t": -1.0, "ceras": []}
+		reglas.libro.mision_cumplida.connect(func(id: String, version: String, premio: String) -> void:
+			(apunte["libro"] as Dictionary).merge({"cumplida": id, "version": version, "premio": premio,
+				"t": float(reglas.reloj)}, true))
+		reglas.libro.cera_ganada.connect(func(cuanta: int, de: String) -> void:
+			apunte["libro"]["ceras"].append([float(reglas.reloj), cuanta, de]))
 	# `--vigilar-lapidas`: después de que las reglas cuenten el golpe (se conecta
 	# después), su cuenta de tumbadas contra la mesa. Tras la fila, las reglas ya están
 	# a cero y la mesa la tiene entera abajo medio segundo: ahí se mira que estén a cero.
@@ -264,11 +311,12 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora:
 	mesa.reiniciar_carga()
 	mesa.nueva_bola()
 	reglas.reiniciar()
+	reglas.empezar_con(libro.get("estado", {}))
 	if con_mejora != "" and reglas.mejoras != null:
 		# `--con-mejora`: la lleva desde el primer segundo y no se ofrece ninguna.
-		for m: String in ["braseros", "lapidas", "vela"]:
+		for m: String in MejorasNoche.MEJORAS:
 			reglas.mejoras.ofrecer[m] = false
-		reglas.mejoras.cogidas.append(con_mejora)
+		reglas.mejoras.poner(con_mejora)
 		apunte["con_mejora"] = con_mejora
 	if vigilar:
 		apunte["vigilar"] = vig
@@ -350,8 +398,45 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora:
 				t_fuera += dt
 				if mesa.zona_de(bp.pos) == "abside":
 					t_abside += dt
+	reglas.dejar()   # cortada al tope: el libro se cierra como al dejarla (acabada, ya lo está)
 	return resultado(k, reglas, t_fuera, t_abside, not reglas.terminada, tope_min, segundos,
 		horas_toque, apunte)
+
+## Lo que hace falta para jugar con el libro: {"misiones", "estado", "ini", "dice"}; vacío si
+## está apagado en los números; {"error"} si no se puede.
+static func _libro_de(n: Numeros, misiones: String, cumplidas: PackedStringArray, faciles: PackedStringArray) -> Dictionary:
+	if n == null or not bool(n.dame("libro", "encendido", false)):
+		if not cumplidas.is_empty() or not faciles.is_empty():
+			return {"error": "--cumplidas= y --faciles= piden `[libro] encendido = true` en los números"}
+		return {}
+	var r := ReglasNoche.new()
+	r.ruta_misiones = misiones
+	r.aplicar(n)
+	if r.libro == null:
+		return {"error": r.libro_error}
+	var de_mision := {}
+	for m: Dictionary in r.libro.misiones:
+		de_mision[m["id"]] = m["premio"]
+	for id in cumplidas + faciles:
+		if not de_mision.has(id):
+			return {"error": "no hay ninguna misión «%s». Las que hay: %s" % [id, ", ".join(PackedStringArray(de_mision.keys()))]}
+	if not faciles.is_empty() and r.libro.facil_tras < 1:
+		return {"error": "--faciles= pide `[libro] facil_tras` a 1 o más"}
+	var abiertas: Array = []
+	for id in cumplidas:
+		if str(de_mision[id]).begins_with("mejora:"):
+			abiertas.append(str(de_mision[id]).trim_prefix("mejora:"))
+	var fallos := {}
+	for id in faciles:
+		fallos[id] = r.libro.facil_tras
+	r.empezar_con({"cumplidas": Array(cumplidas), "abiertas": abiertas, "fallos": fallos})
+	# Lo que distingue unas noches de otras al juntarlas: cómo empieza el libro (las misiones
+	# a la vista con lo que piden, y las mejoras cerradas).
+	var ini := PackedStringArray()
+	for x: Array in r.renglones_ini():
+		ini.append(" ".join(PackedStringArray(x.map(func(v: Variant) -> String: return str(v)))).strip_edges())
+	return {"misiones": misiones, "estado": {"cumplidas": Array(cumplidas), "abiertas": abiertas, "fallos": fallos},
+		"ini": " | ".join(ini), "dice": " · con el LIBRO de %s · cada noche empieza con: %s" % [misiones, " | ".join(ini)]}
 
 ## `prueba.gd:_bola_en_saque`.
 static func _bola_en_saque(mesa: MesaGrande) -> bool:
@@ -393,6 +478,17 @@ static func resultado(k: int, reglas: ReglasNoche, t_fuera: float, t_abside: flo
 		r["t_oferta1"] = float(of[0]) if not of.is_empty() else -1.0
 		r["ofertas"] = of.duplicate()
 		r["mejoras"] = (apunte["mejoras"] as Array).duplicate(true)
+		r["actua"] = (apunte.get("actua", {}) as Dictionary).duplicate(true)
+		if reglas.mejoras != null and reglas.mejoras.tiene("pabilo"):
+			r["pabilo_s"] = float(reglas.mejoras.pabilo_ahorrado)
+			r["pabilo_topes"] = int(reglas.mejoras.pabilo_topes)
+	if apunte.has("libro") and reglas.libro != null:
+		var li: Dictionary = (apunte["libro"] as Dictionary).duplicate(true)
+		li["cera"] = int(reglas.libro.cera_noche)
+		li["vistas"] = []
+		for v: Dictionary in reglas.libro.a_la_vista():
+			li["vistas"].append([v["id"], v["mejor"], v["pide"], v["facil"]])
+		r["libro"] = li
 	if apunte.has("con_mejora"):
 		r["con_mejora"] = str(apunte["con_mejora"])
 	if apunte.has("vigilar"):
@@ -438,6 +534,17 @@ static func linea_noche(r: Dictionary) -> String:
 			", ".join(cog) if not cog.is_empty() else "ninguna cogida"]
 		if r.has("con_mejora"):
 			txt += " (PUESTA desde el principio: %s)" % str(r["con_mejora"])
+		if r.has("pabilo_s"):
+			txt += " · el PABILO guardó %.1f s de vela%s" % [float(r["pabilo_s"]),
+				(" · OJO: %d entradas cortadas por el tope" % int(r["pabilo_topes"])) if int(r["pabilo_topes"]) > 0 else ""]
+	if r.has("libro"):
+		var li: Dictionary = r["libro"]
+		var vs := PackedStringArray()
+		for v: Array in li["vistas"]:
+			vs.append("%s%s %d/%d" % [str(v[0]), " (fácil)" if bool(v[3]) else "", int(v[1]), int(v[2])])
+		txt += " · LIBRO: %s · %s · cera %d" % [", ".join(vs) if not vs.is_empty() else "ninguna misión a la vista",
+			("cumple %s a los %.1f s (%s)" % [str(li["cumplida"]), float(li["t"]), str(li["premio"])]) if str(li["cumplida"]) != "" \
+			else "no cumple ninguna", int(li["cera"])]
 	if r.has("lapidas_mirados"):
 		txt += " · LÁPIDAS reglas/mesa: %d golpes mirados, %d desajustes%s" % [int(r["lapidas_mirados"]),
 			int(r["lapidas_mal"]), (" (" + str(r["lapidas_ej"]) + ")") if int(r["lapidas_mal"]) > 0 else ""]
@@ -567,6 +674,8 @@ static func resumen(res: Array) -> PackedStringArray:
 	# --- las mejoras (solo si las noches las traen: con ellas encendidas)
 	for linea in _resumen_mejoras(res):
 		L.append(linea)
+	for linea in _resumen_libro(res):
+		L.append(linea)
 	# --- los objetivos del contrato (apartado 8), uno por uno
 	var med := _q(dur, 0.5)
 	var p_alba := 100.0 * albas / fn
@@ -668,12 +777,90 @@ static func _resumen_mejoras(res: Array) -> PackedStringArray:
 	for s in todas_sitio:
 		tot += int(todas_sitio[s])
 	L.append("    todas las cogidas por sitio: %s" % reparto.call(todas_sitio, tot))
+	# Con alguna de las cuatro de aparte, un sitio da más de una: se dice también por mejora,
+	# y cuántas veces ha hecho algo cada una. Sin ellas, nada nuevo.
+	var por_mejora := {}
+	var veces := {}
+	var hay_aparte := false
+	for r: Dictionary in res:
+		for x: Array in r.get("mejoras", []):
+			por_mejora[str(x[0])] = int(por_mejora.get(str(x[0]), 0)) + 1
+			hay_aparte = hay_aparte or not (str(x[0]) in ["braseros", "lapidas", "vela"])
+		hay_aparte = hay_aparte or not (str(r.get("con_mejora", "vela")) in ["braseros", "lapidas", "vela"])
+		var ac: Dictionary = r.get("actua", {})
+		for m: String in ac:
+			veces[m] = int(veces.get(m, 0)) + int(ac[m][0])
+	if hay_aparte:
+		L.append("    todas las cogidas por mejora: %s" % reparto.call(por_mejora, tot))
+		var pv := PackedStringArray()
+		for m: String in MejorasNoche.MEJORAS:
+			if veces.has(m):
+				pv.append("%s %d" % [m, int(veces[m])])
+		L.append("    veces que ha hecho algo cada una: %s" % " · ".join(pv))
 	var cu := PackedStringArray()
 	var cks := cuantas.keys()
 	cks.sort()
 	for c in cks:
 		cu.append("%d cogidas: %d noches" % [int(c), int(cuantas[c])])
 	L.append("    mejoras por noche: %s" % " · ".join(cu))
+	return L
+
+## Las líneas del libro: por misión, cuántas de las noches que la tenían a la vista la
+## cumplen, cuándo, y hasta dónde llegan; y la cera de la noche entera contra la de esas
+## mismas noches cortadas antes (la que acaba antes del corte cuenta con lo que duró).
+## Vacío si ninguna noche trae libro.
+static func _resumen_libro(res: Array) -> PackedStringArray:
+	var L := PackedStringArray()
+	var con := 0
+	var alguna := 0
+	var por := {}            # misión -> {"n", "si", "t", "mejor", "pide"}
+	var ceras: Array = []
+	var minutos := 0.0
+	var de_corte := {}       # minuto -> [cera, minutos jugados]
+	for c: float in CORTES_CERA:
+		de_corte[c] = [0, 0.0]
+	for r: Dictionary in res:
+		if not r.has("libro"):
+			continue
+		con += 1
+		var li: Dictionary = r["libro"]
+		var dur := float(r["dur"]) / 60.0
+		minutos += dur
+		ceras.append(int(li["cera"]))
+		alguna += 1 if str(li["cumplida"]) != "" else 0
+		for v: Array in li["vistas"]:
+			var clave := str(v[0]) + (" (fácil)" if bool(v[3]) else "")
+			var p: Dictionary = por.get_or_add(clave, {"n": 0, "si": 0, "t": [], "mejor": [], "pide": int(v[2])})
+			p["n"] += 1
+			p["mejor"].append(int(v[1]))
+			if str(v[0]) == str(li["cumplida"]):
+				p["si"] += 1
+				p["t"].append(float(li["t"]))
+		for c: float in CORTES_CERA:
+			de_corte[c][1] += minf(dur, c)
+			for x: Array in li["ceras"]:
+				if float(x[0]) <= c * 60.0:
+					de_corte[c][0] += int(x[1])
+	if con == 0:
+		return L
+	var suma := 0
+	for x: int in ceras:
+		suma += x
+	L.append("  LIBRO (%d noches con él; una misión por noche como mucho): cumplen alguna %d (%.0f %%)" % [con, alguna,
+		100.0 * float(alguna) / float(con)])
+	for clave: String in por:
+		var p: Dictionary = por[clave]
+		L.append("    %s: a la vista en %d, la cumplen %d (%.0f %%)%s · lo más que llegan, de %d (p10 · mediana · p90): %s · %s · %s" % [
+			clave, p["n"], p["si"], 100.0 * float(p["si"]) / float(p["n"]),
+			(" · a los %.0f s (mediana)" % _q(p["t"], 0.5)) if int(p["si"]) > 0 else "", p["pide"],
+			_txt(_q(p["mejor"], 0.1)), _txt(_q(p["mejor"], 0.5)), _txt(_q(p["mejor"], 0.9))])
+	L.append("    cera por noche (p10 · mediana · p90): %s · %s · %s · de media %.1f, %.2f por minuto jugado" % [
+		_txt(_q(ceras, 0.1)), _txt(_q(ceras, 0.5)), _txt(_q(ceras, 0.9)), float(suma) / float(con), float(suma) / maxf(minutos, 0.001)])
+	var cortes := PackedStringArray()
+	for c: float in CORTES_CERA:
+		cortes.append("a los %s min, %.1f (%.2f por minuto)" % [_txt(c), float(de_corte[c][0]) / float(con),
+			float(de_corte[c][0]) / maxf(float(de_corte[c][1]), 0.001)])
+	L.append("    cera de media si se corta la noche: %s" % " · ".join(cortes))
 	return L
 
 static func _dentro(si: bool) -> String:
@@ -713,8 +900,10 @@ static func leer_datos(rutas: String) -> Array:
 			var r: Dictionary = v
 			# `con_mejora` entra en la clave: la misma noche con una mejora PUESTA (opción
 			# --con-mejora) es otra medida y no pisa a la normal ni a la de otra mejora.
-			var clave := "%s|%s|%s|%s|%s" % [str(r.get("k", "")), str(r.get("acierto", "")),
-				str(r.get("huella", "")), str(r.get("fuente", "")), str(r.get("con_mejora", ""))]
+			# Y cómo empieza el libro: la misma noche con otras misiones a la vista es otra medida.
+			var clave := "%s|%s|%s|%s|%s|%s" % [str(r.get("k", "")), str(r.get("acierto", "")),
+				str(r.get("huella", "")), str(r.get("fuente", "")), str(r.get("con_mejora", "")),
+				str((r.get("libro", {}) as Dictionary).get("ini", ""))]
 			if not por_clave.has(clave):
 				orden.append(clave)
 			por_clave[clave] = r

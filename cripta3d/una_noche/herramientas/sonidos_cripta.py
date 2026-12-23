@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Los sonidos nuevos de la cripta, pasos 2 y 4 de la propuesta de sonido, por síntesis.
+Los sonidos nuevos de la cripta, pasos 2 y 4 de la propuesta de sonido, por síntesis, y los de las
+mejoras (paso 5, 22-dic).
 (Hermano de `sonidos_noche.py`: misma forma y mismas opciones. NADIE HA OÍDO ESTO.)
 
 Uso (desde C:\\dev\\tilt-os-3d):
@@ -18,7 +19,8 @@ importada: sin importar, el juego sigue oyendo el sonido viejo).
 
 QUÉ GENERA. En `cripta3d/una_noche/sonido/` SOLO lo que el juego usa: los sonidos de los pasos
 de `PASOS_EN_EL_JUEGO` (el 2: la campana y la vela; y, desde el paso 4 del 11-dic, el 4: la mesa
-y la sala, que suenan con `[sonido] mesa_cripta`). Las alternativas (el otro borrador de los «A y C») solo salen
+y la sala, que suenan con `[sonido] mesa_cripta`; y, desde el 22-dic, el 5: las mejoras, que suenan
+con `[sonido] mejoras`). Las alternativas (el otro borrador de los «A y C») solo salen
 con `--alternativas=RUTA`, y a una carpeta fuera del repo.
 
 Salida: <salida>/*.wav, 44100 Hz, mono, 16 bits, pico a -3 dBFS (como los once de la demo:
@@ -76,6 +78,12 @@ Lo que SÍ cambia respecto a los borradores (todo declarado):
      borrador A (3, 6 y 8 granos): el borrador oído tenía 12 y 48, y 6. Los otros tamaños salen
      de la misma función con otro número y su propia semilla.
 
+LOS DE LAS MEJORAS (paso 5, 22-dic). Son la excepción a lo de arriba: NO salen de ningún
+borrador, porque ninguno los tenía. Están compuestos aquí con las piezas de los dos borradores
+(la piedra, el hierro, el bronce, el cascabel, la soga, la sala de cripta) y nadie los ha oído
+todavía. Suenan solo con `[sonido] mejoras = true`. Qué dice cada uno está en su función
+(`sm_…`), y su volumen, en `AJUSTES_MEJORAS` de `sonido_noche.gd`.
+
 La campanilla de «lista» (la esquila de hoy) NO se genera aquí: la propuesta la reutiliza.
 Lo que no tiene borrador (el sonido de «tapado» para túneles, el de rodar…) no se inventa.
 
@@ -107,8 +115,9 @@ AQUI = Path(__file__).resolve().parent
 REPO = AQUI.parents[2]
 SALIDA = AQUI.parent / "sonido"
 ## Los pasos cuyos sonidos usa el juego hoy: solo esos se generan en `sonido/` (un wav que el
-## juego no pide no va al repo). El 4 (la mesa y la sala) entró el 11-dic, con `mesa_cripta`.
-PASOS_EN_EL_JUEGO = (2, 4)
+## juego no pide no va al repo). El 4 (la mesa y la sala) entró el 11-dic, con `mesa_cripta`; el 5
+## (las mejoras), el 22-dic, con `[sonido] mejoras`.
+PASOS_EN_EL_JUEGO = (2, 4, 5)
 CASCABEL_2 = Path("C:/dev/tilt-os-3d/assets/sonido_pruebas/cascabel_2.wav")
 
 PICO_ENTERO = 23190          # un entero por debajo de 10^(-3/20) · 32767: el pico queda a -3 dBFS o menos
@@ -859,6 +868,194 @@ def llama(n, nombre="llama", por_s=5.0, rms_db=-38.0, temblor=0.0):
     return estereo(y, 0.36)       # un poco a la izquierda: donde esta dibujado el candelero
 
 # ======================================================================================
+# PASO 5: LOS SONIDOS DE LAS MEJORAS (22-dic). Compuestos aquí con las piezas de los borradores.
+# Cada uno recibe su generador de azar y devuelve la onda SIN sala (la sala la pone `_m`).
+# ======================================================================================
+
+FAS6 = 1479.98
+
+
+def _golpe_modos(rng, dur, lista, chasq=0.4, lo=1500, hi=6000):
+    """Un golpe seco: modos que se apagan y un chasquido encima."""
+    y = modos(dur, lista)
+    sumar(y, _chasq(rng, 0.0015, lo, hi), 0.0, chasq)
+    return y
+
+
+def sm_oferta(rng):
+    """SE ENCIENDEN LOS SITIOS: avisa y llama. Tres llamas que prenden una tras otra, cada una con
+    su nota de bronce blando (re, sol, la: se queda abierto, no acaba), y la última repetida, flojo."""
+    y = np.zeros(int(1.35 * FS))
+    for inicio, f, g in ((0.0, RE5, 0.8), (0.17, SOL5, 0.9), (0.34, LA5, 1.0), (0.72, LA5, 0.5)):
+        nota = parciales(f, ESQUILA[:3], 0.60, 0.16, rng, bate=0.004, pot=0.6)
+        nota *= np.clip(tt(0.60) / 0.010, 0, 1)                      # sin golpe: aparece
+        poner(y, nota, inicio, g)
+        t = tt(0.30)
+        llama_ = ruido_a(rng, len(t), 500, 2600) * (1 - np.exp(-t / 0.025)) * np.exp(-t / 0.07)
+        poner(y, llama_, inicio, 0.45 * g)
+    return y
+
+
+def sm_mejora(rng):
+    """SE COGE UNA MEJORA: algo que se gana y se queda. Un cierre de hierro sobre piedra y, encima,
+    un acorde mayor de bronce que se abre deprisa (re, la, re, fa sostenido), con cascabel arriba."""
+    y = np.zeros(int(1.30 * FS))
+    poner(y, sa_lapida(rng, 0.9), 0.0, 0.7)
+    poner(y, sa_escudo(rng), 0.03, 0.35)
+    for inicio, f, g in ((0.07, RE5, 0.9), (0.14, LA5, 0.9), (0.21, RE6, 1.0), (0.30, FAS6, 0.8)):
+        poner(y, parciales(f, ESQUILA[:3], 0.95, 0.26, rng, bate=0.003, pot=0.5), inicio, g)
+    for k in range(6):
+        poner(y, sa_grano(rng.uniform(2700, 3500), rng), 0.34 + 0.055 * k, 0.30 * 0.85 ** k)
+    return y
+
+
+def sm_brasero(rng):
+    """UN BRASERO SEGUIDO: el hierro del brasero, pero que canta (la4), para que se oiga que sube.
+    Es UN golpe: el juego lo sube de tono con cada brasero seguido, hasta el décimo."""
+    y = parciales(LA4, [(1.0, 1.0), (2.02, 0.45), (3.4, 0.20), (4.6, 0.10)], 0.45, 0.12, rng, bate=0.005, pot=0.6)
+    t = tt(0.45)
+    y += 0.35 * ruido_a(rng, len(t), 600, 3500) * np.exp(-t / 0.004)
+    for _ in range(3):
+        i = int(rng.uniform(0.015, 0.10) * FS)
+        k = int(rng.uniform(0.001, 0.003) * FS)
+        y[i:i + k] += 0.18 * ruido_a(rng, k, 4000, 9000) * np.exp(-np.arange(k) / (k * 0.4))
+    return y
+
+
+def sm_huesos(rng):
+    """LA FILA DE LÁPIDAS ENTERA: huesos secos que caen sobre la losa, primero sueltos, luego a
+    puñados, y uno que rueda al final. Hueco y sin nota: ni piedra ni bronce."""
+    y = np.zeros(int(1.05 * FS))
+    tiempos = [0.0, 0.09, 0.15, 0.19, 0.22, 0.26, 0.29, 0.34, 0.41, 0.50, 0.63, 0.70, 0.75, 0.785]
+    for k, inicio in enumerate(tiempos):
+        f = rng.uniform(620, 1350) * (1.0 if k < 10 else 1.15)
+        hueso = _golpe_modos(rng, 0.07, [(f, 0.011, 1.0), (f * 1.62, 0.007, 0.65), (f * 2.74, 0.004, 0.4)], 0.5, 1200, 5000)
+        g = rng.uniform(0.7, 1.0) if k < 10 else 0.50 * 0.75 ** (k - 10)
+        poner(y, hueso, inicio + (rng.uniform(-0.008, 0.008) if k else 0.0), g)
+    return y
+
+
+def sm_gota_sube(rng):
+    """LA FILA DA VELA: una gota de cera que SUBE (la de siempre cae: su tono baja; este sube) y la
+    llama que se aviva cuando llega arriba."""
+    t = tt(0.75)
+    f = 240.0 + 620.0 * np.clip(t / 0.30, 0, 1) ** 1.5
+    y = np.sin(2 * np.pi * np.cumsum(f) / FS) * (1 - np.exp(-t / 0.015)) * np.exp(-np.maximum(t - 0.24, 0) / 0.05)
+    y += 0.25 * np.sin(4 * np.pi * np.cumsum(f) / FS) * (1 - np.exp(-t / 0.015)) * np.exp(-np.maximum(t - 0.20, 0) / 0.04)
+    ts = np.maximum(t - 0.27, 0)
+    y += 0.55 * ruido_a(rng, len(t), 450, 2600) * (1 - np.exp(-ts / 0.03)) * np.exp(-ts / 0.12) * (t >= 0.27)
+    sumar(y, _chispas(rng, 0.35, 8), 0.30, 0.35)
+    return y
+
+
+def sm_no_cabe(rng):
+    """LA VELA ESTÁ LLENA: la gota no cabe. Empieza a subir, se para y resbala: dos toques sordos,
+    el segundo más grave. Sin llama y sin agudos."""
+    y = np.zeros(int(0.42 * FS))
+    for inicio, f0, f1, g in ((0.0, 210.0, 255.0, 1.0), (0.15, 230.0, 150.0, 0.7)):
+        t = tt(0.24)
+        poner(y, barrido(t, f0, f1, 0.05) * (1 - np.exp(-t / 0.006)) * np.exp(-t / 0.045), inicio, g)
+        poner(y, ruido_a(rng, len(t), 200, 800) * np.exp(-t / 0.014), inicio, 0.35 * g)
+    return banda(y, 90, 1100)
+
+
+def sm_mision(rng):
+    """MISIÓN CUMPLIDA: la hoja del libro que se pasa, el sello que cae sobre la cera, y dos
+    campanillas que lo dan por hecho (la, re: esta vez sí acaba)."""
+    y = np.zeros(int(1.75 * FS))
+    t = tt(0.26)
+    hoja = ruido_a(rng, len(t), 1800, 7000) * np.sin(np.pi * np.clip(t / 0.24, 0, 1)) ** 2
+    hoja *= 0.45 + 0.55 * np.abs(np.sin(2 * np.pi * 23 * t + 3.0 * np.sin(2 * np.pi * 4 * t)))
+    poner(y, hoja, 0.0, 0.35)
+    ts = tt(0.35)
+    poner(y, barrido(ts, 150, 72, 0.03) * np.exp(-ts / 0.08), 0.25, 1.1)
+    poner(y, sa_lapida(rng, 0.8), 0.25, 0.8)
+    poner(y, parciales(LA5, CAMPANA[1:6], 1.1, 0.28, rng, bate=0.003), 0.42, 0.55)
+    poner(y, parciales(RE6, CAMPANA[1:6], 1.2, 0.34, rng, bate=0.003), 0.60, 0.75)
+    return y
+
+
+def sm_cera(rng):
+    """UNA CERA GANADA: una gota ya dura que cae en un platillo de estaño. Es UNA: el juego la repite
+    tantas veces como ceras se ganan, para que se puedan contar."""
+    t = tt(0.22)
+    y = 0.5 * barrido(t, 620, 330, 0.02) * np.exp(-t / 0.025)
+    y += _golpe_modos(rng, 0.22, [(1720, 0.035, 0.9), (2790, 0.022, 0.55), (4310, 0.012, 0.3)], 0.35, 2500, 8000)
+    return y
+
+
+def sm_tercera(rng):
+    """LA TERCERA CAMPANADA: tres golpes de badajo seguidos, cada uno más fuerte, en un bronce más
+    agudo que el de las campanadas (re6), para que se oiga por encima de la suya."""
+    y = np.zeros(int(1.30 * FS))
+    for inicio, g, tau, dur in ((0.0, 0.65, 0.10, 0.40), (0.16, 0.80, 0.12, 0.45), (0.32, 1.0, 0.30, 0.98)):
+        golpe = parciales(RE6, CAMPANA, dur, tau, rng, bate=0.0025, pot=0.55)
+        t = tt(dur)
+        golpe += 0.6 * ruido_a(rng, len(t), 700, 4500) * np.exp(-t / 0.006)
+        poner(y, golpe, inicio, g)
+    return y
+
+
+CUENCO = [(1.0, 1.0), (2.71, 0.45), (5.15, 0.16)]
+
+
+def sm_cuenco_lleno(rng):
+    """EL CUENCO SE LLENA: cuatro gotas cada vez más agudas (el agua sube) y el cuenco de bronce que
+    se queda cantando, despacio."""
+    y = np.zeros(int(1.55 * FS))
+    for k in range(4):
+        t = tt(0.10)
+        f = (380.0, 450.0, 540.0, 660.0)[k]
+        poner(y, barrido(t, f * 0.8, f * 1.25, 0.03) * (1 - np.exp(-t / 0.003)) * np.exp(-t / 0.022), 0.085 * k, 0.6)
+    canto = parciales(SOL5, CUENCO, 1.15, 0.42, rng, bate=0.005, pot=0.6)
+    canto *= np.clip(tt(1.15) / 0.045, 0, 1)
+    poner(y, canto, 0.36, 0.8)
+    return y
+
+
+def sm_cuenco_gastado(rng):
+    """EL CUENCO SE GASTA: el mismo cuenco, pero con la mano encima (la nota se corta), y el agua que
+    se va: tres gotas cada vez más graves."""
+    y = np.zeros(int(0.85 * FS))
+    poner(y, parciales(SOL5, CUENCO, 0.35, 0.055, rng, bate=0.005, pot=0.6), 0.0, 0.9)
+    t = tt(0.40)
+    alto = ruido_a(rng, len(t), 700, 1500)
+    bajo = ruido_a(rng, len(t), 200, 600)
+    m = np.clip(t / 0.30, 0, 1)
+    poner(y, ((1 - m) * alto + m * bajo) * (1 - np.exp(-t / 0.03)) * np.exp(-t / 0.12), 0.05, 0.35)
+    for k in range(3):
+        t = tt(0.12)
+        f = (430.0, 330.0, 250.0)[k]
+        poner(y, barrido(t, f * 1.2, f * 0.8, 0.03) * (1 - np.exp(-t / 0.003)) * np.exp(-t / 0.028), 0.16 + 0.12 * k, 0.6)
+    return y
+
+
+def sm_fuelle(rng):
+    """EL FUELLE SOPLA: un soplido de cuero que entra, empuja y se va, con un crujido flojo de madera
+    al apretar. Sale en muchas entradas: corto, sin nota y sin golpe (que no canse)."""
+    t = tt(0.42)
+    empuje = (1 - np.exp(-t / 0.045)) * np.exp(-np.maximum(t - 0.11, 0) / 0.075)
+    m = np.clip(t / 0.30, 0, 1)
+    y = ((1 - m) * ruido_a(rng, len(t), 500, 1700) + m * ruido_a(rng, len(t), 220, 750)) * empuje
+    y += 0.30 * ruido_a(rng, len(t), 90, 240) * empuje
+    poner(y, _golpe_modos(rng, 0.09, [(310, 0.018, 0.7), (505, 0.011, 0.4)], 0.10, 700, 2200), 0.02, 0.5)
+    return y
+
+
+def sm_pabilo(rng):
+    """EL PABILO SE GUARDA: la llama que se encoge y se calla (como tapada con la mano), y un hilo de
+    vidrio muy lejos (la5) que se queda un momento. Sale en cada raíl: el más corto y el más flojo."""
+    t = tt(0.50)
+    f = 1500.0 * np.exp(-t / 0.10) + 300.0
+    agudo, grave = ruido_a(rng, len(t), 900, 2400), ruido_a(rng, len(t), 250, 700)
+    m = np.clip((f - 300.0) / 1500.0, 0, 1)
+    y = (m * agudo + (1 - m) * grave) * np.clip(t / 0.012, 0, 1) * np.exp(-t / 0.060)
+    hilo = np.sin(2 * np.pi * LA5 * t) + 0.25 * np.sin(2 * np.pi * LA5 * 2.76 * t)
+    y += 0.55 * hilo * (1 - np.exp(-np.maximum(t - 0.05, 0) / 0.03)) * np.exp(-np.maximum(t - 0.05, 0) / 0.13)
+    return y
+
+
+# ======================================================================================
 # El catálogo: qué borrador usa cada sonido, y cómo se monta
 # ======================================================================================
 
@@ -910,6 +1107,12 @@ def _c(fn: Callable, nivel_db: float) -> np.ndarray:
     return pico_c(fn(), nivel_db).mean(axis=1)
 
 
+def _m(nombre: str, onda: Callable, sala_a: float, cola: float = 0.9) -> np.ndarray:
+    """Un sonido de las mejoras (paso 5): su onda con su semilla («mejoras_<nombre>»), los bordes del
+    borrador A y su misma sala de cripta."""
+    return con_sala(acabar_a(onda(rng_de("mejoras_" + nombre)), 0.3, 0.05), ir_a(), sala_a, cola)
+
+
 def _leer_mono(ruta: Path) -> np.ndarray:
     with wave.open(str(ruta), "rb") as w:
         assert w.getframerate() == FS and w.getnchannels() == 1 and w.getsampwidth() == 2, ruta
@@ -935,9 +1138,9 @@ def _bucle_llama() -> np.ndarray:
 @dataclass
 class Sonido:
     nombre: str                    # el fichero, sin .wav
-    paso: int                      # 2 (la campana) o 4 (la mesa)
+    paso: int                      # 2 (la campana), 4 (la mesa) o 5 (las mejoras)
     que: str
-    borrador: str                  # «A», «C»
+    borrador: str                  # «A», «C» o «nuevo» (paso 5: sin borrador)
     origen: str                    # fichero y función del borrador, con sus líneas
     hacer: Callable[[], np.ndarray]
     nivel_db: Optional[float]      # el pico (dBFS) que el borrador le daba en su mezcla; None si no hay dato
@@ -1127,6 +1330,26 @@ def especificacion(ruta_cascabel_2: Path, con_alternativas: bool = True) -> list
       hacer=_bucle_llama, nivel_db=-38.0, nivel_nota="rms -38 antes de repartirla a la izquierda (no pico); en mono sale -41,2, así que para sonar como el borrador el fichero baja 22,6 dB",
       nota="La llama «floja» (vela baja, con temblor) del borrador no se genera: D2 pide una sola llama.")
 
+    # ------------------------------------------------------------------ PASO 5: las mejoras (22-dic)
+    for nombre, onda, sala_a, cola, que in (
+            ("oferta_abierta", sm_oferta, 0.25, 0.9, "Se encienden los sitios: tres llamas con su nota (re, sol, la), que avisan y llaman"),
+            ("mejora_cogida", sm_mejora, 0.22, 0.9, "Se coge una mejora: un cierre de hierro y piedra, y un acorde mayor que se abre"),
+            ("brasero_seguido", sm_brasero, 0.10, 0.4, "Un brasero seguido: hierro que canta en la4 (el juego lo sube de tono con cada uno)"),
+            ("fila_de_huesos", sm_huesos, 0.16, 0.8, "La fila de lápidas entera: huesos secos que caen sobre la losa"),
+            ("gota_sube", sm_gota_sube, 0.12, 0.6, "Una fila da vela: una gota que sube y la llama que se aviva"),
+            ("gota_no_cabe", sm_no_cabe, 0.08, 0.4, "La vela está llena: la gota no cabe, dos toques sordos"),
+            ("mision_cumplida", sm_mision, 0.25, 1.0, "Misión cumplida: la hoja que se pasa, el sello y dos campanillas"),
+            ("cera_ganada", sm_cera, 0.10, 0.4, "Una cera ganada: una gota dura en un platillo de estaño (el juego la repite una vez por cera)"),
+            ("tercera_campanada", sm_tercera, 0.25, 1.0, "La tercera campanada: tres golpes de badajo, cada uno más fuerte"),
+            ("cuenco_lleno", sm_cuenco_lleno, 0.20, 0.9, "El cuenco se llena: gotas que suben y el bronce que se queda cantando"),
+            ("cuenco_gastado", sm_cuenco_gastado, 0.15, 0.6, "El cuenco se gasta: el mismo bronce, tapado, y el agua que se va"),
+            ("fuelle_sopla", sm_fuelle, 0.10, 0.4, "El fuelle: una entrada carga de más; un soplido corto de cuero, sin nota"),
+            ("pabilo_guarda", sm_pabilo, 0.12, 0.4, "El pabilo: la llama se encoge y se calla mientras la bola va por un raíl")):
+        s(nombre=nombre, paso=5, borrador="nuevo", piso="en medio", tono=NO_VARIA, que=que,
+          origen="`%s`, compuesto el 22-dic con las piezas de los dos borradores" % onda.__name__,
+          hacer=partial(_m, nombre, onda, sala_a, cola), nivel_db=None,
+          nota="Sin borrador y sin oír. Su volumen, en `AJUSTES_MEJORAS`.")
+
     if not con_alternativas:
         return L
 
@@ -1244,7 +1467,8 @@ def escuchar(sonidos: list, ruta: Path) -> float:
 
 TEXTO_TABLA_1 = """# Los sonidos nuevos de la cripta (pasos 2 y 4): tabla
 
-Generada por `sonidos_cripta.py --tabla`. **Nadie ha oído nada de esto.** Cada sonido sale del borrador que
+Generada por `sonidos_cripta.py --tabla`. **Nadie ha oído nada de esto.** Cada sonido (salvo los de las
+mejoras, el paso 5, que no tienen borrador) sale del borrador que
 Daniel oyó en la página «La cripta, de oído»: el código de síntesis está copiado, no «mejorado».
 
 - **Fichero:** `cripta3d/una_noche/sonido/<nombre>.wav`; las alternativas, en la carpeta de `--alternativas`, fuera del repo.
@@ -1319,6 +1543,8 @@ def escribir_tabla(ruta: Path, sonidos: list) -> None:
     partes += [fila(sn, y) for sn, y in sonidos if not sn.alternativa and sn.paso == 2]
     partes += ["", "### Paso 4: la mesa y la sala", cab]
     partes += [fila(sn, y) for sn, y in sonidos if not sn.alternativa and sn.paso == 4]
+    partes += ["", "### Paso 5: las mejoras (22-dic, sin borrador)", cab]
+    partes += [fila(sn, y) for sn, y in sonidos if not sn.alternativa and sn.paso == 5]
     alts = [(sn, y) for sn, y in sonidos if sn.alternativa]
     if alts:
         partes += [TEXTO_TABLA_2, cab]

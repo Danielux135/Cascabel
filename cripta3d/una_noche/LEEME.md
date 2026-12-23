@@ -72,6 +72,16 @@ el primero que completes te da su mejora. Son nueve líneas nuevas en el apartad
 grabado anoche). Qué hacen, cómo se prueban y qué no está, en «Lo que cambió el 18-dic»,
 dentro de «Los números»; sus preguntas son la 60 a la 82.
 
+**El 21-dic Daniel jugó una noche con las mejoras encendidas** (2 min 58 s; la dejó por la
+pausa). **El 22-dic se siguió construyendo, sin jugar ni oír, y todo apagado de serie:**
+las mejoras se leen, se ven y suenan; hay cuatro más; al perder la bola se ve lo que se
+pierde; la pausa y el final cuentan la partida; y hay un «libro» con misiones y cera que
+se queda de una noche para otra. Está en «Lo que cambió el 22-dic», dentro de «Los
+números»; sus preguntas son la 83 a la 144. **El 23-dic de madrugada** se hizo un examen
+con fotos (lectores automáticos que no saben nada del juego) y se cambiaron los textos que
+no se entendían; está en «Lo que se ha comprobado sin manos», y sus preguntas son de la 145
+a la 167.
+
 ## Cómo se abre
 
 Hay **dos accesos**, los dos con doble clic, en `cripta3d\una_noche\`:
@@ -121,6 +131,33 @@ O desde PowerShell:
 ```
 
 Se sale con **Alt + F4**. Lo jugado queda guardado.
+
+**Los dos accesos nuevos del 22-dic** (también en `cripta3d\una_noche\`, con doble clic).
+Como `VER_EL_ALBA.bat`, abren el juego con una **copia** de `numeros.cfg` en la carpeta
+temporal: el fichero de verdad no se toca, lo que se cambie en él con el juego abierto no
+vale (hay que cerrar y volver a abrir el acceso), y lo jugado se graba donde siempre. Si
+les falta una línea en `numeros.cfg`, lo dicen y no abren. Lo que se escriba detrás va sin
+los dos guiones (`JUGAR_LO_NUEVO.bat --persona=DANIEL`).
+
+- **`JUGAR_LO_NUEVO.bat`**: todo lo nuevo encendido. Las siete mejoras, sus letreros, su
+  sonido, la pausa y el final que cuentan la partida, lo que se pierde al perder la bola y
+  el libro (misiones, cera y velas).
+- **`VER_LAS_MEJORAS_NUEVAS.bat`**: para ver las cuatro mejoras nuevas sin tener que
+  ganarlas. Apaga las tres de antes (braseros, lápidas y vela) y **no** lleva el libro. La
+  primera oferta trae fuelle, pabilo y cuenco; los tres golpes salen en el sitio del
+  fuelle cuando ya lo lleváis, en la oferta siguiente (la de cumplir una hora).
+
+**Qué se ve en una noche corta** (como la del 21-dic, de unos 3 minutos). Con
+`JUGAR_LO_NUEVO.bat` veréis la misión junto a la vela, la cera si cumplís la primera hora,
+y de las mejoras nuevas **casi nada**: con el libro, tres de las cuatro (fuelle, pabilo y
+tres golpes) no salen hasta ganarlas con una misión, y el cuenco va detrás de la de las
+lápidas. **Para verlas, `VER_LAS_MEJORAS_NUEVAS.bat`.**
+
+**Si el parche de esta tanda se pasa a mano**, hay que hacer una cosa más: trae 13 sonidos
+nuevos, y un sonido nuevo **no suena (y no da error)** hasta que Godot lo registra. Hay
+que lanzar una vez, en la carpeta del juego, `python cripta3d/herramientas/godot3d.py
+importar`, o abrir el proyecto con el editor de Godot. La herramienta que pasa el parche
+lo hace sola.
 
 ## Cómo se juega
 
@@ -257,6 +294,22 @@ Es una de las preguntas de abajo. Cómo se veía antes está guardado fuera de l
 carpeta del juego, en `C:\dev\cascabel-rumbo\una_noche\vela_en_la_sala\` (con
 capturas); volver a aquello sería trabajo, no un interruptor.
 
+**Lo del 22-dic, apagado de serie** (cada cosa con su línea; ver «Lo que cambió el
+22-dic»):
+
+- **Junto a la vela**: al coger una mejora, su nombre y qué hace (5 s); «+12 s» o «NO CABE
+  MÁS VELA» cuando una fila da vela; «NO SE GASTA VELA» mientras el pabilo la guarda; «+2 DE
+  CERA» al cumplir una hora; y, con el libro, la
+  misión que más cerca está («MISIÓN · 2 DE 3») y, al cumplirla, «MISIÓN CUMPLIDA».
+- **En el suelo**: junto a cada sitio encendido, la frase de su mejora; el cuenco, debajo
+  del hueco entre las palas; las chispas que caen al perder la bola.
+- **Encima del número del repique**: al perder la bola, «BOLA PERDIDA: SE VA LA
+  MITAD» (la parte del repique que se ha ido) o, si el cuenco lo ha salvado, «EL CUENCO
+  GUARDA TU REPIQUE».
+- **En el candelero**: hasta cuatro fichas de color, que laten cuando su mejora hace algo,
+  y la llama que se queda quieta con el pabilo.
+- **En la sala**, a la derecha de la mesa: las velas de la cera ganada.
+
 ## Qué se oye
 
 **Nadie lo ha oído todavía**, ni lo de la campana ni lo de la mesa: está
@@ -361,6 +414,27 @@ sigue como el 7-dic.
   que caben. La vela gana lo mismo y no cambia nada de lo que se ve: solo lo que
   suena. **La campanada cambia también con `cripta = false`**; los cascabeles solo
   suenan con `cripta = true`.
+
+### Las mejoras y las misiones (22-dic, apagadas)
+
+Trece sonidos nuevos, **ninguno oído**: están hechos con fórmulas (sin voz y sin nada
+descargado) y medidos con programas. Se encienden con `[sonido] mejoras = true`, y su
+volumen es `mejoras_db`. Sin mejoras y sin misiones, con la línea en `true` no cambia
+nada de lo que suena.
+
+| Cuando… | Suena… (según está hecho) |
+|---|---|
+| se encienden los sitios de una oferta (1,2 s después, para que la campanada no lo tape) | tres llamas que prenden, cada una con su nota |
+| se coge una mejora | un cierre de hierro y un acorde de bronce |
+| un brasero seguido, con su mejora | el hierro del brasero cantando, un poco más agudo cada vez, hasta el décimo |
+| una fila entera de lápidas, con su mejora | huesos secos que caen sobre la losa |
+| una fila da vela | una gota que sube de tono; si no cabe, dos toques sordos |
+| una misión cumplida | la hoja del libro, el sello y dos campanillas |
+| cera ganada al cumplir una hora | una gota dura en un platillo, una por cada cera (seis como mucho) |
+| la tercera campanada de «tres golpes» | tres golpes de badajo. **No suenan si ese mismo toque cumple una hora o trae el alba** |
+| el cuenco se llena o se gasta | gotas que suben y el cuenco que canta; o gotas que bajan y el cuenco tapado |
+| el fuelle carga de más | un soplido corto de cuero |
+| el pabilo empieza a guardar la vela | la llama que se encoge |
 
 ## El texto de la portada
 
@@ -895,8 +969,28 @@ personas; ninguna es una mano):
   **Esto es un programa, no una mano**, y son pocas noches: con 6 y con 10, los números
   bailan. Lo que sí dice es que las mejoras, con estos números, **alargan la noche**
   (pregunta 82): al que juega bien le dan una hora más siempre. No dice si eso gusta, ni
-  si se entiende. Cada mejora por separado no se midió. Los datos:
-  `C:\dev\cascabel-rumbo\mejoras_18dic\medida\`.
+  si se entiende. Los datos: `C:\dev\cascabel-rumbo\mejoras_18dic\medida\`.
+
+  **Cada mejora por separado** (medido el 18-dic a mediodía, después de escribir lo de
+  arriba: las mismas 16 noches con solo esa mejora en las ofertas; la noche del medio y
+  las horas que cumple):
+
+  | | El que juega bien (6 noches) | El que juega mal (10 noches) |
+  |---|---|---|
+  | Apagadas | 15,5 min · 4 horas | 8,8 min · 2 horas |
+  | Solo la de la vela | 18,4 min · 5 horas | 10,6 min · 2 horas |
+  | Solo la de las lápidas | 16,1 min · 4 horas | 8,9 min · 2 horas |
+  | Solo la de los braseros | 15,9 min · 4 horas en tres noches y 5 en tres | 9,0 min · 2 horas |
+  | Las tres | 18,7 min · 5 horas | 10,1 min · 2 horas |
+
+  O sea: **lo que alarga la noche es la mejora de la vela**. Las otras dos mueven la
+  noche del medio unas décimas de minuto, menos de lo que bailan los números (alguna
+  noche suelta sube hasta 2 minutos, y con la de los braseros dos noches salen más
+  cortas). Esta medida mira cuánto dura la noche y cuántas horas se cumplen, no los
+  puntos. Ninguna rompe la noche: la más larga de todas dura 21,3 minutos (con las
+  tres) y el alba se ve las mismas veces. Con un solo sitio encendido, el que juega mal
+  coge la mejora antes de los 2 minutos en 7 de 10 noches (la vela), 8 de 10 (las
+  lápidas) y 6 de 10 (los braseros); el que juega bien, en 5, 2 y 2 de 6.
 
 **Lo que se deja como está, sabiéndolo** (lo encontró una revisión; lo de la pausa está leído en el código, no visto; lo que tenía arreglo se arregló, y esto queda):
 
@@ -912,8 +1006,8 @@ personas; ninguna es una mano):
 
 **Lo que NO está:**
 
-- **Nadie las ha jugado ni las ha visto moverse.** Lo que se ve está juzgado sobre diez
-  fotos quietas. Con la vela en 2D un programa jugó dos noches en la escena de verdad
+- **El 18-dic nadie las había jugado ni visto moverse** (Daniel jugó una noche con ellas
+  el 21-dic). Lo que se veía estaba juzgado sobre diez fotos quietas. Con la vela en 2D un programa jugó dos noches en la escena de verdad
   sin un error, pero cómo se ve (sin fichas y sin gota) y las cámaras que no enseñan el
   candelero solo están leídos en el código, no vistos. Dejar la noche con ESC lo mira una comprobación nueva
   de la escena; a mano, nadie lo ha visto.
@@ -927,6 +1021,188 @@ personas; ninguna es una mano):
   bola, una al azar (62); repartir al azar qué mejora da cada sitio (60).
 - La «puerta» de la propuesta (que el disco del suelo se lea como campana) no se pasó
   en el examen con fotos del 11-dic y sigue sin juzgarla una persona.
+
+### Lo que cambió el 22-dic
+
+Hecho la noche del 22 al 23-dic, sin nadie delante y en la misma copia aparte, después de
+que Daniel pidiera seguir («Puedes seguir desarrollando todo lo que puedas?»). **Todo
+viene apagado**, y apagado la demo se juega, se ve y suena como antes, tengáis las mejoras
+encendidas o no (salvo tres arreglos de dibujo de las mejoras, que no tienen línea).
+**Nadie ha jugado ni oído nada de esto.** Nadie ha decidido diseño por
+vosotros: donde había que elegir, se hizo lo más barato y va como pregunta (83 a 167).
+
+Varias cosas que el apartado del 18-dic daba por no hechas ya tienen una manera
+construida: qué hace cada mejora se dice (`letrero`), suenan (`[sonido] mejoras`), los
+segundos de vela salen escritos (`se_nota`), y tres defectos de dibujo están arreglados, sin línea: los
+huecos de lápida que seguían encendidos medio segundo después de caer la última; las luces
+de las mejoras y la gota de cera, que seguían moviéndose en la pausa; y la gota de cera, que
+seguía subiendo en la portada si se dejaba la noche con ella a medio subir. Con las mejoras
+encendidas y todo lo nuevo apagado, eso es lo único que cambia.
+
+**Cómo se enciende:** con `JUGAR_LO_NUEVO.bat` (todo), o cambiando las líneas sueltas de
+`numeros.cfg` (abajo). Para las cuatro mejoras nuevas, `VER_LAS_MEJORAS_NUEVAS.bat`.
+
+**Lo que se lee, se ve y suena de las mejoras:**
+
+- **Qué hace cada una** (`[mejoras] letrero`). Con `1`, al coger una sale junto a la vela
+  su nombre, en su color, y su frase, durante 5 s. Con `2`, además, con una oferta abierta
+  se escribe en el suelo la frase de cada sitio encendido.
+- **Se nota** (`se_nota = true`): junto a la vela, «+12 s» con lo que de verdad ha
+  entrado, o «NO CABE MÁS VELA» si no cabía (menos de medio segundo; hasta el examen con
+  fotos decía «VELA LLENA», y los tres lectores entendieron lo contrario); la gota sube más
+  grande cuanto más da; los braseros se encienden más desde el segundo seguido; y las fichas
+  de color laten cuando su mejora hace algo (las de las cuatro nuevas laten siempre). Y dos
+  letreros de las mejoras nuevas: «NO SE GASTA VELA», junto a la vela, mientras el PABILO la
+  guarda (aguanta tres décimas al salir del raíl y se funde, para no parpadear entre dos
+  raíles seguidos; hasta el segundo examen con fotos decía «LA VELA NO ARDE», y a los tres
+  lectores, sola, les sonaba a «se ha apagado»); y «EL CUENCO GUARDA TU REPIQUE», 3 s encima del número del repique,
+  cuando el CUENCO salva una bola que llevaba repique.
+- **Suenan** (`[sonido] mejoras = true`): ver «Qué se oye».
+
+**Lo que se pierde al perder la bola** (`[sala] derrame_visible = true`): saltan chispas de
+oro de la campana del suelo y se van por el hueco entre las palas, más cuantas más
+perdáis, en los dos pisos; y encima del número grande del repique se lee 3 s, en rojo,
+qué parte se ha ido: «BOLA PERDIDA: SE VA LA MITAD» (con otro `[campana] derrame`, «SE VA
+UNA PARTE» o «SE VA TODO»; es la misma palabra que usa la pausa). Hasta el segundo examen
+con fotos decía la cifra («BOLA PERDIDA: −5.561») y, encima de un «5.561» (lo que queda,
+que es la otra mitad), ningún lector supo cuál era lo perdido y cuál lo que quedaba. Las
+chispas van con el disco (`disco = false` no tiene chispas); el letrero sale igual.
+
+**La pausa y el final cuentan la partida:**
+
+- `[ayuda] pausa_explica = true`: la pausa dice las mejoras que lleváis y qué hace cada
+  una; qué es el repique («El repique (el número grande) lo sumas con cada golpe. Al tocar
+  la campana se convierte en vela; si pierdes la bola, se va la mitad.»; el final cambia con
+  `derrame`: «se va una parte», «se va todo», o nada si no se pierde; con el CUENCO lleno
+  dice «el cuenco te lo guarda»; y con la vela en el panel plano —las vistas RASANTE, CORO y
+  PLAZA, o `vela_2d`— no dice «(el número grande)», porque ahí el número más grande es el
+  de los segundos de vela); las ánimas que faltan para la hora y quién las enciende
+  («Para la primera hora faltan 2 de las 6 ánimas (las llamas azules): las enciende la
+  campana.»); y qué toca ahora, en una frase. Si la pausa va muy llena (cuatro mejoras, tres
+  misiones de las largas y la campana sonando) y no cabe todo, se quita lo menos que haga falta:
+  primero se prueba a quitar solo lo de quién enciende las ánimas; si ni así cabe, eso se
+  deja y se quita el párrafo del repique; y solo si tampoco, las dos cosas. **Con las misiones
+  de serie y lo de serie en `dejar_cobra`, el caso más lleno cabe entero** (513 px de 528,
+  medido con cuatro mejoras, las tres misiones a falta de una y la campana sonando). Se llega
+  a quitar una cosa con `dejar_cobra = false`, porque la opción de ESC ocupa un renglón más
+  (se va lo de las ánimas; o el repique, si ya se ha visto el alba), o con misiones más
+  largas que las de serie, hasta las 55 letras que se admiten (se va el repique). Hasta el
+  cuarto repaso se quitaban las dos cosas, y sobraba sitio. Lo que toca ahora va en
+  mayúsculas (por ejemplo «LA
+  CAMPANA ESTÁ LISTA: ENTRA POR UNA FLECHA QUE ARDE», «HAY UNA MEJORA ENCENDIDA: COMPLETA
+  UNO DE LOS SITIOS CON LUZ», «LA CAMPANA ESTÁ SONANDO: CUANDO CALLE, LLÉNALA POR LOS
+  RAÍLES» o «LLENA LA CAMPANA METIENDO LA BOLA POR LOS RAÍLES»).
+- `[fin] cuenta_mejoras = true`: el cartel del final nombra las mejoras cogidas y las que
+  no; y al dejar la noche (ESC en la pausa) sale un cartel corto, «NOCHE A MEDIAS», antes
+  de la portada. Dice «Como la dejas a medias, no cuenta para tu mejor noche.» ESC (o
+  ENTER) lleva a la portada.
+
+**Las cuatro mejoras nuevas** (cada una con su línea en `[mejoras]`, en `false`):
+
+| Mejora | Frase en pantalla (con los números de serie) | Qué hace | Cómo se ve |
+|---|---|---|---|
+| CUENCO (celeste) | «PERDER 1 BOLA NO TE QUITA REPIQUE» | se llena al cogerlo y con cada campanada; la primera bola perdida no quita nada a la campana (la vela sí paga). Se gasta aunque la campana esté vacía | un cuenco bajo el hueco de las palas: con oro si está lleno, vacío si se ha gastado |
+| FUELLE (rosa) | «CAMPANA LLENA CON 1 RAÍL MENOS» | la campana se llena con `fuelle_menos` entradas menos (1,6 pasa a 0,6; nunca menos de 0,5) | un soplo que entra en la campana del suelo |
+| PABILO (blanco frío) | «BOLA EN UN RAÍL: NO SE GASTA VELA» | la vela no arde desde que la bola entra en un raíl hasta que lo completa, lo falla o se pierde; 8 s como mucho. El saque y los sumideros no cuentan | la llama se queda chica, gris azulada y quieta |
+| TRES GOLPES (verde lima) | «CADA 3 CAMPANADAS, REPIQUE TRIPLE» | de cada tres campanadas, la tercera cuenta su repique `tercera_vale` veces (con 3, da el triple de vela y de ánimas). La que te la da no cuenta | tres marcas sobre su ficha y, a la tercera, una onda en la campana |
+
+Las tres de antes, con sus frases: **BRASEROS** «CADA BRASERO SEGUIDO VALE 100 MÁS»,
+**LÁPIDAS** «CADA LÁPIDA VALE MÁS Y LA FILA ×2» y **VELA** «FILA DE LÁPIDAS O ESCUDOS:
++12 S» (los exvotos no dan vela).
+
+**Sitio y orden de salida.** Cada sitio ofrece una mejora cada vez, siempre en este orden,
+y la siguiente no sale hasta que lleváis la de delante:
+
+- **CORO**: braseros, fuelle, tres golpes.
+- **CATACUMBA**: vela, pabilo.
+- **Fila de LÁPIDAS**: lápidas, cuenco.
+
+**Caben cuatro** por noche; con cuatro cogidas ya no hay más ofertas. Como una noche de una
+hora solo trae dos ofertas, las nuevas tardan en salir (pregunta 118).
+
+**El libro** (`[libro] encendido = true`): misiones con premio y cera que se queda de una
+noche para otra, **cada persona lo suyo**.
+
+- Cada hora cumplida da tanta cera como su número (la primera, 1; la segunda, 2…).
+- Las misiones están en orden en `misiones.cfg`. Se ven tres a la vez (`a_la_vista`, o
+  una), las tres primeras sin cumplir. **Cada noche se cobra una**, la primera que
+  cumpláis; las otras siguen ahí. El premio de cera entra al momento; el de una mejora, la
+  noche siguiente, y esa mejora sale la primera de su sitio.
+- **Versión fácil:** tras 2 noches (`facil_tras`) sin cumplir **ninguna**, las que quedan
+  piden menos. Solo cuentan las noches con la primera hora cumplida.
+
+| Misión | Versión fácil | Premio |
+|---|---|---|
+| TOCA LA CAMPANA 3 VECES EN MEDIO MINUTO | en 45 segundos | mejora TRES GOLPES |
+| TUMBA 3 FILAS ENTERAS EN 40 SEGUNDOS | en un minuto | 3 de cera |
+| TOCA LA CAMPANA 3 VECES SIN PERDER LA BOLA | 2 veces | 3 de cera |
+| CUMPLE 1 HORA ANTES DE 3 MINUTOS | antes de 3 minutos y medio | mejora PABILO |
+| COMPLETA 16 RAÍLES EN UN MINUTO | 14 raíles | mejora FUELLE |
+| 12 BRASEROS SIN TOCAR PALA NI PERDER LA BOLA | 10 braseros | 4 de cera |
+| CUMPLE 3 HORAS | 2 horas | 6 de cera |
+
+- El **cuenco** no es premio de ninguna: sale desde la primera noche. La primera noche hay
+  cuatro mejoras (braseros, vela, lápidas y cuenco); las otras tres se ganan.
+- **Las velas que se quedan encendidas**: una velita por cada cera ganada en toda la vida, a
+  la derecha de la mesa; desde 41, cirios gordos de a 5 al fondo; caben 104 (360 de cera).
+  Con la bola en el piso de arriba no se ven las 40 primeras.
+- **INVITADO** es cualquiera que pase: hoy todos los invitados comparten un libro.
+- **Al dejar la noche a medias**, con `dejar_cobra = true` (de serie) os quedáis con la
+  cera y la misión que ya habíais ganado; con `false` solo se cobran si la noche acaba
+  porque se apaga la vela, y la pausa lo avisa. Con el libro, el cartel corto sale siempre.
+- **Dónde se lee**: junto a la vela (`linea = true`; ahí sale una sola, la que lleváis más
+  avanzada: «MISIÓN · 1 DE 3» y debajo lo que pide), en la pausa (las misiones con lo que
+  lleváis y su premio, como «Toca la campana 3 veces en medio minuto · 2 de 3 · mejora TRES
+  GOLPES» o «Tumba 3 filas enteras en 40 segundos · 1 de 3 · 3 de cera», y «Cera de esta
+  noche: N.»), en el cartel del final (la cumplida y su premio, o
+  lo que faltó, como «te faltó 1 campanada»; lo que espera la próxima noche, por ejemplo
+  «Las otras dos siguen para la próxima noche.» o «Misión nueva para la próxima noche: …»;
+  y «Cera de esta noche: N. En total: N.», seguido, hasta tener 40 de cera, de «La cera no
+  se gasta: cada una es una vela que se queda encendida en la sala.») y en la portada (las
+  misiones de quien jugó la última vez, con su premio y su cera). Con un aviso de
+  error en el cartel (números o misiones mal escritos) no se explica la cera, quepa o no: ese
+  sitio es del aviso. Y si aun así el cartel no cabe en la pantalla (pasa con el aviso y las
+  frases más largas), se quitan los nombres de las misiones de la próxima noche («La próxima
+  noche una es más fácil.», «Para la próxima noche siguen 2 de ellas.», «Hay misiones nuevas
+  para la próxima noche.»). Sin aviso, el más lleno que se ha medido cabe entero (492 px de
+  528); si alguno no cupiera, se quitaría primero lo de la cera y después los nombres. Nunca
+  queda una frase a medias. Y si el
+  fichero de las misiones está mal escrito, el cartel no promete nada para la próxima noche:
+  la mejora ganada se dice así, «Has ganado la mejora TRES GOLPES.»
+
+**`misiones.cfg`** (junto a `numeros.cfg`) se abre con el Bloc de notas: cada misión tiene
+un nombre, una clase, cuánto pide, su versión fácil y su premio; la cabecera del fichero lo
+explica. No cambiéis el nombre de una misión que alguien ya haya cumplido. Si está mal
+escrito, el juego lo dice donde dice los errores de los números, con la línea, y como con
+ellos **no empieza a la primera**: avisa, y si volvéis a pulsar se juega sin libro (lo ya
+ganado no se pierde: vuelve al arreglar el fichero). Con los dos ficheros mal sale un solo
+aviso. Una misión cuyo premio es una mejora apagada, o una que ya tenéis, se salta.
+
+**Las 18 líneas nuevas de `numeros.cfg`.** Todas tienen que estar en el fichero; un
+`numeros.cfg` guardado de antes **no deja empezar** hasta que se añaden (al pasar el parche
+se conserva vuestro `encendidas = true`). La huella de los números pasa de `f66dfc42` a
+`c8ef3075`, y cada grabación lleva más renglones en la cabecera.
+
+| Línea | De serie | Qué hace |
+|---|---|---|
+| `[mejoras] letrero` | `0` | 0 nada; 1 la frase junto a la vela al coger; 2 además en el suelo de cada sitio |
+| `[mejoras] se_nota` | `false` | se nota más lo que dan (+12 s, gota, braseros, fichas) |
+| `[mejoras] cuenco` | `false` | la mejora del cuenco sale en las ofertas |
+| `[mejoras] fuelle` | `false` | la del fuelle |
+| `[mejoras] pabilo` | `false` | la del pabilo |
+| `[mejoras] tres_golpes` | `false` | la de los tres golpes |
+| `[mejoras] fuelle_menos` | `1.0` | entradas de menos que pide la campana con el fuelle (0 a 2) |
+| `[mejoras] tercera_vale` | `3.0` | por cuánto se multiplica cada tercera campanada (1 a 5) |
+| `[sonido] mejoras` | `false` | los sonidos de las mejoras y del libro |
+| `[sonido] mejoras_db` | `0.0` | su volumen (-60 a 12) |
+| `[ayuda] pausa_explica` | `false` | la pausa cuenta cómo vais y qué toca |
+| `[fin] cuenta_mejoras` | `false` | el final nombra las mejoras; al dejar la noche, cartel corto |
+| `[sala] derrame_visible` | `false` | se ve caer lo que se pierde |
+| `[libro] encendido` | `false` | misiones y cera |
+| `[libro] a_la_vista` | `3` | cuántas misiones se ven: 1 o 3 |
+| `[libro] dejar_cobra` | `true` | dejar la noche a medias cobra lo ganado |
+| `[libro] facil_tras` | `2` | noches sin cumplir ninguna para que pidan menos (0 nunca) |
+| `[libro] linea` | `true` | la misión se lee junto a la vela mientras se juega |
 
 ## Dónde queda lo jugado
 
@@ -952,6 +1228,14 @@ las noches con la huella de ahora (ver «Lo que cambió el 17-dic»).
 
 Una noche dejada a medias (pausa y ESC) queda apuntada, pero no cuenta para la
 mejor noche.
+
+**El 22-dic** la cabecera de cada grabación gana un renglón por cada una de las 18 líneas
+nuevas, y la huella cambia otra vez. Con lo nuevo encendido se apuntan además: el reparto
+de las mejoras de la noche (si el libro cierra alguna), y con el libro, las misiones que
+había a la vista y lo que pedía cada una, la cera que ya se traía, cada misión cumplida y
+cada cera ganada. **No hay fichero de partida guardada aparte: el libro (cera, misiones
+cumplidas, mejoras abiertas) se saca de estas grabaciones, persona a persona.** Borrar o
+mover grabaciones quita lo ganado en ellas. Las noches automáticas no cuentan.
 
 **Eso es solo lo que se juega con las manos** (el doble clic del `.bat`, o Godot
 abierto a mano). Lo que lanza `godot3d.py` (las comprobaciones y las capturas) lo
@@ -1365,6 +1649,312 @@ encendidas hacen en cada punto lo que pone «Hoy». Las que se miran con los ojo
     ajustan los números hasta que la noche dure lo de antes. (c) Lo decidimos después de
     jugarlas.
 
+**Lo que salió el 22-dic** (nadie lo ha jugado ni oído). Entre corchetes, lo que está
+puesto hoy. Cada una se cambia en una línea de `numeros.cfg` o de `misiones.cfg`, o es un
+número fijo en el programa que se dice. Ninguna hace falta para probar. Las preguntas 69,
+70 y 81 de arriba tienen ya una manera construida, apagada.
+
+*Las de fondo:*
+83. ¿La mesa grande es la mesa del juego? (sigue sin contestar; lo de esta noche casi no
+    depende de ella)
+84. ¿Qué os pareció la noche del 21-dic con las mejoras, y por qué se dejó a los tres
+    minutos?
+85. Dejar la noche a medias, ¿debe dar algo? [sí: la cera ganada hasta ahí se cobra,
+    `[libro] dejar_cobra = true`, porque todas las noches de verdad menos una se han dejado
+    a medias; el rumbo decía que no]
+86. ¿Una misión a la vista o tres? [tres, `[libro] a_la_vista = 3`]
+87. ¿Qué mejoras abre el libro? [tres se ganan con misiones: TRES GOLPES (3 campanadas en
+    medio minuto), PABILO (la primera hora antes de 3 minutos) y FUELLE (16 raíles en un
+    minuto); el CUENCO sale desde la primera noche. La propuesta decía «una de las que abre
+    el libro»: aquí son tres, y la primera noche hay justo cuatro (braseros, vela, lápidas y
+    cuenco).]
+88. ¿Las mejoras se ofrecen siempre en el mismo orden en cada sitio, o al azar? [orden
+    fijo: CORO braseros, fuelle, tres golpes; CATACUMBA vela, pabilo; LÁPIDAS lápidas,
+    cuenco]
+89. ¿Cuatro mejoras por noche son las que caben? [4; es un número fijo en el programa,
+    `CABEN`, en `mejoras_noche.gd`]
+90. La vela no aprieta al principio: en la noche del 21-dic (3 minutos, con mejoras) nunca
+    bajó de 160 s de 200. En las tres del 7-dic, sin mejoras, sí bajó: a 157 en la que se
+    dejó a los 3:37, a 86 en la que se dejó a los 9 minutos, y la tercera se apagó a los
+    11:24. ¿Se baja? [no se ha tocado. Medido con jugadores automáticos: con 100 s de salida
+    y tope 140 (hoy 170 y 200) se ve el fondo de la vela antes y ninguno se queda sin su
+    primera hora; por debajo ya se castiga al que empieza. Riesgo: con eso, la tercera noche
+    del 7-dic se habría apagado a los 4:53 sin ninguna hora.]
+
+*Lo que hace cada mejora nueva:*
+91. FUELLE: ¿la campana pide una entrada menos (1,6 pasa a 0,6: una entrada buena la llena
+    sola) o media (1,1)? [`fuelle_menos = 1.0`]
+92. CUENCO, su frase: [«PERDER 1 BOLA NO TE QUITA REPIQUE»; antes era «LA PRIMERA BOLA
+    PERDIDA NO DERRAMA», que no decía qué se derrama]. Es una bola por cada campanada, no una
+    por noche: ¿se entiende? ¿Se entiende que el repique es el número grande de abajo a la
+    derecha?
+93. CUENCO: ¿se gasta aunque la campana esté vacía? [sí]
+94. PABILO: al fallar un raíl la bola vuelve por él y ahí la vela ya arde; ¿debe guardar
+    también esa vuelta? [no] ¿Y en los desagües de los lados? [no]
+
+*Lo que se oye (nadie ha oído nada de esto):*
+95. ¿Coger cualquier mejora suena igual, o cada una con su sonido? [igual]
+96. La oferta suena 1,2 s después de encenderse las luces, para que la campanada no la
+    tape: ¿se entiende o llega tarde?
+97. Los braseros seguidos suben un semitono cada uno: ¿se nota, o tiene que subir más?
+
+*Lo que se ve:*
+98. Los letreros del suelo, ¿se leen jugando? (el de las lápidas es el más pequeño: 13 px
+    de alto a 1920×1080)
+99. ¿Los braseros brillan demasiado con diez seguidos? (el charco sale blanco)
+100. Las chispas al perder la bola, ¿se entienden como «he perdido repique» o parecen un
+     premio? (En el examen con fotos no lo entendió ninguno de los tres lectores; desde el
+     23-dic sale además «BOLA PERDIDA: SE VA LA MITAD»: es la 155.)
+101. Las velas que se quedan encendidas prenden a la derecha de la mesa mientras se juega:
+     ¿se nota y gusta, o distrae?
+102. Con la bola en el piso de arriba no se ve ninguna de las 40 primeras velas: ¿hace falta
+     que se vean algunas también desde arriba?
+103. Desde 41 de cera, cirios gordos de a 5: ¿bien, o antes, o de otro tanto? [dos números
+     fijos al principio de `mundo/velas_sala.gd`: `CHICAS = 40`, `CERA_DE_CIRIO = 5`]
+
+*Lo que se lee:*
+104. La frase de la mejora recién cogida está 5 s junto a la vela: ¿bastan para leerla
+     jugando? [`LETRERO_DURA`, número fijo en `una_noche.gd`]
+105. El cartel corto al dejar la noche («NOCHE A MEDIAS»), ¿ayuda o estorba?
+106. Con la campana lista y una mejora encendida a la vez, ¿qué dice primero la pausa?
+     [la campana]
+
+*El libro (las reglas menudas):*
+107. La noche en que cobras una misión, ¿las otras que tenías a la vista cuentan como «sin
+     cumplir» (y se vuelven fáciles antes)? [NO, cambiado esta noche: contando así, al que
+     juega bien le salían en fácil misiones que cumple 9 de cada 10 noches.]
+108. Una misión cuyo premio es una mejora apagada en `numeros.cfg`: [se salta y sale la
+     siguiente] o sale igual y da cera.
+109. «Completa raíles»: ¿cuenta también la escalera por la que se baja sola? [sí, cuentan
+     los siete]
+110. «Tumba filas»: ¿valen las tres filas (lápidas, escudos y exvotos)? [sí]
+111. «La primera hora antes de 3 minutos»: ¿tiempo de la noche entera, con la bola en el
+     saque también? [sí]
+112. INVITADO es cualquiera que pase: ¿su libro? (a) uno compartido por todos los invitados
+     [lo que hay]; (b) empieza de cero cada noche; (c) los invitados juegan sin libro.
+113. Las noches de `VER_EL_ALBA.bat`, ¿cuentan para el libro? [sí]
+
+*Tras medir y repasar:*
+114. El libro de salida son siete misiones, medidas con jugadores automáticos y con
+     vuestras cuatro noches: 3 campanadas en medio minuto, 3 filas enteras en 40 s, 3
+     campanadas sin perder la bola, la primera hora antes de 3 minutos, 16 raíles en un
+     minuto, 12 braseros sin tocar pala ni perder la bola y 3 horas. ¿Alguna os parece
+     imposible, regalada o aburrida? [`misiones.cfg`; las de antes se cumplían solo con jugar]
+115. La mejora VELA da 12 s por cada fila entera de LÁPIDAS o de ESCUDOS; los EXVOTOS de
+     arriba no dan (a Daniel le pasó el 21). ¿Deberían dar también? [no; la frase decía
+     «CADA FILA ENTERA» y era mentira: ahora dice «FILA DE LÁPIDAS O ESCUDOS: +12 S»]
+116. FUELLE, su frase: [«CAMPANA LLENA CON 1 RAÍL MENOS»; antes «LA CAMPANA PIDE 1 ENTRADA
+     MENOS»]. ¿Se entiende?
+117. La misión de los braseros: [«12 BRASEROS SIN TOCAR PALA NI PERDER LA BOLA»]. Pulsar la
+     pala sin darle a la bola no corta la cuenta. ¿Se entiende que lo que no puede tocar la
+     pala es la bola, y que si la perdéis empezáis de cero? Si no, decidnos cómo lo
+     diríais (caben 44 letras).
+118. Con las siete encendidas, las nuevas no salen en la primera oferta: van detrás de las
+     de siempre en su sitio (el CUENCO detrás de las lápidas; el FUELLE detrás de los
+     braseros; los TRES GOLPES detrás del fuelle; el PABILO detrás de la vela). En una noche
+     de una hora solo hay dos ofertas. ¿Está bien así, o las nuevas deberían salir antes?
+     [orden fijo; para ver una sola se apagan las de delante en `numeros.cfg`, y con el
+     libro, la que se gana sale la primera la noche siguiente]
+119. Cada hora pide más que la anterior (`subida`, hoy 1,35): con las mejoras, 1,45 o 1,50
+     no hacen raro llegar al alba (el que juega bien sigue llegando 11 o 12 noches de 12).
+     ¿Se sube? [no se ha tocado]
+120. Dejar la noche a medias da menos cera por minuto que jugarla entera (medido): no hace
+     falta castigarlo. Pero al que juega bien le sale un poco más a cuenta parar al llegar
+     al alba que seguir, porque después de la quinta hora ya no hay cera. ¿Importa?
+
+*Ver y oír las mejoras nuevas, el libro en el juego y lo medido:*
+121. TRES GOLPES es el premio de la primera misión y es, con diferencia, la mejora más
+     fuerte: ella sola da más horas que las tres de siempre juntas (al jugador automático que
+     juega mal, de 1,7 a 3,1 horas; llega al alba 5 noches de 18 en vez de 0). ¿Os gusta que
+     el primer premio se note tanto, o preferís el doble en vez del triple?
+     [`tercera_vale = 3.0`; con 2.0 da 2,5 horas al que juega mal, parecido a las tres de
+     siempre juntas (2,3), y llega al alba 1 noche de 18]
+122. Sin el libro, TRES GOLPES casi nunca sale (es la tercera de su sitio) y al que juega
+     bien casi nunca le toca el CUENCO. ¿Está bien que haya mejoras raras, o se baraja el
+     orden? [orden fijo]
+123. FUELLE hace sonar la campana más a menudo (cada 24 s en vez de cada 32) pero más
+     floja, y la noche dura casi lo mismo. ¿Apetece como premio? [`fuelle_menos = 1.0`; a
+     0.5 casi no hace nada]
+124. La cera la dan casi toda las horas (las misiones ponen una décima parte). ¿Deberían
+     pesar más las misiones? [cera de misión: 3, 3, 4 y 6]
+125. La misión junto a la vela, ¿siempre a la vista o solo unos segundos al empezar y cada
+     vez que avanza? [siempre]
+126. «MISIÓN CUMPLIDA» sale a la izquierda, junto a la vela, 4,5 s. ¿Se ve jugando, o mejor
+     arriba en el centro, donde los avisos? [junto a la vela]
+127. En la portada salen las misiones y la cera de quien jugó la última vez. ¿O la cera de
+     todos, y las misiones al empezar la noche? [de quien jugó la última vez]
+128. Al dejar la noche a medias con el libro puesto sale siempre un cartel corto (lo que te
+     llevas o lo que pierdes). ¿Bien, o directo a la portada? [sale siempre]
+129. El CUENCO se dibuja lleno de oro bajo las palas y se vacía al gastarse. ¿Se entiende
+     que «te guarda una bola»? Si la bola que apaga la vela se pierde con el cuenco lleno, el
+     oro se va sin destello (ya no hay noche que salvar). ¿Bien así?
+130. PABILO: mientras la bola va por un raíl, la llama de la vela se queda chica y quieta.
+     ¿Se nota y se entiende como «la vela no se gasta»? (En el examen con fotos se leyó al
+     revés: «la vela se apaga». Desde el 23-dic sale además el letrero «NO SE GASTA VELA»:
+     es la 157.)
+131. TRES GOLPES: tres marcas junto a la vela (encima de su ficha), y la tercera campanada
+     suelta una onda en la campana y suena distinto; si ese mismo toque cumple una hora o
+     trae el alba, su sonido propio no suena (ya suenan los otros). ¿Las marcas, junto a la
+     vela o junto a la campana? [junto a la vela]
+132. FUELLE: cada vez que actúa hay un soplo que se ve y se oye. Sonando la campana más a
+     menudo, ¿cansa?
+133. Cuando la vela está casi llena y una fila mete menos de medio segundo, se ve y se lee
+     «NO CABE MÁS VELA» (antes «VELA LLENA»; es la 154). ¿De acuerdo con el medio segundo?
+     [número fijo en `mejoras_noche.gd`]
+134. Una misión se vuelve fácil tras dos noches sin cumplir NINGUNA; ¿o cada misión por su
+     cuenta, aunque esa noche cobraras otra? [ninguna; `facil_tras = 2`]
+135. La cera que da una misión no suena con sus gotas (solo suena la misión); la de las
+     horas sí. ¿Debería sonar también?
+136. En la misión de «la primera hora antes de 3 minutos», la línea junto a la vela dice el
+     tiempo que queda, no lo que llevas de hora. ¿Se entiende?
+137. `VER_LAS_MEJORAS_NUEVAS.bat` lleva el libro apagado (con el libro, tres de las cuatro
+     nuevas están cerradas hasta ganarlas y no se verían). Por eso esas noches no cuentan
+     para el libro: ni cumplen misiones, ni dan cera, ni encienden velas. ¿Bien así? [sí:
+     solo cuentan las noches jugadas con el libro encendido]
+
+*De la última tanda:*
+138. Si dejáis una noche y empezáis otra muy deprisa, un letrero de la anterior («HORA 1
+     CUMPLIDA», «+16 s») puede verse un momento en la nueva. Ya pasaba antes de esta noche.
+     (a) se deja [lo que hay]; (b) se borra al empezar.
+139. Con cientos de noches guardadas, la portada tardará como medio segundo en salir (casi
+     todo es leer las mejores noches, que es de antes; el libro añade un segundo una sola
+     vez, al abrir el juego). (a) se deja [lo que hay]; (b) se arregla.
+140. El CUENCO se gasta con la primera bola perdida aunque la campana esté vacía, y entonces
+     se ve y suena igual que cuando sí salva algo. ¿Bien, o que en ese caso no se gaste, o
+     se gaste callado? [se gasta y se nota igual]
+141. Cada campanada rellena el CUENCO y suena su sonido; si esa campanada cumple una hora,
+     suena a la vez que el de la hora. Solo se sabe oyéndolo: ¿se pisan?
+142. La primera vez que un equipo dibuja las luces de una oferta (las de las mejoras de
+     siempre), el juego se para entre un cuarto de segundo y un segundo, con la bola en
+     juego. Pasa una sola vez por equipo, y en el de Daniel ya debería haber pasado. Las
+     mejoras nuevas tenían lo mismo (el cuenco paraba el juego hasta 3 s la primera vez) y
+     esta noche se les ha quitado. ¿Se lo quitamos también a las de siempre? [no se ha
+     tocado: es de lo que ya habíais jugado, y cambiarlo mueve cuándo se crean esas luces,
+     no lo que se ve]
+143. Si el fichero de las misiones está mal escrito, la noche no empieza a la primera: el
+     juego lo dice y, si volvéis a pulsar, se juega sin misiones. (a) Así [lo que hay];
+     (b) que no deje jugar hasta arreglarlo.
+144. «La cera no se gasta: cada una es una vela que se queda encendida en la sala.» sale en
+     el cartel del final y en el de dejar la noche hasta tener 40 de cera (no cuando el
+     cartel lleva un aviso de error). (a) Así [lo que hay]; (b) solo las primeras noches;
+     (c) no hace falta.
+
+*Del examen con fotos y de los últimos textos (23-dic; lo que entendieron los lectores está
+en «Lo que se ha comprobado sin manos»):*
+145. **La palabra REPIQUE no la entendió ninguno de los tres lectores** del primer examen
+     («supongo que es la puntuación», «no sé si son puntos, combo o algo que se pierde»).
+     Ahora lo explica la pausa. ¿Se dice también en la portada? Es la frase que eligió
+     Daniel y no se ha tocado. Propuesta, detrás de «Cada campanada alarga la vela…»: «Cada
+     golpe suma repique, el número grande: al tocar la campana se convierte en vela.» [no
+     tocada]
+146. **La cera: los tres lectores supieron qué es y los tres escribieron «ni idea» de para
+     qué sirve.** Hoy no sirve más que para verse (las velas que se quedan en la sala), y
+     dos de los tres se quedaron esperando un uso. (a) Así, y que el juego lo diga claro [lo
+     que hay: «La cera no se gasta: cada una es una vela…»]; (b) que se pueda gastar en algo
+     (habría que decidir en qué).
+147. BRASEROS dice «CADA BRASERO SEGUIDO VALE 100 MÁS» y nadie entendió que tocar la pala
+     corta la cuenta. ¿Se cambia a «SIN TOCAR PALA, CADA BRASERO +100»? [no tocada: es una
+     frase del 18-dic, de lo que ya habéis jugado]
+148. Los «escudos» de la mejora VELA no los encontró nadie (están en la pared derecha, de
+     canto y a oscuras). (a) nada [lo que hay]; (b) que se enciendan un momento, con las
+     lápidas, al coger VELA; (c) otra frase.
+149. Las frases de la oferta se amontonan en el suelo: la de las lápidas y la de los braseros
+     salen una encima de otra y lejos de su sitio, y los tres lectores se quejaron. ¿Se
+     separan y se agrandan? ¿Y un «ELIGE UNA» mientras la oferta está abierta? (ninguno supo
+     que al coger una se apagan las otras) [no tocado: es del 18-dic]
+150. El premio de cada misión sale en la portada, en la pausa y al cumplirla. ¿También
+     jugando, en el letrero de junto a la vela (un renglón más)? [no: no cabe sin tapar la
+     sala]
+151. Las fichas de color de junto a la vela no llevan nombre y hay colores que se confunden:
+     el rojo de BRASEROS con el rosa del FUELLE y, al encenderse, el azul del CUENCO se ve
+     casi blanco, como el PABILO. (a) nada [lo que hay]; (b) otros colores; (c) una letra en
+     cada ficha.
+152. El soplo del FUELLE: en foto no lo entendió nadie (con una pregunta mal hecha). Miradlo
+     jugando: ¿se entiende que está llenando la campana?
+153. TRES GOLPES dice ahora «CADA 3 CAMPANADAS, REPIQUE TRIPLE» (antes «CADA TERCERA
+     CAMPANADA VALE TRIPLE», y los tres preguntaban «triple de qué»). ¿Se entiende? [con
+     `tercera_vale = 2` dice «REPIQUE DOBLE»; con otro número, «REPIQUE ×2,5»] En el segundo
+     examen los tres entendieron «a la tercera, por tres», pero ninguno estaba seguro de qué
+     se triplica (¿lo acumulado, lo que da ese toque, lo de después?). Es el repique de esa
+     campanada, o sea, la vela y las ánimas que da. (a) Así [lo que hay]; (b) «CADA 3
+     CAMPANADAS, TRIPLE DE VELA».
+154. «NO CABE MÁS VELA» (antes «VELA LLENA», que los tres leyeron al revés: «me la han
+     rellenado entera»). ¿Bien?
+155. «BOLA PERDIDA: SE VA LA MITAD» sale 3 s encima del número del repique, en rojo (va
+     con `derrame_visible`, como las chispas). ¿Se lee como un aviso, o como un castigo de
+     más? Hasta el segundo examen decía la cifra («BOLA PERDIDA: −5.561») y, encima del
+     «5.561» que queda, nadie supo cuál era cuál. Con el de ahora, en el tercer examen los
+     tres lectores supieron que se va la mitad del repique, y en el cuarto (ocho lectores)
+     todos acertaron cuánto había antes y cuánto queda, pero dudando: ninguno está seguro de
+     si el número de debajo es de antes o de después de quitar la mitad (es de después: es lo
+     que queda), y los ocho preguntan «la mitad de qué» («REPIQUE» está debajo, en pequeño).
+     Se probó «QUEDA LA MITAD» con cuatro de ellos y no gana. Jugando el número se ve bajar,
+     y eso las fotos no lo enseñan: miradlo. (a) Así [lo que hay]; (b) nombrar el repique:
+     «BOLA PERDIDA: SE VA MEDIO REPIQUE» (más largo: con la vela en el panel plano no cabe en
+     un renglón y habría que achicar la letra); (c) con la cifra, en dos renglones: «BOLA
+     PERDIDA» y debajo «SE VA LA MITAD: −5.561».
+156. «EL CUENCO GUARDA TU REPIQUE» sale en el mismo sitio cuando el cuenco salva una bola que
+     llevaba repique (va con `se_nota`). ¿Ayuda, o es demasiado letrero? Ningún lector supo
+     que el cuenco se vuelve a llenar con cada campanada: no lo dice ningún texto (su frase
+     es «PERDER 1 BOLA NO TE QUITA REPIQUE»). ¿Hace falta decirlo?
+157. «NO SE GASTA VELA» sale junto a la vela cada vez que la bola va por un raíl con el
+     PABILO (va con `se_nota`), en letra más pequeña que «+12 s» para no tapar el fuego de
+     la pared, y aguanta tres décimas al salir del raíl para no parpadear. ¿Se lee jugando?
+     ¿Ayuda o cansa? (Hasta el segundo examen decía «LA VELA NO ARDE», que sola sonaba a
+     «se ha apagado»; la frase de la mejora cambió igual.) En el tercer examen, vista sola,
+     los tres lectores entendieron seguros que el tiempo se para y que es bueno; lo que el
+     letrero no dice es por qué, y ninguno lo supo seguro hasta ver la pausa. (a) Así [lo que
+     hay: el porqué lo dicen la frase al coger la mejora y la pausa]; (b) en dos renglones,
+     «BOLA EN UN RAÍL:» y debajo «NO SE GASTA VELA» (sin probar: ese sitio está medido para
+     un renglón).
+158. El círculo del suelo es la campana llenándose, y nada lo dice («deduzco que es la carga
+     de la campana, pero nada lo dice»). Hay una línea de antes, apagada, que le pone
+     rótulo: `[sala] rotulo_campana`. ¿La probáis encendida?
+159. Si se pausa justo después de un aviso, el aviso se queda detrás del cartel de la pausa
+     y se lee cortado («+1 DE CER»). (a) se deja [lo que hay]; (b) se esconde mientras dura
+     la pausa.
+160. Cuando la pausa no cabe entera se quita lo menos que haga falta: lo de quién enciende
+     las ánimas, o qué es el repique. Con las misiones de serie y lo de serie en
+     `dejar_cobra` cabe siempre entera; se quita algo con `dejar_cobra = false` o con
+     misiones más largas que las de serie. (a) Así [lo que hay]; (b) letra más pequeña en la
+     pausa, para que quepa siempre todo.
+161. Con un aviso de error, el cartel del final no dice qué es la cera (nunca, quepa o
+     no); y con el aviso y las frases más largas tampoco nombra las misiones de la próxima
+     noche (dice «La próxima noche una es más fácil.» a secas). (a) Así [lo que hay];
+     (b) letra más pequeña; (c) que la cera se explique también con el aviso cuando quepa.
+162. En la pausa, con el cuenco lleno, el párrafo del repique acaba en «…; si pierdes la
+     bola, el cuenco te lo guarda.», y los tres lectores dudaron de si es siempre o una
+     sola vez («parece decir que siempre te lo guarda, y eso choca con la mejora»). Con el
+     cuenco gastado dice «…; si pierdes la bola, se va la mitad.». (a) Así [lo que hay];
+     (b) «…el cuenco te lo guarda una vez.» (habría que medir que la pausa más llena sigue
+     cabiendo).
+163. Las ánimas, en la pausa: «Para la primera hora faltan 4 de las 6 ánimas (las llamas
+     azules): las enciende la campana.» Ya se entiende quién las enciende, pero ningún
+     lector supo qué es una «hora» ni qué pasa al cumplirla (con el libro da cera; la
+     cuarta es el alba). ¿Se dice en la pausa, o en la portada? [no tocado: «hora» es
+     palabra del 7-dic]
+164. La cera, en el cartel del final: «La cera no se gasta: cada una es una vela que se queda
+     encendida en la sala.» Entienden que no se gasta, pero «cada una» les suena raro y
+     siguen sin saber si sirve para algo más (no sirve: es la 146). Los tres creen que la
+     dan solo las misiones, y la dan sobre todo las horas. Otra frase posible: «Cada punto
+     de cera es una vela que se queda encendida en la sala: es un recuerdo, no se gasta.»
+165. Perder la bola quema además vela (4 s de serie, `[vela] por_drenaje`; también con el
+     cuenco). Hoy lo dicen la gota que cae en el cirio, su sonido y, una sola vez, la pista
+     «CADA BOLA PERDIDA QUEMA VELA»; el «−4 s» de junto a la vela está apagado de serie
+     (`[pantalla] segundos_vela`). Un lector, ante la foto: «No veo que la vela haya
+     perdido nada.» (a) Así [lo que hay]; (b) un «−4 s» junto a la vela solo al perder la
+     bola.
+166. «LLENA LA CAMPANA» (lo que toca ahora, en la pausa) y «TOCA LA CAMPANA» (las
+     misiones): los tres lectores del tercer examen dudaron de si es lo mismo («no sé si
+     meter la bola por un raíl es tocarla o solo llenarla»). No lo es: primero se llena por
+     los raíles y, ya lista, se toca entrando por una flecha que arde. ¿Hace falta que la
+     pausa lo diga? [no tocado: son frases del 22-dic y de antes]
+167. En la pausa, cada misión acaba en lo que lleváis y su premio («… · 1 de 3 · mejora
+     TRES GOLPES»). Dos de los tres lectores del tercer examen leyeron «1 de 3» como el
+     número de la misión, y a dos les faltó saber qué hace la mejora del premio. (a) Así
+     [lo que hay]; (b) «llevas 1 de 3» (algo más largo: habría que medir la pausa más
+     llena); (c) decir también qué hace la mejora (en la pausa más llena no cabe).
+
 ## Lo medido antes de que juguéis
 
 Sin manos, con dos jugadores automáticos (un bueno y un torpe). **Son programas,
@@ -1516,7 +2106,150 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
   esa misma décima el 7-dic daba +1,44. Sin la hora, el pico es −1,52, y la mesa
   nueva sola llega a −4,93. No se ha bajado ningún nivel.
 
+### Lo medido el 22-dic (misiones y mejoras nuevas)
+
+**Son programas, no personas.** 18 noches del que juega mal y 12 del que juega bien (las
+mismas bolas en todas las filas), más una noche sin tocar las palas y vuestras cuatro
+noches de verdad. **Son pocas:** un «3 de cada 10» del que juega mal puede ser entre 1 y
+5; las comparaciones entre filas son más de fiar que cada número suelto. Los automáticos
+**no apuntan** a los sitios ni a las misiones: quien vaya a por algo lo cogerá más. La
+medida de las mejoras es de la madrugada del 23-dic; lo arreglado después no está en ella.
+
+**Las misiones** (noches de cada diez en que se cumple cada una; «mal / bien», las tres
+mejoras de antes encendidas):
+
+| Misión | Normal | Versión fácil | Con las siete |
+|---|---|---|---|
+| 3 campanadas en medio minuto | 2,8 / 9,2 | 9,4 / 10 | 4,4 / 9,2 |
+| 3 filas en 40 s | 3,3 / 8,3 | 6,7 / 10 | 3,3 / 8,3 |
+| 3 campanadas sin perder la bola | 0,6 / 9,2 | 6,7 / 10 | 0,6 / 10 |
+| 1 hora antes de 3 minutos | 2,8 / 10 | 6,1 / 10 | 2,8 / 10 |
+| 16 raíles en un minuto | 2,2 / 9,2 | 7,2 / 10 | 2,2 / 9,2 |
+| 12 braseros | 4,4 / 6,7 | 7,2 / 8,3 | 5,0 / 6,7 |
+| 3 horas | 3,9 / 10 | 8,9 / 10 | 5,0 / 10 |
+
+- **Sin tocar las palas no se cumple ninguna** misión ni se coge nada.
+- La primera noche de alguien nuevo cobra alguna misión 8 de 18 (mal; hacia el minuto 4) y
+  12 de 12 (bien; hacia el minuto 2:30).
+- Las misiones de salida se eligieron así porque las primeras que se probaron (4
+  campanadas en minuto y medio, coger 2 mejoras) se cumplían casi siempre, jugara quien
+  jugara.
+
+**Las mejoras nuevas, cada una sola** (llevada desde el primer segundo; minutos de la noche
+del medio y horas de media):
+
+| | Mal | Bien |
+|---|---|---|
+| Ninguna | 8,8 min · 1,7 | 14,8 min · 4,0 |
+| Las tres de antes, con sus ofertas | 10,2 · 2,3 | 18,2 · 4,9 |
+| CUENCO | 9,1 · 1,9 | 16,0 · 4,8 |
+| PABILO | 9,6 · 1,9 | 16,8 · 4,5 |
+| TRES GOLPES | 11,4 · 3,1 | 17,1 · 5,9 |
+| FUELLE | 9,7 · 2,1 | 15,4 · 4,5 |
+
+- **TRES GOLPES es la más fuerte con diferencia** (ella sola, más horas que las tres de antes
+  juntas, aunque va con ventaja: está puesta desde el principio). Ninguna desboca la noche.
+- El fuelle hace sonar la campana más a menudo (cada 24 s en vez de 32 al que juega mal)
+  pero más floja. El pabilo guarda unos 40 s de vela por noche al que juega mal y 75 al que
+  juega bien.
+- Con las siete encendidas y sin libro, TRES GOLPES casi no sale (menos de 1 noche de cada
+  10 al que juega mal) y al que juega bien casi nunca le toca el CUENCO. En los tres primeros
+  minutos, casi nadie coge una de las nuevas.
+- **La cera viene casi toda de las horas** (las misiones, una décima parte). La primera
+  noche: unas 5 de cera el que juega mal y 18 el que juega bien.
+- **Vela más corta** (medido sin cambiar nada): con 100 s de salida y 140 de tope se ve el
+  fondo de la vela antes sin que nadie se quede sin su primera hora (pregunta 90).
+
+El detalle, en `C:\dev\cascabel-rumbo\sigue_22dic\b2\INFORME.md` (misiones) y
+`sigue_22dic\med\INFORME.md` (mejoras).
+
 ## Lo que se ha comprobado sin manos
+
+**Lo del 22-dic (apagado; lo de antes sigue debajo):**
+
+- **Las comprobaciones sobre lo que se entrega** (23-dic, de 06:21 a 06:33), todas a 0
+  fallos. Cuántas son cada una: reglas 800.651, sonido 474, escena 765, batería 647 de 647,
+  disco 146, bocas 160, libro 451, vista 408, velas 79 y nuevas 121.
+- **Cuatro comprobaciones nuevas:** *libro* mira las misiones, la cera, lo que queda entre
+  noches y el fichero de las misiones mal escrito; *vista*, los letreros del suelo, lo que
+  «se nota» y las chispas; *velas*, que las velas de la cera se ven en su sitio y sin tapar
+  nada; *nuevas*, el cuenco, el pabilo, los tres golpes, el fuelle y las fichas.
+- **Con todo apagado, igual que antes:**
+
+  - **De serie** (todo lo nuevo apagado, que es como viene): igual que el juego del 18-dic
+    en todo lo que se ha comparado. Lo que se graba (3 grabaciones, 1.167 renglones, uno a
+    uno), lo que se ve (57 fotos de 1920×1080; lo más que cambia un punto es 3 de 255, que
+    es lo que ya cambia de una pasada a otra del mismo código), las 648 piezas de la escena
+    y sus valores, los textos, lo que se manda sonar (786 avisos: cuál, cuándo, tono y
+    volumen), los 70 ficheros de sonido que se cargan y 300 noches de reglas al azar.
+  - **Con `encendidas = true` y nada más** (como lo tiene Daniel): se juega, se graba, se
+    lee y suena igual (1.176 renglones grabados, los mismos 786 avisos, 300 noches al
+    azar). **Se ve distinto en tres detalles**, y son tres arreglos de dibujo que van sin
+    línea en `numeros.cfg`: las luces verdes de los huecos de lápida ya no siguen encendidas
+    medio segundo después de tirar la tercera; en la pausa, las luces de las mejoras y la
+    gota de cera se quedan quietas (antes latían y la gota seguía subiendo); y si se deja la
+    noche con la gota a medio subir, ya no sigue subiendo en la portada. La comparación
+    saca 32 renglones distintos y los 32 son de esos tres arreglos: nuevo, ninguno.
+  - Las cuentas fijas de las reglas (120.651, 0 fallos) y vuestras cuatro noches de verdad
+    repetidas dan lo mismo en los dos casos.
+  - Medido sobre el mismo código que se entrega (23-dic, de 06:22 a 06:29). La comparación
+    se vio fallar antes rompiendo una copia a propósito: siete cambios pequeños a la vez (una
+    letra de la pausa, un sonido de más, el disco un 7 % más oscuro…) y los cantó todos.
+  - Lo que no mira: el sonido que sale de verdad por los altavoces (se compara lo que se
+    manda sonar), lo que pasa entre foto y foto, y los tiempos. El detalle está en
+    `C:\dev\cascabel-rumbo\sigue_22dic\apagado\INFORME.md`.
+
+- **El examen con fotos** (lectores que no son personas, que no saben nada del juego):
+
+  - **El primero** (27 fotos, tres lectores): qué hace cada mejora lo acertaron los tres en
+    las siete, con la frase delante (el 18-dic, ninguno en tres de ellas). Lo que no se
+    entendía: qué es el repique (ninguno seguro), qué se pierde con la bola (ninguno),
+    «VELA LLENA» (los tres, al revés), «triple de qué» en TRES GOLPES, cómo se encienden
+    las ánimas, para qué sirve la cera, el soplo del FUELLE, dónde están los escudos, las
+    frases amontonadas del suelo y dos pares de colores que se confunden. Lo que era texto
+    nuevo se cambió esa misma noche; lo demás son las preguntas 145 a 161.
+  - **El segundo** (7 fotos de los textos cambiados, otros tres lectores): los nueve textos
+    van a mejor y ninguno se entendió al revés. El repique en la pausa, de ninguno a los
+    tres seguros; «NO CABE MÁS VELA», los tres (ya nadie lo lee al revés); el premio de
+    cada misión y «las enciende la campana», los tres seguros. Quedaron dos: «BOLA PERDIDA:
+    −5.561» encima de un «5.561» (nadie supo cuánto quedaba) y «LA VELA NO ARDE» (sola
+    suena a «se ha apagado»). Se cambiaron después por «BOLA PERDIDA: SE VA LA MITAD» y
+    «NO SE GASTA VELA». Lo demás que dudaron son las preguntas 153, 156 y 162 a 165.
+  - **El tercero** (3 fotos: esos dos letreros y la pausa; otros tres lectores, una foto
+    detrás de otra): «NO SE GASTA VELA», vista sola, la entienden los tres y seguros (el
+    tiempo se para y es bueno; ya nadie lee «se ha apagado»); el porqué no lo sabe ninguno
+    seguro hasta ver la pausa. «BOLA PERDIDA: SE VA LA MITAD»: los tres saben que se va la
+    mitad del repique (antes, ninguno), pero del número de debajo no está seguro nadie. La
+    frase de la pausa, los tres seguros.
+  - **El cuarto** (una sola foto y ocho lectores: cuatro con «SE VA LA MITAD» y cuatro con
+    «QUEDA LA MITAD», con las mismas preguntas y sin darles a elegir): iguales. Con los dos
+    letreros, los cuatro aciertan cuánto había antes y cuánto queda, y con los dos lo dicen
+    dudando. «QUEDA» quita parte de una duda (si el número es de antes o de después) y trae
+    otra (dos piensan que la mitad podría ser de las bolas). Se queda «SE VA LA MITAD». Lo
+    que preguntan los ocho es «la mitad de qué». Son las preguntas 155, 157, 166 y 167.
+  - Para lo que valen: son fotos quietas y sin prisa (jugando, los letreros de encima del
+    repique duran 3 s, y el número se ve bajar), los lectores se parecen mucho entre sí, y
+    no sustituyen a que lo juguéis. Los resultados enteros están en
+    `C:\dev\cascabel-rumbo\sigue_22dic\examen\RESULTADO.md`, y lo mismo en las carpetas
+    `examen2`, `examen3` y `examen4`.
+
+- Cada regla nueva tiene su comprobación, y las comprobaciones nuevas se vieron fallar
+  rompiendo el juego a propósito en copias aparte, salvo unas pocas que se dicen en los
+  informes. Se repasó todo a la contra tres veces: 43 pegas confirmadas en la primera
+  vuelta, 9 en la segunda (dos de ellas a medias) y 2 leves en la tercera. Todas están
+  arregladas, cada una con su comprobación. Y una cuarta vez, sobre los últimos textos: diez
+  pegas, ninguna grave. Tres eran del juego: la pausa llena quitaba más de lo que hacía
+  falta y «el número grande» no lo es con el panel plano (arregladas las dos), y un letrero
+  que puede irse de golpe (se deja: está abajo, en «Lo que se deja como está»). Seis eran
+  de las comprobaciones (casos que faltaban o que no podían fallar: puestos, y vistos fallar
+  rompiendo el juego en una copia) y una de este manual. Y una quinta, corta, sobre esos
+  arreglos: nada en el juego. Faltaba una comprobación (de las cuatro cosas que la pausa
+  puede quitar, una no salía en ningún caso) y se puso, junto con otra nueva que mira la
+  pausa con las siete misiones de serie; las dos se vieron fallar en una copia rota a
+  propósito.
+- Vuestras cuatro noches de verdad, repetidas con las reglas nuevas: una diferencia, y es de
+  antes de esta tanda (la noche del 7-dic de las 21:52 se apaga 17 s antes al repetirla; ya
+  pasaba con el código del 18-dic, causa sin cerrar).
 
 **Lo de las mejoras, 18-dic (apagadas; lo de antes sigue debajo):**
 
@@ -1766,7 +2499,34 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
 
 ## Lo que no está comprobado
 
-- **Las mejoras (18-dic): nadie las ha jugado, visto moverse ni oído.** Lo que se ve
+**Lo del 22-dic:**
+
+- **Nadie ha jugado ni oído nada de esta tanda** (ni las mejoras nuevas, ni el libro, ni los
+  13 sonidos nuevos, que solo están medidos). Daniel jugó el 21-dic con las tres mejoras de
+  antes, no con esto. Las sondas mueven las mejoras con la bola clavada y sucesos puestos a
+  mano.
+- El cuenco solo se ha mirado en algunas cámaras (se lee en la de jugar y en la de arriba; en
+  la rasante apenas asoma el borde; en las de CORO, PLAZA y CRIATURA queda fuera). Los
+  letreros del suelo, a 1920×1080. Las velas no se han mirado con otras cámaras, gráficos MEDIA
+  o BAJA, ni en el navegador.
+- No se ha medido cuánto dura el libro entero jugando noche tras noche (solo simulado), ni las
+  cuatro noches de verdad con las mejoras nuevas.
+- **El parón de la primera vez.** La primera vez que un equipo dibuja una luz nueva, el juego
+  se para un momento (medido con el equipo cargado: el cuenco, de 0,3 a 3 s; el soplo del
+  fuelle, 0,4 s). A las cuatro mejoras nuevas se les ha quitado: lo suyo se prepara escondido
+  al empezar la noche en que pueden salir, y el parón cae en la carga. **Las luces de las
+  mejoras de siempre lo siguen teniendo** (de 0,25 a 1 s, al abrirse la primera oferta, una
+  sola vez por equipo; pregunta 142). Ningún programa mira ese tiempo: se midió a mano, y no
+  con el equipo libre ni en el navegador.
+- Las comprobaciones de que la pausa y la portada caben en su peor caso (487 y 508 de 528 px)
+  no se vieron fallar; la misma medida sí falló en otras pantallas.
+- Si el juego se cierra justo entre cumplir una hora y apuntar su cera, esa cera se pierde (de
+  1 a 6). El corte igual entre una misión y su cera sí está arreglado.
+
+**Lo de antes:**
+
+- **Las mejoras (18-dic): el 18-dic nadie las había jugado, visto moverse ni oído** (Daniel
+  jugó una noche con ellas el 21). Lo que se ve
   está juzgado sobre diez fotos quietas y por tres lectores que no son personas. La
   vela en 2D corrió dos noches en la escena de verdad sin un error (un programa); cómo
   se ve, y las cámaras que no enseñan el candelero, solo están leídos en el código.
@@ -1924,6 +2684,34 @@ jugador automático y las mismas semillas; lo del pico está **calculado**, suma
 - **En la web no se probó nada de esto** (la demo no se exporta).
 
 ## Lo que se deja como está, sabiéndolo
+
+**Lo del 22-dic:**
+
+- **Con `vela_2d = true`** no se ven las fichas, las marcas de los tres golpes ni la llama
+  quieta del pabilo.
+- **El cuenco que se llena en un toque de hora** suena encima de las campanadas, y **gastado
+  con la campana vacía** también celebra (preguntas 140 y 141).
+- **Los letreros que flotan** («+16 s», «HORA 1 CUMPLIDA») pueden verse un momento en la noche
+  siguiente si se empieza muy deprisa; ya pasaba antes (pregunta 138).
+- **Con cientos de noches guardadas** la portada tarda cerca de medio segundo en salir (casi
+  todo es de antes) y el libro añade cerca de un segundo una sola vez al abrir el juego
+  (pregunta 139).
+- **El parón de la primera oferta** en un equipo que nunca ha dibujado sus luces (pregunta 142).
+- **La cera que da una misión** no suena con sus gotas (pregunta 135).
+- **Con un tope de braseros puesto a medias** (p. ej. 150) la frase promete «cada brasero
+  seguido vale más» aunque a partir del segundo ya no suba; con el de serie (1.000) no pasa.
+- **Dos grabaciones iguales letra por letra cuentan una vez** para el libro; si una copia se
+  hizo a media partida y la original siguió creciendo, puede contar dos veces.
+- **«NO SE GASTA VELA» puede irse de golpe**, sin fundirse, si justo al completar el raíl el
+  letrero de la misión de debajo crece un renglón. Solo puede pasar con la última misión
+  («CUMPLE 3 HORAS», la única de un renglón) a la vista y otra que la adelante en ese
+  momento. Lo encontró el cuarto repaso leyendo el código; no se ha visto.
+- **Un aviso que baja de golpe** (es de antes de esta tanda): con `[pantalla] segundos_vela
+  = true` y el libro, cuando se va un «+16 s» que tenía encima un «+1 DE CERA», este baja
+  50 px de golpe. Leído en el código; la comprobación de los avisos no mira ese fotograma, y
+  ahora lo dice.
+
+**Lo de antes:**
 
 - **El panel plano de RASANTE, CORO y PLAZA** (que sale en lugar del candelero)
   sigue con los textos de antes: «TOCA LA CAMPANA YA», «¡TÓCALA!», «LA ENCIENDE LA
@@ -2170,6 +2958,43 @@ enchufó en los cinco sitios de siempre: `numeros.cfg`, `CERRADAS` y `EJEMPLOS` 
   detrás de la portada, y hoy solo pone a cero la cuenta de braseros; un suceso nuevo
   que se conecte a las reglas tiene que mirar `_jugando()`); y una grabación puede llevar el renglón de una oferta
   que no llegó a verse (se abre y la noche acaba en el mismo golpe).
+
+**Lo que añadió el 22-dic** (18 líneas, apagadas):
+
+- **Ficheros nuevos:** `libro_noche.gd` (las reglas del libro, sin escena), `progreso.gd` (lo
+  que queda entre noches, sacado de las grabaciones), `misiones.cfg` (la lista),
+  `mundo/velas_sala.gd` (las velas de la cera), `mundo/mejoras_nuevas.gd` (cuenco, pabilo,
+  tres golpes, fuelle), los accesos `JUGAR_LO_NUEVO.bat` y `VER_LAS_MEJORAS_NUEVAS.bat`, las
+  comprobaciones `sonda_libro.gd`, `sonda_vista.gd`, `sonda_velas.gd` y `sonda_nuevas.gd`, y
+  13 `.wav` en `sonido/`, que genera `herramientas/sonidos_cripta.py`.
+- **Un sonido nuevo hay que registrarlo con Godot** (`python
+  cripta3d/herramientas/godot3d.py importar`, o abrir el proyecto con el editor): sin eso no
+  suena y no da error (`sonido_noche.gd` mira si existe).
+- **Las reglas:** `mejoras_noche.gd` tiene los nombres, colores, frases, el reparto por sitio
+  (`LISTA_DE_SITIO`), `CABEN`, `CABE_S` y `no_cabe` (el único corte de «no cabe», que usan el
+  texto, el dibujo y el sonido), `sin_coger()` y la señal `mejora_actua`. `reglas_noche.gd`
+  crea el libro solo con `[libro] encendido = true` y tiene un solo sitio para empezar una
+  noche, `empezar_con(estado)`, que usan la escena, `repetir.gd` y `sonda_noches.gd`.
+  Al acabar o dejar la noche, la escena llama a `dejar()` antes de cerrar el tramo.
+- **Cómo se añade una misión:** un bloque más en `misiones.cfg` (nombre, clase, cuánto pide,
+  versión fácil y premio `cera` o `mejora`); las clases están en su cabecera. La frase la
+  compone `libro_noche.gd` y con su avance no puede pasar de 55 letras (`RENGLON_MAX`, lo mira
+  `sonda_libro.gd`).
+- **Cómo se añade una mejora:** su nombre, color, frase y sitio en `mejoras_noche.gd`; su
+  regla ahí y en `reglas_noche.gd`; su dibujo en `mundo/` (`mejoras.gd` o
+  `mejoras_nuevas.gd`); su sonido en `sonido_noche.gd::mejora_actua`; su línea en `[mejoras]`
+  (los cinco sitios de siempre) y, si puede ser premio, en la lista de premios de
+  `libro_noche.gd`. Las frases caben en 34 letras.
+- **Opciones nuevas de `sonda_noches.gd`** (solo de pruebas): `--misiones=`, `--cumplidas=`,
+  `--faciles=`, y con el libro encendido en `--numeros=` dice qué misiones había, cuál se
+  cumplió y cuándo, y la cera.
+- **Cuatro órdenes más**, además de las seis de abajo (en la escena, con ventana; creando antes
+  las carpetas): `guion res://cripta3d/una_noche/sonda_libro.gd` (con `godot3d.py`, como la de
+  las reglas); y con `godot3d.py crudo --tiempo 900 --lineas 0 -- --path C:/dev/tilt-os-3d
+  --windowed --fixed-fps 60 --script res://cripta3d/una_noche/`, `sonda_vista.gd` y
+  `sonda_nuevas.gd` (con `-- --registro=CARPETA --sin-pausa-foco`) y `sonda_velas.gd` (con
+  `-- --sin-marcador`). La prueba entera de las reglas tarda unos 12 minutos
+  (`--secuencias=300` la acorta).
 
 Fuera de la carpeta se tocan estos ficheros, y con sus valores por defecto no
 cambian nada de lo de siempre: `cripta3d/marcador.gd` (seis variables: cuatro

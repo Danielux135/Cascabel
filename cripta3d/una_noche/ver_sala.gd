@@ -46,6 +46,8 @@ extends "res://cripta3d/grande/cripta_grande.gd"
 ##                    jugador automático (el `--capturas=` de siempre sí, y por
 ##                    eso aquí no se usa)
 ##   --sala-cuantas=N cuántas capturas (3 por defecto)
+##   --cera=N         cuánta cera se ha ganado en toda la vida: las velas que se
+##                    quedan encendidas en la sala (por defecto 0, ninguna)
 ##   --contar         imprime las cuentas del candelero cada segundo
 ##   --sin-noche      el mundo sin noche (`noche == null`): la sala de siempre y
 ##                    el candelero quieto, sin llama
@@ -90,6 +92,7 @@ var _sin_noche := false
 var _dir_sala := ""
 var _sala_cuantas := 3
 var _sala_hechas := 0
+var _cera_pedida := 0
 
 func _ready() -> void:
 	var altura := "baja"
@@ -118,6 +121,8 @@ func _ready() -> void:
 			_dir_sala = arg.trim_prefix("--sala-capturas=")
 		elif arg.begins_with("--sala-cuantas="):
 			_sala_cuantas = maxi(int(arg.trim_prefix("--sala-cuantas=")), 1)
+		elif arg.begins_with("--cera="):
+			_cera_pedida = maxi(int(arg.trim_prefix("--cera=")), 0)
 		elif arg == "--contar":
 			_contar = true
 		elif arg == "--piloto":
@@ -135,6 +140,7 @@ func _ready() -> void:
 	super._ready()
 	get_window().title = "Cascabel 3D · UNA NOCHE · la sala"
 	piloto = _con_piloto
+	(mundo as MundoNoche).poner_cera(_cera_pedida)
 	for c: Criatura in caza.principales():
 		if c.activa:
 			caza.activar(c.especie, false)

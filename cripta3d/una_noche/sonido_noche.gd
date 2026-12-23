@@ -57,6 +57,25 @@ extends "res://render/nodo_sonido.gd"
 ## Volumen: `db` de `AJUSTES_MESA` (el pico del borrador + 3) más `mesa_db` (golpes y
 ## raíles), `pala_db` (la pala) o `sala_db` (aire y llama). Con `mesa_cripta` en false
 ## los golpes de la mesa suenan como el 7-dic y nada de esto suena.
+##
+## LAS MEJORAS (22-dic). Con `mejoras_suena` (`[sonido] mejoras` de numeros.cfg) suenan los
+## sitios que se encienden, la mejora que se coge, los braseros seguidos, los huesos de la fila
+## de lápidas y la gota de cera que sube; y, para el libro y las mejoras que vengan, la misión,
+## la cera ganada, la tercera campanada, el cuenco, el fuelle y el pabilo. No dependen de
+## `cripta`.
+##   * De serie (false) no hacen NADA: ni cargan sus wav ni crean reproductores. Se preparan la
+##     primera vez que `mejoras_suena` se pone en true (`_preparar_mejoras`).
+##   * Van por ruedas suyas: no le quitan la voz a nada de lo de antes.
+##   * Los pide la escena con un método cada uno (de `oferta_abierta` a `cuenco`), no por su
+##     nombre: `reproducir("mejora_cogida")` no suena. Los de las cuatro que se añaden
+##     (cuenco, fuelle, pabilo, tres golpes) los reparte `mejora_actua`, que la escena llama
+##     con la señal del mismo nombre de `mejoras_noche.gd`.
+##   * TRES ESPERAN SU SITIO en vez de sonar encima de lo que los provoca: la oferta (llega con
+##     una campanada, y con la hora espera a que se den las suyas), la cera ganada (igual) y la
+##     gota (la fila acaba con una losa que cae). `mejoras_esperando()` dice los que esperan.
+##   * Volumen: `db` de `AJUSTES_MEJORAS` más `mejoras_db`, sin pasar de `MEJORAS_TECHO_DB`. Los
+##     niveles se han puesto MIDIENDO (la fuerza de cada uno contra la de los de hoy), sin oírlos.
+## Los wav salen también de `herramientas/sonidos_cripta.py` (su paso 5).
 
 const RUTA_NOCHE := "res://cripta3d/una_noche/sonido/%s.wav"
 const NUEVOS: Array[String] = ["campanada_chica", "campanada_mediana", "campanada_grande",
@@ -198,6 +217,53 @@ const PIEZA_HUECO_S := 0.07
 ## …y en cada tramo de este largo (s) caben como mucho `tope_rafaga` golpes de mesa nuevos.
 const RAFAGA_S := 0.1
 const RUEDA_MESA := 14
+## LOS DE LAS MEJORAS (22-dic). Solo suenan con `mejoras_suena`.
+const SONIDOS_MEJORAS: Array[String] = ["oferta_abierta", "mejora_cogida", "brasero_seguido",
+	"fila_de_huesos", "gota_sube", "gota_no_cabe", "mision_cumplida", "cera_ganada",
+	"tercera_campanada", "cuenco_lleno", "cuenco_gastado", "fuelle_sopla", "pabilo_guarda"]
+## Su `db`. Entre paréntesis, la fuerza que queda en el juego (lo más fuerte que suena en 50 ms,
+## como lo pesa el oído). Los de hoy, para comparar: campanada mediana -13 · tintín de armarse
+## -15 · relicario -19 · chorro -22 · cera que cae -24 · brasero y banco completo -28.
+const AJUSTES_MEJORAS := {
+	"oferta_abierta":    {"db":  -6.0},   # (-17)
+	"mejora_cogida":     {"db":  -4.0},   # (-15)
+	"brasero_seguido":   {"db": -10.0},   # (-23) va encima del golpe del brasero
+	"fila_de_huesos":    {"db":  -4.0},   # (-25) va con la losa del banco completo
+	"gota_sube":         {"db":  -8.0},   # (-19) y hasta GOTA_FLOJA_DB menos si entra poco
+	"gota_no_cabe":      {"db":  -9.0},   # (-27)
+	"mision_cumplida":   {"db":  -3.0},   # (-15)
+	"cera_ganada":       {"db":  -6.0},   # (-21)
+	"tercera_campanada": {"db":  -3.0},   # (-15) va encima de su campanada
+	"cuenco_lleno":      {"db":  -9.5},   # (-19)
+	"cuenco_gastado":    {"db": -10.0},   # (-23)
+	"fuelle_sopla":      {"db": -12.0},   # (-25) sale en muchas entradas: flojo
+	"pabilo_guarda":     {"db": -13.0},   # (-27) sale en cada raíl: más flojo aún
+}
+## Ninguno pasa de este volumen, diga lo que diga `mejoras_db`: los wav van a pico -3 dBFS y con
+## más de 3 dB el sonido, él solo, ya se rompería.
+const MEJORAS_TECHO_DB := 3.0
+const RUEDA_MEJORAS := 6
+const RUEDA_SEGUIDOS := 3
+## Lo que espera la oferta tras la campanada que la abre (o tras la última de la hora), en s.
+const OFERTA_TRAS_S := 1.2
+## Lo que espera la primera cera (o tras la última campanada de la hora) y lo que va de una a otra.
+const CERA_TRAS_S := 0.5
+const CERA_CADA_S := 0.14
+## Como mucho suenan estas ceras seguidas, aunque se ganen más.
+const CERA_MAX := 6
+## La gota, después de que caiga la losa de la fila (s).
+const GOTA_TRAS_S := 0.35
+## La gota suena entera desde estos segundos de vela y, si entra casi nada, así de más floja (dB).
+const GOTA_ENTERA_S := 12.0
+const GOTA_FLOJA_DB := -6.0
+## La tercera campanada espera esto (s): la señal llega ANTES de que el juego sepa si ese
+## toque cumple una hora, y si la cumple no suena (`_dando_la_hora`).
+const TERCERA_TRAS_S := 0.03
+## El fuelle y el pabilo no repiten antes de esto (s): dos raíles pegados suenan una vez.
+const SOPLO_HUECO_S := 0.6
+## Los braseros seguidos: cuánto sube cada uno (en semitonos) y hasta cuál (el décimo).
+const SEGUIDO_SUBE := 1.0
+const SEGUIDO_ULTIMO := 10
 ## Voces propias de lo de cripta: lo que enseña no le quita la voz a una campanada, ni
 ## los granos del repique a lo que enseña.
 const RUEDA_ENSENA := 4
@@ -256,6 +322,16 @@ var aire_calla_al_final := false
 var primera_bola_suena := false
 var dianas_sueltas := false
 var campanada_por_valor := false
+## `[sonido] mejoras` y `mejoras_db` de numeros.cfg (22-dic): los sonidos de las mejoras. De
+## serie en false: no se carga ni se crea nada.
+var mejoras_suena := false:
+	set(v):
+		mejoras_suena = v
+		if v and is_node_ready():
+			_preparar_mejoras()
+		elif not v:
+			_mejoras_esperan.clear()
+var mejoras_db := 0.0
 
 var _nuevos: Dictionary = {}
 var _propios_noche: Dictionary = {}
@@ -308,6 +384,21 @@ var _v_aire: AudioStreamPlayer = null
 var _v_llama: AudioStreamPlayer = null
 ## Lo que lleva fundiéndose el aire (s); −1 si no se funde (`aire_calla_al_final`).
 var _t_fundido_aire := -1.0
+# --- lo de las mejoras (vacío hasta que `mejoras_suena` se pone en true)
+var _mejoras: Dictionary = {}
+var _rueda_mejoras: Array[AudioStreamPlayer] = []
+var _rueda_seguidos: Array[AudioStreamPlayer] = []
+var _sig_mejora := 0
+var _sig_seguido := 0
+## Los que esperan su sitio: {nombre, tras (lo que espera), falta, mas_db, hora (si además
+## espera a que acaben las campanadas de la hora)}.
+var _mejoras_esperan: Array[Dictionary] = []
+## Cuándo sonó el último brasero seguido (en `_reloj`; −1, nunca).
+var _t_seguido := -1.0
+## La vela se ha apagado (`callar_chorro`) y todavía no ha empezado otra noche (`callar_todo`).
+var _sin_vela := false
+## Cuándo sonó la última vez cada soplo («fuelle_sopla», «pabilo_guarda»), en `_reloj`.
+var _t_soplo: Dictionary = {}
 
 func _ready() -> void:
 	super()
@@ -349,6 +440,23 @@ func _ready() -> void:
 		_rueda_mesa.append(_nuevo_reproductor())
 	_v_aire = _nuevo_reproductor()
 	_v_llama = _nuevo_reproductor()
+	if mejoras_suena:
+		_preparar_mejoras()
+
+## Carga los wav de las mejoras y crea sus reproductores, una sola vez.
+func _preparar_mejoras() -> void:
+	if not _rueda_mejoras.is_empty():
+		return
+	for nombre in SONIDOS_MEJORAS:
+		var ruta := RUTA_NOCHE % nombre
+		if ResourceLoader.exists(ruta):
+			_mejoras[nombre] = load(ruta)
+		else:
+			push_warning("Falta %s. Se genera con: python cripta3d/una_noche/herramientas/sonidos_cripta.py" % ruta)
+	for _i in RUEDA_MEJORAS:
+		_rueda_mejoras.append(_nuevo_reproductor())
+	for _i in RUEDA_SEGUIDOS:
+		_rueda_seguidos.append(_nuevo_reproductor())
 
 func _nuevo_reproductor() -> AudioStreamPlayer:
 	var v := AudioStreamPlayer.new()
@@ -625,8 +733,13 @@ func chorro_pendiente() -> String:
 ## Quita el chorro que esperaba su medio segundo (lo que ya suena, se queda). Lo
 ## llama la escena al apagarse la vela: «la vela gana» no suena con la vela apagada.
 ## No va dentro de `callar_campanadas()`, que también la llama la hora.
+## Y se lleva también lo de las mejoras que esperaba y ya no viene a cuento con la vela
+## apagada: la oferta y la gota (la cera ganada y la misión, no: esas ya son tuyas).
 func callar_chorro() -> void:
+	_sin_vela = true
 	_chorro_pendiente = ""
+	for nombre: String in ["oferta_abierta", "gota_sube", "gota_no_cabe"]:
+		_quitar_mejora(nombre)
 
 ## CRIPTA · EL REPIQUE CRECE: los granos que lleva encima un golpe que suma, por el
 ## repique que se lleva ahora (`REPIQUE_CORTES`). Si los anteriores sonaron hace menos
@@ -659,6 +772,173 @@ static func talla_derrame(perdido: float) -> String:
 	if perdido < DERRAME_GRANDE:
 		return "mediano"
 	return "grande"
+
+## MEJORAS · SE ENCIENDEN LOS SITIOS: tres llamas que prenden. Suena `OFERTA_TRAS_S` después,
+## porque la oferta se abre dentro de un toque y encima tiene la campanada; si ese toque ha
+## cumplido una hora, espera además a que se den sus campanadas.
+func oferta_abierta() -> void:
+	_quitar_mejora("oferta_abierta")
+	_pedir_mejora("oferta_abierta", OFERTA_TRAS_S, true)
+
+## MEJORAS · SE COGE UNA. La misma para todas (`_mejora` no cambia nada, de momento). Si la
+## oferta aún no había sonado, ya no suena.
+func mejora_cogida(_mejora: String) -> void:
+	_quitar_mejora("oferta_abierta")
+	_pedir_mejora("mejora_cogida")
+
+## MEJORAS · EL k-ÉSIMO BRASERO SEGUIDO, encima del golpe del brasero: el mismo golpe,
+## `SEGUIDO_SUBE` semitonos más agudo con cada uno, hasta el décimo. El primero no suena (es
+## un brasero cualquiera). Guarda los 70 ms de una pieza y baja con el agache, como la mesa.
+func brasero_seguido(k: int) -> void:
+	if k < 2 or not _pueden_mejoras():
+		return
+	if _t_seguido >= 0.0 and _reloj - _t_seguido < PIEZA_HUECO_S - 1.0e-6:
+		return
+	_t_seguido = _reloj
+	_sonar_mejora("brasero_seguido", agache_ahora(), tono_seguido(k))
+
+## El tono del k-ésimo brasero seguido (1, el del wav).
+static func tono_seguido(k: int) -> float:
+	return pow(2.0, SEGUIDO_SUBE * float(clampi(k, 1, SEGUIDO_ULTIMO) - 1) / 12.0)
+
+## MEJORAS · LA FILA DE LÁPIDAS ENTERA, con su mejora: caen huesos.
+func fila_de_huesos() -> void:
+	_pedir_mejora("fila_de_huesos")
+
+## MEJORAS · UNA FILA HA DADO VELA: la gota que sube, más floja cuanto menos entró; con 0, el
+## «no cabe», apagado. Espera `GOTA_TRAS_S`: la fila acaba con una losa que cae.
+func gota_de_cera(segundos: float) -> void:
+	if segundos > 0.0:
+		_pedir_mejora("gota_sube", GOTA_TRAS_S, false,
+			lerpf(GOTA_FLOJA_DB, 0.0, clampf(segundos / GOTA_ENTERA_S, 0.0, 1.0)))
+	else:
+		_pedir_mejora("gota_no_cabe", GOTA_TRAS_S)
+
+## EL LIBRO · MISIÓN CUMPLIDA: la hoja, el sello y dos campanillas.
+func mision_cumplida() -> void:
+	_pedir_mejora("mision_cumplida")
+
+## EL LIBRO · CERA GANADA: una gota en el platillo por cada cera, para poder contarlas (como
+## mucho `CERA_MAX`). Si se gana con una hora, después de sus campanadas.
+func cera_ganada(n: int) -> void:
+	for i in mini(n, CERA_MAX):
+		_pedir_mejora("cera_ganada", CERA_TRAS_S + CERA_CADA_S * float(i), true)
+
+## MEJORAS · LA TERCERA CAMPANADA: tres golpes de badajo encima de la suya.
+func tercera_campanada() -> void:
+	_pedir_mejora("tercera_campanada")
+
+## MEJORAS · EL CUENCO: se llena (canta) o se gasta (se apaga y se vacía).
+func cuenco(lleno: bool) -> void:
+	_pedir_mejora("cuenco_lleno" if lleno else "cuenco_gastado")
+
+## MEJORAS · UNA MEJORA ACABA DE ACTUAR (la señal `mejora_actua` de las reglas, que la escena
+## pasa tal cual, con cómo está el cuenco en ese momento). Reparte a cada sonido:
+##   cuenco        se llena o se gasta, según `cuenco_lleno`
+##   tres_golpes   los tres golpes de badajo, encima de su campanada. Si ese toque ha cumplido
+##                 una hora (o el alba), NO suenan: se liarían con las campanadas que se cuentan
+##   fuelle        un soplo corto con la entrada que carga de más
+##   pabilo        la llama que se calla, al entrar en un raíl
+## `braseros`, `lapidas` y `vela` no suenan aquí: ya los pide la escena por su lado
+## (`brasero_seguido`, `fila_de_huesos`, `gota_de_cera`). Con la vela ya apagada no suena
+## ninguna: la bola que acaba la noche gasta el cuenco, pero no hay noche que salvar.
+func mejora_actua(mejora: String, _cuanto: float, cuenco_lleno: bool = false) -> void:
+	if _sin_vela:
+		return
+	match mejora:
+		"cuenco":
+			cuenco(cuenco_lleno)
+		"tres_golpes":
+			_quitar_mejora("tercera_campanada")
+			_pedir_mejora("tercera_campanada", TERCERA_TRAS_S)
+		"fuelle":
+			_soplo("fuelle_sopla")
+		"pabilo":
+			_soplo("pabilo_guarda")
+
+## ¿Se está dando una hora (quedan campanadas suyas por sonar) o suena el alba?
+func _dando_la_hora() -> bool:
+	var alba: AudioStreamPlayer = _propios_noche.get("alba")
+	return _cola_pendientes > 0 or (alba != null and alba.playing)
+
+## Uno de los dos soplos, si no ha sonado hace menos de `SOPLO_HUECO_S`.
+func _soplo(nombre: String) -> void:
+	if not _pueden_mejoras():
+		return
+	if _t_soplo.has(nombre) and _reloj - float(_t_soplo[nombre]) < SOPLO_HUECO_S - 1.0e-6:
+		return
+	_t_soplo[nombre] = _reloj
+	_sonar_mejora(nombre)
+
+## Los sonidos de las mejoras que esperan su sitio, en orden. Para las sondas.
+func mejoras_esperando() -> PackedStringArray:
+	var n := PackedStringArray()
+	for e in _mejoras_esperan:
+		n.append(String(e["nombre"]))
+	return n
+
+func _pueden_mejoras() -> bool:
+	return mejoras_suena and not mudo and not _pausado
+
+## Pide un sonido de las mejoras: ya o dentro de `tras` segundos; con `hora`, contados desde la
+## última campanada de la hora que se esté dando.
+func _pedir_mejora(nombre: String, tras: float = 0.0, hora: bool = false, mas_db: float = 0.0) -> void:
+	if not _pueden_mejoras():
+		return
+	if tras <= 0.0:
+		_sonar_mejora(nombre, mas_db)
+	else:
+		_mejoras_esperan.append({"nombre": nombre, "tras": tras, "falta": tras, "hora": hora, "mas_db": mas_db})
+
+## Quita de los que esperan los que se llamen así (lo que ya suena, se queda).
+func _quitar_mejora(nombre: String) -> void:
+	for i in range(_mejoras_esperan.size() - 1, -1, -1):
+		if String(_mejoras_esperan[i]["nombre"]) == nombre:
+			_mejoras_esperan.remove_at(i)
+
+func _sonar_mejora(nombre: String, mas_db: float = 0.0, tono: float = 1.0) -> void:
+	var stream: AudioStream = _mejoras.get(nombre)
+	if stream == null:
+		return
+	var v: AudioStreamPlayer
+	if nombre == "brasero_seguido":
+		v = _rueda_seguidos[_sig_seguido]
+		_sig_seguido = (_sig_seguido + 1) % _rueda_seguidos.size()
+	else:
+		# Una voz libre, empezando por la que toca; si suenan todas, la que toca.
+		var elegida := _sig_mejora
+		for k in _rueda_mejoras.size():
+			var i := (_sig_mejora + k) % _rueda_mejoras.size()
+			if not _rueda_mejoras[i].playing:
+				elegida = i
+				break
+		v = _rueda_mejoras[elegida]
+		_sig_mejora = (elegida + 1) % _rueda_mejoras.size()
+	v.stream = stream
+	v.volume_db = minf(float((AJUSTES_MEJORAS[nombre] as Dictionary)["db"]) + mejoras_db + mas_db, MEJORAS_TECHO_DB)
+	v.pitch_scale = tono
+	v.play()
+	_apuntar(nombre)
+
+## Los que esperan, un fotograma más. Los que miran la hora no cuentan mientras le queden
+## campanadas por dar.
+func _correr_mejoras(delta: float) -> void:
+	var quedan: Array[Dictionary] = []
+	var tocan: Array[Dictionary] = []
+	for e in _mejoras_esperan:
+		if bool(e["hora"]) and _cola_pendientes > 0:
+			e["falta"] = e["tras"]
+		else:
+			e["falta"] = float(e["falta"]) - delta
+		if float(e["falta"]) <= 1.0e-6:
+			tocan.append(e)
+		else:
+			quedan.append(e)
+	_mejoras_esperan = quedan
+	for e in tocan:
+		if String(e["nombre"]) == "tercera_campanada" and _dando_la_hora():
+			continue
+		_sonar_mejora(String(e["nombre"]), float(e["mas_db"]))
 
 ## CRIPTA · LA LLAMADA. Se pregunta CADA FOTOGRAMA con cómo está la noche: `lista`, la
 ## campana armada esperando un toque; `en_saque`, la bola esperando en el carril o
@@ -742,6 +1022,7 @@ func callar_hora() -> void:
 ## Calla TODO: la cola y lo que está sonando, de aquí y de la mesa. Es lo que
 ## pasa al volver a la portada. Si estaba en pausa, la quita.
 func callar_todo() -> void:
+	_sin_vela = false
 	_cola_pendientes = 0
 	_pausado = false
 	set_process(true)
@@ -755,6 +1036,9 @@ func callar_todo() -> void:
 	_t_pieza.clear()
 	_rafaga.clear()
 	_t_fundido_aire = -1.0
+	_mejoras_esperan.clear()
+	_t_seguido = -1.0
+	_t_soplo.clear()
 	if _t_agache >= 0.0:
 		_t_agache = -1.0
 		_agachar_mesa()
@@ -819,6 +1103,8 @@ func _process(delta: float) -> void:
 			var c := _chorro_pendiente
 			_chorro_pendiente = ""
 			reproducir(c)
+	if not _mejoras_esperan.is_empty():
+		_correr_mejoras(delta)
 	if _cola_pendientes <= 0:
 		return
 	_cola_espera -= delta

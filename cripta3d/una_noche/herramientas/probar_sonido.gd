@@ -60,6 +60,11 @@ extends SceneTree
 ## `agache_hora` con las señales de la noche y `aire_calla_al_final` (lo que `_process` le
 ## pasa a `mirar_sala`, en cada estado). `primera_bola_suena` la mira la sonda de la escena.
 ## Nada de eso espera al reloj: el tiempo del sonido se pasa a mano.
+## Y LOS SONIDOS DE LAS MEJORAS (22-dic; `_mejoras()`), de serie en false: apagados no suena ni
+## espera nada y no hay un reproductor de más; encendidos, los trece wav (duración, pico, que no
+## están vacíos ni rotos), cada método pide el suyo y nada más, a su volumen; la oferta y la
+## cera esperan a la campanada y a la hora; la gota, por lo que entró; los braseros suben de tono
+## hasta el décimo; `mejoras_db` y su techo; mudo, pausa, `callar_todo` y vela apagada.
 ##
 ##     python cripta3d/herramientas/godot3d.py guion res://cripta3d/una_noche/herramientas/probar_sonido.gd --tiempo 300 --lineas 0
 ##
@@ -395,6 +400,7 @@ func _todo() -> void:
 	await _mesa()
 	_escena()
 	_opciones()
+	await _mejoras()
 
 ## Lo oído desde el último `_vacio()`, como texto, para comparar.
 func _oido() -> String:
@@ -476,10 +482,11 @@ func _cripta() -> void:
 			en_disco.append(f.get_basename())
 	var sobran := PackedStringArray()
 	for f in en_disco:
-		if not (f in SonidoNoche.NUEVOS or f in SonidoNoche.CRIPTA or f in SonidoNoche.MESA_CRIPTA):
+		if not (f in SonidoNoche.NUEVOS or f in SonidoNoche.CRIPTA or f in SonidoNoche.MESA_CRIPTA
+				or f in SonidoNoche.SONIDOS_MEJORAS):
 			sobran.append(f)
 	var faltan := PackedStringArray()
-	for f in SonidoNoche.NUEVOS + SonidoNoche.CRIPTA + SonidoNoche.MESA_CRIPTA:
+	for f in SonidoNoche.NUEVOS + SonidoNoche.CRIPTA + SonidoNoche.MESA_CRIPTA + SonidoNoche.SONIDOS_MEJORAS:
 		if not (f in en_disco):
 			faltan.append(f)
 	_comprobar("en sonido/ no sobra ningún wav ni falta ninguno (%d)" % en_disco.size(),
@@ -586,14 +593,16 @@ func _cripta() -> void:
 	await _esperar(0.8)
 	_comprobar("callar_chorro se lleva el chorro que esperaba (y callar_campanadas no)",
 		sigue == "chorro_mediano" and _s.oidos.size() == 0 and _s.chorro_pendiente() == "", "%s · %s" % [sigue, _oido()])
+	# (El tiempo, a mano: con el reloj de verdad y el equipo cargado, un fotograma largo la hacía
+	# fallar de vez en cuando. Lo mismo la del hueco de los granos.)
 	_vacio()
 	_s.chorro(10.0)
-	await _esperar(0.2)
+	_pasar(0.2)
 	_s.pausar(true)
-	await _esperar(1.0)
+	_pasar(1.0)
 	var en_pausa: int = _s.oidos.size()
 	_s.pausar(false)
-	var tras: Array = await _esperar(0.6, 0)
+	var tras: Array = _pasar(0.6)
 	_comprobar("en pausa el chorro espera, y al seguir suena con lo que le faltaba (unos 0,3 s)",
 		en_pausa == 0 and tras.size() == 1 and absf(float(tras[0][0]) - 0.3) < 0.08, "%d · %s" % [en_pausa, str(tras)])
 	_s.callar_todo()
@@ -683,10 +692,10 @@ func _cripta() -> void:
 	_s.repique(2000.0)
 	_s.repique(9000.0)
 	_comprobar("repique(2000): repique_2; otro en el mismo instante, nada (hueco de 0,25 s)", _oido() == "repique_2", _oido())
-	await _esperar(0.2)
+	_pasar(0.2)
 	_s.repique(9000.0)
 	_comprobar("a los 0,2 s todavía nada", _oido() == "repique_2", _oido())
-	await _esperar(0.1)
+	_pasar(0.1)
 	_s.repique(9000.0)
 	_comprobar("pasado el hueco, repique(9000): repique_5", _oido() == "repique_2,repique_5", _oido())
 
@@ -1839,3 +1848,455 @@ func _opciones() -> void:
 	_s.callar_todo()
 	_s.cripta = false
 	_s.mesa_cripta = false
+
+# ============================================================ LAS MEJORAS (22-dic)
+
+## Lo que duran los de las mejoras (s), medido en lo que saca `sonidos_cripta.py`.
+const DURACIONES_MEJORAS := {
+	"oferta_abierta": 2.250, "mejora_cogida": 2.200, "brasero_seguido": 0.850, "fila_de_huesos": 1.850,
+	"gota_sube": 1.350, "gota_no_cabe": 0.820, "mision_cumplida": 2.750, "cera_ganada": 0.620,
+	"tercera_campanada": 2.300, "cuenco_lleno": 2.450, "cuenco_gastado": 1.450,
+	"fuelle_sopla": 0.820, "pabilo_guarda": 0.900,
+}
+## Su nivel en el juego (dB), escrito aquí A MANO.
+const NIVELES_MEJORAS := {
+	"oferta_abierta": -6.0, "mejora_cogida": -4.0, "brasero_seguido": -10.0, "fila_de_huesos": -4.0,
+	"gota_sube": -8.0, "gota_no_cabe": -9.0, "mision_cumplida": -3.0, "cera_ganada": -6.0,
+	"tercera_campanada": -3.0, "cuenco_lleno": -9.5, "cuenco_gastado": -10.0,
+	"fuelle_sopla": -12.0, "pabilo_guarda": -13.0,
+}
+## Los reproductores que hay sin las mejoras (los de la mesa, 14 y 5; alba y hora, 2; campanas, 8;
+## vela, 2; lo que enseña, 4; granos, 4; golpes de mesa, 14; aire y llama, 2), escrito a mano.
+const REPRODUCTORES_DE_SIEMPRE := 55
+
+## El reproductor de las mejoras que acaba de sonar.
+func _voz_mejora() -> AudioStreamPlayer:
+	return _s._rueda_mejoras[(_s._sig_mejora - 1 + _s._rueda_mejoras.size()) % _s._rueda_mejoras.size()]
+
+func _voz_seguido() -> AudioStreamPlayer:
+	return _s._rueda_seguidos[(_s._sig_seguido - 1 + _s._rueda_seguidos.size()) % _s._rueda_seguidos.size()]
+
+## Pasa `segundos` a mano, a 60 por segundo, y devuelve [[segundo, nombre], ...] de lo que sonó.
+func _pasar(segundos: float) -> Array:
+	var hechos: Array = []
+	var visto: int = _s.oidos.size()
+	for f in int(round(segundos * FPS)):
+		_s._process(1.0 / FPS)
+		while visto < _s.oidos.size():
+			hechos.append([float(f + 1) / FPS, _s.oidos[visto]])
+			visto += 1
+	return hechos
+
+## Los nombres de `hechos` que son de las mejoras, y sus segundos.
+func _de_mejoras(hechos: Array) -> Array:
+	return hechos.filter(func(h: Array) -> bool: return h[1] in SonidoNoche.SONIDOS_MEJORAS)
+
+## Llama a los diez métodos de las mejoras.
+func _pedir_todas() -> void:
+	_s.oferta_abierta()
+	_s.mejora_cogida("braseros")
+	_s.oferta_abierta()
+	_s.brasero_seguido(4)
+	_s.fila_de_huesos()
+	_s.gota_de_cera(12.0)
+	_s.gota_de_cera(0.0)
+	_s.mision_cumplida()
+	_s.cera_ganada(3)
+	_s.tercera_campanada()
+	_s.cuenco(true)
+	_s.cuenco(false)
+	for mejora in ["braseros", "lapidas", "vela", "cuenco", "fuelle", "pabilo", "tres_golpes"]:
+		_s.mejora_actua(mejora, 3.0, true)
+
+func _mejoras() -> void:
+	_s.callar_todo()
+	_s.mudo = false
+	_s.cripta = false
+	_s.mesa_cripta = false
+	_vacio()
+	# --- de serie: nada
+	_comprobar("(mejoras) de serie, apagadas y a 0 dB", not _s.mejoras_suena and _s.mejoras_db == 0.0)
+	for con_cripta in [false, true]:
+		_s.cripta = con_cripta
+		_s.mesa_cripta = con_cripta
+		_pedir_todas()
+		var esperan: PackedStringArray = _s.mejoras_esperando()
+		_pasar(3.0)
+		_comprobar("(mejoras) apagadas (cripta = %s): los diez métodos no suenan, no esperan, no cargan y no crean reproductores" % con_cripta,
+			_s.oidos.size() == 0 and esperan.is_empty() and _s._mejoras.is_empty() and _s.get_child_count() == REPRODUCTORES_DE_SIEMPRE,
+			"%s · esperan %s · wav %d · reproductores %d" % [_oido(), esperan, _s._mejoras.size(), _s.get_child_count()])
+	_s.cripta = false
+	_s.mesa_cripta = false
+
+	# --- encendidas: los trece wav, cargados una vez, y sus reproductores
+	_s.mejoras_suena = true
+	_comprobar("(mejoras) encendidas: trece sonidos y nueve reproductores más",
+		SonidoNoche.SONIDOS_MEJORAS.size() == 13 and _s._mejoras.size() == 13 and _s.get_child_count() == REPRODUCTORES_DE_SIEMPRE + 9,
+		"%d · %d · %d" % [SonidoNoche.SONIDOS_MEJORAS.size(), _s._mejoras.size(), _s.get_child_count()])
+	_s.mejoras_suena = false
+	_s.mejoras_suena = true
+	_comprobar("(mejoras) apagar y volver a encender no crea más reproductores",
+		_s.get_child_count() == REPRODUCTORES_DE_SIEMPRE + 9, str(_s.get_child_count()))
+	for nombre in SonidoNoche.SONIDOS_MEJORAS:
+		var st := _s._mejoras.get(nombre) as AudioStreamWAV
+		_comprobar("(mejoras) carga %s" % nombre, st != null)
+		if st == null:
+			continue
+		var previsto: float = DURACIONES_MEJORAS[nombre]
+		_comprobar("(mejoras) dura lo previsto %s, y no es bucle" % nombre,
+			absf(st.get_length() - previsto) <= previsto * 0.1 and st.loop_mode == AudioStreamWAV.LOOP_DISABLED,
+			"%.3f s, previsto %.3f" % [st.get_length(), previsto])
+		_comprobar("(mejoras) %s: a su nivel (escrito a mano)" % nombre,
+			is_equal_approx(float((SonidoNoche.AJUSTES_MEJORAS[nombre] as Dictionary)["db"]), float(NIVELES_MEJORAS[nombre])))
+		# El fichero: pico a -3 dBFS, ni vacío ni a tope, y empieza y acaba en cero.
+		var m := _medir_wav(nombre)
+		_comprobar("(mejoras) %s: pico a -3 dBFS, ni silencio ni saturación, y empieza y acaba en cero" % nombre,
+			absf(float(m["pico"]) + 3.0) < 0.1 and float(m["media"]) > -32.0 and float(m["suena"]) > 0.15
+			and int(m["primera"]) == 0 and int(m["ultima"]) == 0, str(m))
+
+	# --- cada método pide el suyo y nada más; los que no esperan, al momento
+	var al_momento := {
+		"mejora_cogida": func() -> void: _s.mejora_cogida("vela"),
+		"fila_de_huesos": func() -> void: _s.fila_de_huesos(),
+		"mision_cumplida": func() -> void: _s.mision_cumplida(),
+		"tercera_campanada": func() -> void: _s.tercera_campanada(),
+		"cuenco_lleno": func() -> void: _s.cuenco(true),
+		"cuenco_gastado": func() -> void: _s.cuenco(false),
+		"fuelle_sopla": func() -> void: _s.mejora_actua("fuelle", 0.4),
+		"pabilo_guarda": func() -> void: _s.mejora_actua("pabilo", 0.0),
+	}
+	for nombre: String in al_momento:
+		_s.callar_todo()
+		_vacio()
+		(al_momento[nombre] as Callable).call()
+		var v := _voz_mejora()
+		var bien: bool = _oido() == nombre and v.playing and v.stream == _s._mejoras[nombre] and v.pitch_scale == 1.0 \
+			and is_equal_approx(v.volume_db, float(NIVELES_MEJORAS[nombre]))
+		_pasar(5.0)
+		_comprobar("(mejoras) su método pide «%s» al momento, a su volumen, una vez y nada más" % nombre,
+			bien and _oido() == nombre, "%s · %s dB" % [_oido(), v.volume_db])
+	var cogidas_mal := PackedStringArray()
+	for mejora in ["braseros", "lapidas", "vela", "cuenco", "fuelle", "pabilo", "tres_golpes"]:
+		_s.callar_todo()
+		_vacio()
+		_s.mejora_cogida(mejora)
+		if _oido() != "mejora_cogida":
+			cogidas_mal.append("%s: «%s»" % [mejora, _oido()])
+	_comprobar("(mejoras) coger cualquiera de las siete suena «mejora_cogida»", cogidas_mal.is_empty(), str(cogidas_mal))
+	_vacio()
+	for nombre in SonidoNoche.SONIDOS_MEJORAS:
+		_s.reproducir(nombre)
+		_s.golpe_mesa(nombre, nombre)
+	_comprobar("(mejoras) por su nombre no suenan: solo por su método", _s.oidos.size() == 0, _oido())
+
+	_mejoras_que_actuan()
+
+	# --- la oferta espera: 1,2 s tras la campanada que la abre
+	_s.callar_todo()
+	_vacio()
+	_s.campanada(10.0)
+	_s.oferta_abierta()
+	var esperando: String = ",".join(_s.mejoras_esperando())
+	var h: Array = _pasar(4.0)
+	_comprobar("(mejoras) la oferta suena 1,2 s después de la campanada que la abre, una vez",
+		esperando == "oferta_abierta" and h.size() == 1 and h[0][1] == "oferta_abierta" and absf(float(h[0][0]) - 1.2) < 0.03
+		and is_equal_approx(_voz_mejora().volume_db, -6.0), "%s · %s" % [esperando, str(h)])
+	# …y, si el toque ha cumplido una hora, tras la última de sus campanadas (0,9 × 3 + 1,2).
+	_s.callar_todo()
+	_vacio()
+	_s.oferta_abierta()
+	_s.dar_hora(3)
+	h = _pasar(7.0)
+	_comprobar("(mejoras) con la hora 3, la oferta espera a sus tres campanadas y suena 1,2 s después de la última",
+		str(h.map(func(x: Array) -> String: return x[1])) == str(["campanada_mediana", "campanada_mediana", "campanada_mediana", "oferta_abierta"])
+		and absf(float(h[3][0]) - 3.9) < 0.05, str(h))
+	# Cogida antes de que suene, no suena; y la que se abre detrás (la de la cola), sí.
+	_s.callar_todo()
+	_vacio()
+	_s.oferta_abierta()
+	_pasar(0.5)
+	_s.mejora_cogida("vela")
+	_pasar(4.0)
+	var sin_oferta := _oido()
+	_vacio()
+	_s.oferta_abierta()
+	_s.mejora_cogida("vela")
+	_s.oferta_abierta()
+	_s.oferta_abierta()
+	h = _pasar(4.0)
+	_comprobar("(mejoras) si se coge antes de que suene la oferta, ya no suena; la que se abre detrás sí, y una sola vez",
+		sin_oferta == "mejora_cogida" and _oido() == "mejora_cogida,oferta_abierta" and h.size() == 1, "%s · %s" % [sin_oferta, _oido()])
+
+	# --- la gota: por lo que entró
+	var gotas_mal := PackedStringArray()
+	for c in [[12.0, "gota_sube", -8.0], [30.0, "gota_sube", -8.0], [6.0, "gota_sube", -11.0], [3.0, "gota_sube", -12.5],
+			[0.01, "gota_sube", -13.995], [0.0, "gota_no_cabe", -9.0], [-2.0, "gota_no_cabe", -9.0], [NAN, "gota_no_cabe", -9.0]]:
+		_s.callar_todo()
+		_vacio()
+		_s.gota_de_cera(float(c[0]))
+		h = _pasar(3.0)
+		if h.size() != 1 or h[0][1] != c[1] or absf(float(h[0][0]) - 0.35) > 0.03 or absf(_voz_mejora().volume_db - float(c[2])) > 0.001:
+			gotas_mal.append("%s s: %s a %s dB" % [c[0], str(h), _voz_mejora().volume_db])
+	_comprobar("(mejoras) la gota, 0,35 s después: sube con lo que entró (12 s entera, 6 y 3 más floja) y con 0 suena «no cabe»",
+		gotas_mal.is_empty(), "; ".join(gotas_mal))
+
+	# --- la cera: una gota por cera, contables, y tras la hora
+	var ceras_mal := PackedStringArray()
+	for c in [[0, 0], [-1, 0], [1, 1], [3, 3], [6, 6], [20, 6]]:
+		_s.callar_todo()
+		_vacio()
+		_s.cera_ganada(int(c[0]))
+		h = _pasar(4.0)
+		var bien: bool = h.size() == int(c[1])
+		for i in h.size():
+			if h[i][1] != "cera_ganada" or absf(float(h[i][0]) - (0.5 + 0.14 * i)) > 0.035:
+				bien = false
+		if not bien:
+			ceras_mal.append("%d: %s" % [c[0], str(h)])
+	_comprobar("(mejoras) la cera ganada: una gota por cera, cada 0,14 s, como mucho seis", ceras_mal.is_empty(), "; ".join(ceras_mal))
+	_s.callar_todo()
+	_vacio()
+	_s.dar_hora(2)
+	_s.cera_ganada(2)
+	_s.oferta_abierta()
+	h = _de_mejoras(_pasar(6.0))
+	_comprobar("(mejoras) con la hora 2: las campanadas, luego las dos ceras y luego la oferta, sin pisarse",
+		h.size() == 3 and h[0][1] == "cera_ganada" and h[1][1] == "cera_ganada" and h[2][1] == "oferta_abierta"
+		and absf(float(h[0][0]) - 2.3) < 0.05 and absf(float(h[2][0]) - 3.0) < 0.05, str(h))
+
+	# --- los braseros seguidos: suben hasta el décimo
+	_s.callar_todo()
+	_vacio()
+	_s.brasero_seguido(0)
+	_s.brasero_seguido(1)
+	_comprobar("(mejoras) el primer brasero no suena a seguido", _s.oidos.size() == 0, _oido())
+	var tonos: Array[float] = []
+	var seg_mal := PackedStringArray()
+	for k in range(2, 14):
+		_s._process(0.2)
+		_vacio()
+		_s.brasero_seguido(k)
+		var v := _voz_seguido()
+		tonos.append(v.pitch_scale)
+		if _oido() != "brasero_seguido" or not is_equal_approx(v.volume_db, -10.0):
+			seg_mal.append("%d: «%s» a %s dB" % [k, _oido(), v.volume_db])
+	var suben := true
+	for i in range(1, 9):
+		suben = suben and tonos[i] > tonos[i - 1] * 1.04
+	_comprobar("(mejoras) cada brasero seguido suena, uno por golpe y a su volumen", seg_mal.is_empty(), str(seg_mal))
+	_comprobar("(mejoras) los braseros suben de tono del segundo (×1,06) al décimo (×1,68), y del décimo no pasan",
+		suben and absf(tonos[0] - 1.0595) < 0.001 and absf(tonos[8] - 1.6818) < 0.001
+		and tonos[9] == tonos[8] and tonos[11] == tonos[8], str(tonos))
+	_s._process(0.2)
+	_vacio()
+	_s.brasero_seguido(3)
+	_s._process(0.05)
+	_s.brasero_seguido(4)
+	var pronto := _oido()
+	_s._process(0.03)
+	_s.brasero_seguido(5)
+	_comprobar("(mejoras) los braseros seguidos guardan los 70 ms", pronto == "brasero_seguido" and _oido() == "brasero_seguido,brasero_seguido",
+		"%s · %s" % [pronto, _oido()])
+	_s.cripta = true
+	_s.agache_db = -8.0
+	_s._process(0.2)
+	_s.campanada(10.0)
+	_s.brasero_seguido(3)
+	var v_agachado: float = _voz_seguido().volume_db
+	_s.mejora_cogida("vela")
+	_comprobar("(mejoras) con una campanada arrancando, el brasero seguido baja como la mesa y la mejora cogida no",
+		is_equal_approx(v_agachado, -18.0) and is_equal_approx(_voz_mejora().volume_db, -4.0), "%s · %s" % [v_agachado, _voz_mejora().volume_db])
+	_s.cripta = false
+
+	# --- el volumen: mejoras_db suma, y el techo
+	var vol_mal := PackedStringArray()
+	for d in [-4.0, 2.0, 12.0]:
+		_s.mejoras_db = d
+		for nombre in SonidoNoche.SONIDOS_MEJORAS:
+			_s.callar_todo()
+			_s._sonar_mejora(nombre)
+			var v := _voz_seguido() if nombre == "brasero_seguido" else _voz_mejora()
+			var quiere: float = minf(float(NIVELES_MEJORAS[nombre]) + float(d), 3.0)
+			var pico: float = v.volume_db + float(_medir_wav(nombre)["pico"])
+			if not is_equal_approx(v.volume_db, quiere) or pico > 0.01:
+				vol_mal.append("%s con %s: %s dB, pico %s" % [nombre, d, v.volume_db, pico])
+	_comprobar("(mejoras) mejoras_db (-4, 2 y 12) sube y baja los trece, y ninguno, ni con 12, pasa de 0 dBFS él solo",
+		vol_mal.is_empty(), "; ".join(vol_mal))
+	_s.mejoras_db = 0.0
+
+	# --- no le quitan la voz a nada de lo de antes
+	_s.callar_todo()
+	var antes := [_s._sig_campana, _s._sig_vela, _s._sig_ensena, _s._sig_repique, _s._sig_mesa, _s._siguiente]
+	_s.campanada(25.0)
+	_s.reproducir("alba")
+	_s.reproducir("bumper")
+	antes = [_s._sig_campana, _s._sig_vela, _s._sig_ensena, _s._sig_repique, _s._sig_mesa, _s._siguiente]
+	var sonaban: int = _s.sonando()
+	for i in 4:
+		_pedir_todas()
+		_pasar(0.1)
+	_comprobar("(mejoras) no tocan las voces de lo demás (la campanada, el alba y el golpe siguen en las suyas)",
+		sonaban == 3 and str(antes) == str([_s._sig_campana, _s._sig_vela, _s._sig_ensena, _s._sig_repique, _s._sig_mesa, _s._siguiente])
+		and _s._propios_noche["alba"].playing, "%d · %s" % [sonaban, str(antes)])
+	# La rueda busca una voz libre: seis a la vez caben, y la mejora cogida no la corta la gota.
+	_s.callar_todo()
+	_s.mejora_cogida("vela")
+	var vm := _voz_mejora()
+	for i in 5:
+		_s.fila_de_huesos()
+	var seis := 0
+	for v: AudioStreamPlayer in _s._rueda_mejoras:
+		seis += 1 if v.playing else 0
+	_comprobar("(mejoras) caben seis a la vez sin cortar la primera", seis == 6 and vm.stream == _s._mejoras["mejora_cogida"], str(seis))
+
+	# --- mudo, pausa, callar_todo, vela apagada y apagarlas a medias
+	_s.callar_todo()
+	_vacio()
+	_s.mudo = true
+	_pedir_todas()
+	_comprobar("(mejoras) con mudo (la portada) no suenan ni esperan", _s.oidos.size() == 0 and _s.mejoras_esperando().is_empty(), _oido())
+	_s.mudo = false
+	_s.pausar(true)
+	_pedir_todas()
+	_comprobar("(mejoras) en pausa no se piden", _s.oidos.size() == 0 and _s.mejoras_esperando().is_empty(), _oido())
+	_s.pausar(false)
+	_s.oferta_abierta()
+	_pasar(1.0)
+	_s.pausar(true)
+	_pasar(3.0)
+	var en_pausa := _oido()
+	_s.pausar(false)
+	h = _pasar(1.0)
+	_comprobar("(mejoras) la que esperaba se queda quieta en la pausa y al seguir suena con lo que le faltaba (0,2 s)",
+		en_pausa == "" and h.size() == 1 and absf(float(h[0][0]) - 0.2) < 0.03, "%s · %s" % [en_pausa, str(h)])
+	_s.callar_todo()
+	_vacio()
+	_pedir_todas()
+	_s.callar_todo()
+	var tras_callar: int = _s.sonando()
+	_vacio()
+	_pasar(4.0)
+	_comprobar("(mejoras) callar_todo las para y se lleva las que esperaban", tras_callar == 0 and _s.oidos.size() == 0, "%d · %s" % [tras_callar, _oido()])
+	_vacio()
+	_s.oferta_abierta()
+	_s.gota_de_cera(12.0)
+	_s.gota_de_cera(0.0)
+	_s.cera_ganada(2)
+	_s.callar_campanadas()
+	var n_esperan: int = _s.mejoras_esperando().size()
+	_s.callar_chorro()
+	_pasar(4.0)
+	_comprobar("(mejoras) al apagarse la vela, la oferta y la gota que esperaban no suenan; la cera ganada, sí",
+		n_esperan == 5 and _oido() == "cera_ganada,cera_ganada", "%d · %s" % [n_esperan, _oido()])
+	_vacio()
+	_s.oferta_abierta()
+	_s.mejoras_suena = false
+	_pasar(4.0)
+	_comprobar("(mejoras) apagarlas con una esperando: no suena", _s.oidos.size() == 0 and _s.mejoras_esperando().is_empty(), _oido())
+	_s.callar_todo()
+	_pedir_todas()
+	_comprobar("(mejoras) vueltas a apagar, los diez métodos no hacen nada",
+		_s.oidos.size() == 0 and _s.mejoras_esperando().is_empty() and _s.sonando() == 0, _oido())
+	await _como_el_7dic("mejoras vueltas a false")
+
+## `mejora_actua`: qué suena con cada mejora de las que actúan, y qué no.
+func _mejoras_que_actuan() -> void:
+	var mal := PackedStringArray()
+	for c in [["cuenco", 0.0, true, "cuenco_lleno"], ["cuenco", 7.0, false, "cuenco_gastado"], ["cuenco", 0.0, false, "cuenco_gastado"],
+			["fuelle", 0.4, false, "fuelle_sopla"], ["pabilo", 0.0, false, "pabilo_guarda"], ["tres_golpes", 9.0, false, "tercera_campanada"],
+			["braseros", 4.0, false, ""], ["lapidas", 4.0, false, ""], ["vela", 12.0, false, ""], ["", 1.0, false, ""], ["otra", 1.0, false, ""]]:
+		_s.callar_todo()
+		_vacio()
+		_s.mejora_actua(String(c[0]), float(c[1]), bool(c[2]))
+		_pasar(2.0)
+		if _oido() != String(c[3]):
+			mal.append("%s (cuenco lleno: %s): «%s»" % [c[0], c[2], _oido()])
+	_comprobar("(mejoras) cuando una actúa suena lo suyo (cuenco, fuelle, pabilo, tres golpes); braseros, lápidas y vela no suenan dos veces",
+		mal.is_empty(), "; ".join(mal))
+	# La tercera campanada: encima de su campanada; con una hora o con el alba, no.
+	_s.callar_todo()
+	_vacio()
+	_s.campanada(5.0)
+	_s.mejora_actua("tres_golpes", 9.0)
+	var h: Array = _pasar(3.0)
+	_comprobar("(mejoras) los tres golpes suenan encima de su campanada (en menos de 0,1 s), una vez",
+		h.size() == 1 and h[0][1] == "tercera_campanada" and float(h[0][0]) < 0.1, str(h))
+	_s.callar_todo()
+	_vacio()
+	_s.mejora_actua("tres_golpes", 9.0)
+	_s.dar_hora(2)
+	h = _pasar(5.0)
+	_comprobar("(mejoras) si el toque de la tercera cumple una hora, suenan las campanadas de la hora y los tres golpes no",
+		str(h.map(func(x: Array) -> String: return x[1])) == str(["campanada_mediana", "campanada_mediana"]), str(h))
+	_s.callar_todo()
+	_vacio()
+	_s.mejora_actua("tres_golpes", 9.0)
+	_s.reproducir("alba")
+	_pasar(1.0)
+	_comprobar("(mejoras) si el toque de la tercera trae el alba, los tres golpes no suenan", _oido() == "alba", _oido())
+	# Con la vela ya apagada (la escena llama a `callar_chorro`) no suena ninguna: la bola que
+	# acaba la noche gasta el cuenco, y ya no hay noche que salvar. Otra noche empieza con
+	# `callar_todo`, y vuelven.
+	_s.callar_todo()
+	_s.callar_campanadas()
+	_s.callar_chorro()
+	_vacio()
+	for mejora in ["cuenco", "fuelle", "pabilo", "tres_golpes"]:
+		_s.mejora_actua(mejora, 9.0, false)
+	_pasar(2.0)
+	var apagada := _oido()
+	_s.callar_todo()
+	_vacio()
+	_s.mejora_actua("cuenco", 9.0, false)
+	_comprobar("(mejoras) con la vela apagada no suena ninguna de las que actúan, y a la noche siguiente sí",
+		apagada == "" and _oido() == "cuenco_gastado", "%s · %s" % [apagada, _oido()])
+	# Los soplos: dos raíles pegados, uno solo; pasado el hueco, otra vez. Cada uno con su cuenta.
+	_s.callar_todo()
+	_s._process(1.0)
+	_vacio()
+	_s.mejora_actua("pabilo", 0.0)
+	_s._process(0.5)
+	_s.mejora_actua("pabilo", 0.0)
+	_s.mejora_actua("fuelle", 0.4)
+	var pronto := _oido()
+	_s._process(0.15)
+	_s.mejora_actua("pabilo", 0.0)
+	_comprobar("(mejoras) el soplo del pabilo no se repite antes de 0,6 s, y no calla al del fuelle",
+		pronto == "pabilo_guarda,fuelle_sopla" and _oido() == "pabilo_guarda,fuelle_sopla,pabilo_guarda", "%s · %s" % [pronto, _oido()])
+	_s.callar_todo()
+	_s.mudo = true
+	_s.mejora_actua("pabilo", 0.0)
+	_s.mudo = false
+	_vacio()
+	_s.mejora_actua("pabilo", 0.0)
+	_comprobar("(mejoras) uno que no sonó por estar mudo no gasta el hueco del siguiente", _oido() == "pabilo_guarda", _oido())
+
+## Lo que hay de verdad en el wav `nombre` (el de `sonido/`, no la copia importada): el pico y la
+## media (dBFS), cuántos segundos suena (tramos de 10 ms por encima de -40 dBFS) y las muestras
+## primera y última.
+var _medidos: Dictionary = {}
+
+func _medir_wav(nombre: String) -> Dictionary:
+	if _medidos.has(nombre):
+		return _medidos[nombre]
+	var b := FileAccess.get_file_as_bytes("res://cripta3d/una_noche/sonido/%s.wav" % nombre)
+	# La cabecera que escribe `sonidos_cripta.py` son 44 bytes; detrás, las muestras de 16 bits.
+	var n := (b.size() - 44) / 2
+	if n <= 0:
+		return {"pico": -99.0, "media": -99.0, "suena": 0.0, "primera": 1, "ultima": 1}
+	var pico := 0
+	var suma := 0.0
+	var tramos := 0
+	var tope := 0
+	for i in n:
+		var x := absi(b.decode_s16(44 + i * 2))
+		pico = maxi(pico, x)
+		tope = maxi(tope, x)
+		suma += float(x) * float(x)
+		if i % 441 == 440:
+			tramos += 1 if tope > 328 else 0
+			tope = 0
+	var m := {"pico": linear_to_db(pico / 32768.0), "media": linear_to_db(sqrt(suma / n) / 32768.0),
+		"suena": tramos * 0.01, "primera": b.decode_s16(44), "ultima": b.decode_s16(44 + (n - 1) * 2)}
+	_medidos[nombre] = m
+	return m

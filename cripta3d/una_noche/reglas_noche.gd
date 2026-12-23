@@ -19,7 +19,21 @@ extends "res://cripta3d/prueba/noche.gd"
 ##     `drena` y `toca_pala` le cuentan lo que pasa (quien llama pone también
 ##     `banco_golpe` con `pieza`). Apagadas, `mejoras` es null, nada de eso corre
 ##     y la noche es la de siempre. Lo único nuevo que pueden emitir es un
-##     `vela_golpe` positivo (los segundos de la mejora de la vela).
+##     `vela_golpe` positivo (los segundos de la mejora de la vela) y, en la tercera
+##     campanada, un `repique_cambiado` con el repique ya multiplicado, antes del toque.
+##     Las cuatro de aparte, sin tocar `noche.gd`: el CUENCO pone el derrame a cero solo
+##     durante esa bola perdida; el FUELLE escala lo que carga la entrada; el PABILO avanza
+##     como si la bola estuviera en el saque; los TRES GOLPES suman al repique lo que falta
+##     antes de tocar (por `_sumar`, para que lo sumado siga siendo lo soltado más lo
+##     derramado más lo que hay en la campana).
+##   · EL LIBRO (`libro_noche.gd`: las misiones y la cera), solo con `[libro] encendido =
+##     true` y su lista bien escrita: entonces `aplicar()` crea `libro` y se le cuenta lo
+##     mismo que a las mejoras. Apagado, `libro` es null y nada de eso corre. Con él, la
+##     noche es la misma que sin él: lo único que cambia son las mejoras que pueden salir
+##     (`empezar_con`). Quien juega una noche llama, además de lo de siempre:
+##       `empezar_con(estado)`   al empezar CADA noche, después de `reiniciar()`
+##       `renglones_ini()`       lo que hay que apuntar en la grabación al empezar
+##       `dejar()`               al dejar la noche a medias, ANTES de apuntar su final
 ##   · EL TOPE DE HORAS POR TOQUE, solo con números del fichero (`aplicar()`):
 ##     un toque no cumple más de `TOPE_HORAS_TOQUE` horas de golpe. El reparto
 ##     «hora por hora» de `noche.gd::_tocar` no tiene tope de vueltas; con lo que
@@ -30,11 +44,12 @@ extends "res://cripta3d/prueba/noche.gd"
 ## SIN `aplicar()`, con las tablas de abajo, da EXACTAMENTE lo mismo que
 ## `noche.gd`, suceso a suceso, estado y señales: lo comprueba `sonda_reglas.gd`.
 ## Las señales son las de `noche.gd`, sin ninguna nueva (las de las mejoras son de
-## `mejoras_noche.gd`).
+## `mejoras_noche.gd`, y las del libro, de `libro_noche.gd`).
 
 const Numeros := preload("res://cripta3d/una_noche/numeros.gd")
 const MesaGrande := preload("res://cripta3d/grande/mesa_grande.gd")
 const MejorasNoche := preload("res://cripta3d/una_noche/mejoras_noche.gd")
+const LibroNoche := preload("res://cripta3d/una_noche/libro_noche.gd")
 
 ## Las tablas por defecto son las de `noche.gd` (`RAILES_QUE_PAGAN`, `PUNTOS`,
 ## `SARCOFAGO`), y cada pieza nueva vale lo que la vieja de la que sale.
@@ -61,14 +76,26 @@ const TOPE_HORAS_TOQUE := 100
 ## mismo que ella); `aplicar()` lo pone a `TOPE_HORAS_TOQUE`.
 var tope_horas_toque := 0
 ## Lo que viene de `numeros.cfg` y no son reglas de la noche ([vela] baja,
-## [sonido], [fin], [ayuda], [pantalla], [sala], y [mejoras] tal cual): solo para `cabecera()`. Lo usan la sala, el sonido
-## y la escena, que lo leen ellos del mismo `Numeros`.
+## [sonido], [fin], [ayuda], [pantalla], [sala], [libro], y [mejoras] tal cual): solo
+## para `cabecera()`. Lo usan la sala, el sonido y la escena, que lo leen ellos del mismo
+## `Numeros`.
 var _otros: Dictionary = {}
 
 ## LAS MEJORAS (`mejoras_noche.gd`): null = apagadas, que es lo de serie. Solo
 ## `aplicar()` con `[mejoras] encendidas = true` la crea, y reutiliza la que haya
 ## (la escena se queda conectada a sus señales de una noche a otra).
 var mejoras: MejorasNoche = null
+## Si este toque cuenta para los TRES GOLPES: se mira ANTES de que el raíl coja nada, para
+## que la campanada del raíl que da la mejora no cuente.
+var _cuenta_tres := false
+
+## EL LIBRO (`libro_noche.gd`): null = no hay, que es lo de serie. Lo crea `aplicar()` con
+## `[libro] encendido = true`, y reutiliza el que haya, como las mejoras. Con la lista de
+## misiones mal escrita tampoco hay, y `libro_error` dice en llano qué línea es.
+var libro: LibroNoche = null
+var libro_error := ""
+## De dónde se leen las misiones (se cambia antes de `aplicar()`; el juego no la toca).
+var ruta_misiones := LibroNoche.RUTA_POR_DEFECTO
 
 ## Pasa los números del fichero a las reglas. Los de `noche.gd` van a sus
 ## variables; los de `[mejoras]`, a `_otros` (para la cabecera) y, si están
@@ -103,7 +130,7 @@ func aplicar(n: Numeros) -> void:
 	piezas.erase("relicario_aparte")
 	valor = _numeros(piezas)
 	_otros = {}
-	for s: String in ["sonido", "fin", "ayuda", "pantalla", "sala"]:
+	for s: String in ["sonido", "fin", "ayuda", "pantalla", "sala", "libro"]:
 		var tabla := n.tabla(s)
 		for k: String in tabla:
 			_otros["%s.%s" % [s, k]] = tabla[k]
@@ -118,6 +145,14 @@ func aplicar(n: Numeros) -> void:
 		mejoras.aplicar(n)
 	else:
 		mejoras = null
+	libro_error = ""
+	if bool(n.dame("libro", "encendido", false)):
+		var l := libro if libro != null else LibroNoche.new()
+		l.aplicar(n)
+		libro = l if l.leer_misiones(ruta_misiones) else null
+		libro_error = l.error
+	else:
+		libro = null
 
 ## "n.seccion.clave" -> valor EFECTIVO, uno por clave del fichero: números como
 ## números y sí/no como 1/0. Es lo que lleva la cabecera de la grabación.
@@ -181,6 +216,47 @@ func reiniciar() -> void:
 	armada_por = ""
 	if mejoras != null:
 		mejoras.reiniciar()
+	if libro != null:
+		libro.reiniciar()
+
+## EL ÚNICO SITIO DONDE EMPIEZA UNA NOCHE CON LO QUE LA PERSONA TRAE DE OTRAS. Lo llaman la
+## escena, `repetir.gd` y `sonda_noches.gd` en cada noche, después de `reiniciar()`, haya
+## libro o no. `estado` es `Progreso.de(...)`; {} si no hay persona. Empieza el libro y le
+## dice a las mejoras cuáles no salen (su misión está sin cumplir) y cuáles van las
+## primeras (recién abiertas). Sin libro, las dos listas vacías: salen todas las de siempre.
+func empezar_con(estado: Dictionary = {}) -> void:
+	if libro != null:
+		libro.empezar(estado)
+	if mejoras == null:
+		return
+	mejoras.cerradas.clear()
+	mejoras.primero.clear()
+	if libro == null:
+		return
+	var salen := libro.mejoras_de_la_noche()
+	for m: String in MejorasNoche.MEJORAS:
+		if bool(mejoras.ofrecer[m]) and not salen.has(m):
+			mejoras.cerradas.append(m)
+	mejoras.primero.assign(libro.mejoras_por_estrenar())
+
+## Lo que se apunta en la grabación al empezar la noche, después de `empezar_con`: una lista
+## de [tipo, a, b, c]. Con libro, `n_libro` y un `n_pide` por misión a la vista; y
+## `n_reparto` si alguna mejora está cerrada o va la primera. Sin libro, vacía.
+func renglones_ini() -> Array:
+	var lista: Array = []
+	if libro != null:
+		lista.append_array(libro.renglones_ini())
+	if mejoras != null and mejoras.hay_reparto():
+		var t := mejoras.reparto()
+		lista.append(["n_reparto", t[0], t[1], ""])
+	return lista
+
+## La noche se deja a medias: el libro cobra lo que estuviera cumplido y no escucha más.
+## ANTES de apuntar el final (sus señales aún se apuntan). Si la vela se apagó, ya está
+## cerrado y no hace nada; sin libro, tampoco.
+func dejar() -> void:
+	if libro != null:
+		libro.cerrar()
 
 ## Lo que suma un golpe. La clave es `pieza` si la hay; si no, el tipo.
 func golpe(tipo: String) -> float:
@@ -198,6 +274,11 @@ func golpe(tipo: String) -> float:
 	else:
 		suma = float(valor.get(clave, 0.0))
 	var vela_fila := 0.0
+	if libro != null:
+		if clave == "bumper":
+			libro.al_brasero()
+		elif tipo == "banco":
+			libro.al_fila(banco_golpe)
 	if mejoras != null:
 		# Con el estado de ANTES de coger: la mejora vale desde el golpe siguiente.
 		if clave == "bumper":
@@ -210,19 +291,38 @@ func golpe(tipo: String) -> float:
 	if suma > 0.0:
 		_sumar(suma)
 	if mejoras != null and tipo == "banco":
-		mejoras.vela_entro(_dar_vela(vela_fila))
-		mejoras.al_banco(banco_golpe)
+		var entraron := _dar_vela(vela_fila)
+		mejoras.vela_entro(entraron, vela_fila)
+		_cogida(mejoras.al_banco(banco_golpe))
 	return suma
 
 func entra_rail(nombre: String, ratio2: float) -> void:
-	super.entra_rail(nombre, ratio2 * float(carga_x.get(nombre, 1.0)))
+	var limpio := ratio2 * float(carga_x.get(nombre, 1.0))
+	if mejoras == null:
+		super.entra_rail(nombre, limpio)
+		return
+	var antes := carga
+	var pide := mejoras.entradas_con_fuelle(carga_entradas) if mejoras.tiene("fuelle") else carga_entradas
+	if pide != carga_entradas:
+		super.entra_rail(nombre, limpio * carga_entradas / pide)
+		if carga > antes:
+			mejoras.fuelle_carga(carga - minf(antes + limpio / carga_entradas, 1.0))
+	else:
+		super.entra_rail(nombre, limpio)
+	# El saque no cuenta, y sin vela encendida no hay nada que guardar.
+	if nombre != SAQUE and con_vela and encendida and not terminada:
+		mejoras.al_entrar()
 
 func completa_rail(nombre: String) -> void:
 	if terminada:
 		return
+	if libro != null:
+		libro.al_rail(nombre)
 	if mejoras != null:
+		mejoras.al_salir()
+		_cuenta_tres = mejoras.tiene("tres_golpes")
 		# ANTES de pagar y tocar: el toque que dé este raíl no coge la oferta que abra.
-		mejoras.al_rail(nombre)
+		_cogida(mejoras.al_rail(nombre))
 	var paga := float(pagan.get(nombre, 0.0))
 	if paga > 0.0:
 		_sumar(paga)
@@ -235,16 +335,64 @@ func completa_rail(nombre: String) -> void:
 		llena_por = ""
 		_avisar_campana()
 
-func drena() -> void:
-	super.drena()
+func falla_rail(nombre: String) -> void:
+	super.falla_rail(nombre)
 	if mejoras != null:
-		mejoras.al_drenar()
+		mejoras.al_salir()
+
+func drena() -> void:
+	_drena()
+	if libro != null:
+		libro.al_drenar()
+
+func _drena() -> void:
+	if mejoras == null or terminada or not mejoras.cuenco_lleno:
+		super.drena()
+		if mejoras != null:
+			mejoras.al_drenar()
+		return
+	# EL CUENCO: esta bola no derrama nada. Todo lo demás de perderla (la vela, lo que
+	# estaba a medias) es lo de siempre.
+	var salvado := repique * derrame
+	var de_siempre := derrame
+	derrame = 0.0
+	super.drena()
+	derrame = de_siempre
+	mejoras.al_drenar(salvado, terminada)
+
+func saque() -> void:
+	super.saque()
+	if mejoras != null:
+		mejoras.al_salir()
+
+func avanzar(dt: float) -> void:
+	_avanza(dt)
+	if libro != null:
+		libro.avanzar(reloj)
+
+func _avanza(dt: float) -> void:
+	if mejoras == null or not mejoras.pabilo_guarda or en_saque or terminada \
+			or not con_vela or not encendida:
+		super.avanzar(dt)
+		return
+	# EL PABILO: el tiempo pasa como con la bola en el saque (la vela no arde), pero cuenta
+	# como tiempo de juego. Lo que pase del tope arde como siempre.
+	var guarda := mejoras.pabilo_guardara(dt)
+	en_saque = true
+	super.avanzar(guarda)
+	en_saque = false
+	reloj_juego += guarda
+	mejoras.pabilo_pasa(guarda)
+	if dt > guarda:
+		super.avanzar(dt - guarda)
 
 ## La bola ha tocado una pala (la mesa solo avisa de golpes con fuerza). Sin
-## mejoras no hace nada.
+## mejoras ni libro no hace nada.
 func toca_pala() -> void:
 	if mejoras != null:
 		mejoras.al_pala()
+	if libro != null:
+		libro.al_pala()
 
 ## Vela a cero y se apaga, si no estaba terminada.
 func apagar_ya() -> void:
@@ -258,12 +406,22 @@ func _tocar(rail: String) -> void:
 		toques_mismo_rail += 1
 	armada_por = ""
 	visitas_relicario = 0
+	var de_mas := 0.0
+	if mejoras != null and _cuenta_tres:
+		de_mas = mejoras.al_campanada(repique)
+		if de_mas > 0.0:
+			_sumar(de_mas)
 	if tope_horas_toque > 0:
 		repique = _hasta_el_tope(repique)
 	var antes := vela
 	var horas_antes := horas_cumplidas
 	super._tocar(rail)
 	mayor_toque_s = maxf(mayor_toque_s, vela - antes)
+	if mejoras != null:
+		mejoras.tercera_dada(de_mas)
+	if libro != null:
+		# ANTES de que el alba apague la vela: apagada, el libro ya no escucha.
+		libro.al_toque(horas_cumplidas)
 	if alba_termina and alba and not terminada:
 		apagar_ya()
 	if mejoras != null and not terminada:
@@ -283,9 +441,17 @@ func _dar_vela(s: float) -> float:
 		vela_golpe.emit(vela - antes)
 	return maxf(vela - antes, 0.0)
 
+## La mejora que se acaba de coger ("" si ninguna), al libro.
+func _cogida(mejora: String) -> void:
+	if libro != null and mejora != "":
+		libro.al_mejora(mejora)
+
 ## La vela se apaga (se acabó la noche): con mejoras, la oferta abierta y la cola
-## se apagan con ella. Sin mejoras, lo de `noche.gd` tal cual.
+## se apagan con ella; con libro, antes se cobra lo cumplido en este mismo instante. Sin
+## ninguno, lo de `noche.gd` tal cual.
 func _apagar() -> void:
+	if libro != null:
+		libro.cerrar()
 	super._apagar()
 	if mejoras != null:
 		mejoras.cerrar()

@@ -14,6 +14,14 @@ extends SceneTree
 ##                   (`n_oferta`: número, sitios y lo que ofrecen) y cada mejora
 ##                   cogida (`n_mejora`: mejora, sitio y número de oferta), en orden
 ##                   (sin esos renglones ni mejoras, la salida es la de siempre).
+##                   Si la noche trae `n_reparto` (las mejoras que cerraba el libro y las
+##                   que iban las primeras), se repite con ese reparto.
+##                   Si trae `n_libro` (se jugó con el libro), se repite CON el libro,
+##                   que empieza como dice ese renglón, y se comparan las misiones
+##                   cobradas (`n_mision`) y la cera (`n_cera`). Lo que pedía cada misión
+##                   sale de sus renglones `n_pide`, no de `misiones.cfg`: así se cruza
+##                   aunque ese fichero haya cambiado después, falte o esté mal. Solo hace
+##                   falta si la noche tenía misiones a la vista y no trae ningún `n_pide`.
 ##                   Es lo que dice si la repetición es fiel. Acaba con
 ##                   «cruce: N noches, D diferencias» y, si alguna grabación no se
 ##                   cruzó (otra huella, sin números, no es de la demo), «, S SIN
@@ -55,6 +63,7 @@ const ReglasNoche := preload("res://cripta3d/una_noche/reglas_noche.gd")
 const Numeros := preload("res://cripta3d/una_noche/numeros.gd")
 const MesaGrande := preload("res://cripta3d/grande/mesa_grande.gd")
 const SondaNoches := preload("res://cripta3d/una_noche/sonda_noches.gd")
+const LibroNoche := preload("res://cripta3d/una_noche/libro_noche.gd")
 
 const HZ := 120.0
 const TOL_T := 0.01
@@ -78,6 +87,10 @@ var _escape := {}
 ## Al cruzar: las ofertas y las mejoras cogidas comparadas (solo con las mejoras encendidas).
 var _ofertas_cruzadas := 0
 var _mejoras_cruzadas := 0
+## Y las noches con libro, y sus misiones y sus renglones de cera comparados.
+var _libros_cruzados := 0
+var _misiones_cruzadas := 0
+var _ceras_cruzadas := 0
 
 func _init() -> void:
 	var cruzar := false
@@ -318,7 +331,52 @@ func _reglas(n: Numeros, meta: Dictionary) -> ReglasNoche:
 		var s := str(meta.get("subida_precio", "1.2"))
 		reglas.subida_precio = float(s) if s.is_valid_float() else 1.2
 	reglas.reiniciar()
+	reglas.empezar_con({})
 	return reglas
+
+## El libro de una noche grabada: empieza con lo que dicen sus renglones `n_libro` [a la
+## vista, fáciles, cera que ya tenía] y `n_pide` (las misiones). Las mejoras cerradas y las
+## primeras NO salen de aquí, sino de `n_reparto`. Sin números (`--reglas-de-hoy`) no hay
+## libro que repetir.
+func _poner_libro(reglas: ReglasNoche, n: Numeros, g_libro: Array, g_pide: Array[Dictionary]) -> void:
+	reglas.libro = null
+	if n == null or g_libro.is_empty():
+		return
+	var l := libro_de(n, g_libro, g_pide, reglas.ruta_misiones)
+	reglas.libro = l
+	reglas.empezar_con(estado_de(l, g_libro))
+
+## El libro con las misiones de esa noche, sin empezar. De `misiones.cfg` solo salen si había
+## alguna a la vista y no hay ningún `n_pide`. Sin ninguna a la vista (ya las tenía todas),
+## una de relleno, que `estado_de` da por cumplida: el libro está abierto, no enseña nada y
+## cuenta la cera de las horas, como aquella noche.
+static func libro_de(n: Numeros, g_libro: Array, g_pide: Array[Dictionary], ruta_misiones: String) -> LibroNoche:
+	var l := LibroNoche.new()
+	l.aplicar(n)
+	l.misiones = g_pide.duplicate()
+	if g_pide.is_empty() and str(g_libro[0]) == "":
+		l.misiones.append(LibroNoche.mision_de_renglon("ninguna", "horas+6+0", "cera:1"))
+	elif g_pide.is_empty():
+		l.leer_misiones(ruta_misiones)
+	return l
+
+## Lo que traía la persona aquella noche, para que el libro enseñe lo mismo que enseñó.
+static func estado_de(l: LibroNoche, g_libro: Array) -> Dictionary:
+	var vistas: Array = Array(str(g_libro[0]).split("+", false))
+	var cumplidas: Array = []
+	for m: Dictionary in l.misiones:
+		if not vistas.has(m["id"]):
+			cumplidas.append(m["id"])
+	var fallos := {}
+	for id: String in str(g_libro[1]).split("+", false):
+		fallos[id] = maxi(l.facil_tras, 1)
+	return {"cumplidas": cumplidas, "fallos": fallos, "cera": int(str(g_libro[2]).to_float())}
+
+## Por qué el libro repetido no tiene las misiones de aquella noche, para decirlo junto a la
+## diferencia. "" si no hay nada que decir.
+static func causa_del_libro(l: LibroNoche) -> String:
+	return " (la grabación no trae sus `n_pide` y el fichero de las misiones no vale: %s)" % l.error \
+		if l != null and l.error != "" else ""
 
 # ===================================================================== cruzar
 
@@ -367,7 +425,7 @@ func _cruzar(ficheros: PackedStringArray, n_fijo: Numeros, ruta: String, de_cabe
 			if str(tr["modo"]) != "noche":
 				continue
 			noches += 1
-			var lista := _cruzar_tramo(_reglas(n, meta), tr, hz, tope, "%s · %s" % [g["nombre"], tr["clave"]])
+			var lista := _cruzar_tramo(_reglas(n, meta), n, tr, hz, tope, "%s · %s" % [g["nombre"], tr["clave"]])
 			difs += lista.size()
 			for i in mini(lista.size(), MAX_ESCRITAS):
 				print("      ", lista[i])
@@ -378,13 +436,16 @@ func _cruzar(ficheros: PackedStringArray, n_fijo: Numeros, ruta: String, de_cabe
 	var linea := "cruce: %d noches, %d diferencias" % [noches, difs]
 	if _ofertas_cruzadas > 0 or _mejoras_cruzadas > 0:
 		linea += " (con %d ofertas y %d mejoras cogidas comparadas)" % [_ofertas_cruzadas, _mejoras_cruzadas]
+	if _libros_cruzados > 0:
+		linea += " (con el libro en %d noches: %d misiones cobradas y %d renglones de cera comparados)" % [
+			_libros_cruzados, _misiones_cruzadas, _ceras_cruzadas]
 	if sin_cruzar > 0:
 		linea += ", %d SIN CRUZAR" % sin_cruzar
 	print(linea)
 	return 1 if difs > 0 or sin_cruzar > 0 else 0
 
 ## Repite un tramo de noche y devuelve las diferencias, una por renglón.
-func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, nombre: String) -> PackedStringArray:
+func _cruzar_tramo(reglas: ReglasNoche, n: Numeros, tr: Dictionary, hz: float, tope: float, nombre: String) -> PackedStringArray:
 	var dt := 1.0 / hz
 	var t0 := float(tr["t0"])
 	var tic := [0]
@@ -417,6 +478,12 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 	var g_fin: Array = []
 	var g_oferta: Array = []
 	var g_mejora: Array = []
+	var g_reparto := ["", ""]
+	var g_libro: Array = []      # [a la vista, fáciles, cera que ya tenía]; vacío si no hubo libro
+	var g_pide: Array[Dictionary] = []
+	var g_mision: Array = []     # [tic, "misión · versión · premio"]
+	var g_cera: Array = []       # [tic, "cuánta · de qué · la de la noche"]
+	var con_reparto := ""
 	var eventos: Array = (tr["eventos"] as Array).duplicate()
 	if not (tr["fin"] as Array).is_empty():
 		eventos.append(tr["fin"])
@@ -441,6 +508,33 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 				g_oferta.append([int(ev[3]), str(ev[4]).strip_edges(), str(ev[5]).strip_edges()])
 			"n_mejora":
 				g_mejora.append([str(ev[3]).strip_edges(), str(ev[4]).strip_edges(), int(ev[5])])
+			"n_reparto":
+				# El reparto de esa noche: se pone abajo, antes del primer suceso.
+				con_reparto = " · reparto grabado (cerradas: %s · primero: %s)" % [
+					str(ev[3]).strip_edges(), str(ev[4]).strip_edges()]
+				g_reparto = [str(ev[3]).strip_edges(), str(ev[4]).strip_edges()]
+			"n_libro":
+				g_libro = [str(ev[3]).strip_edges(), str(ev[4]).strip_edges(), str(ev[5]).strip_edges()]
+			"n_pide":
+				var mision := LibroNoche.mision_de_renglon(str(ev[3]).strip_edges(), str(ev[4]).strip_edges(),
+					str(ev[5]).strip_edges())
+				if not mision.is_empty():
+					g_pide.append(mision)
+			"n_mision":
+				g_mision.append([k, _linea_m([ev[3], ev[4], str(ev[5]).strip_edges()])])
+			"n_cera":
+				g_cera.append([k, _linea_m([ev[3], ev[4], str(ev[5]).strip_edges()])])
+	_poner_libro(reglas, n, g_libro, g_pide)
+	if m != null:
+		m.poner_reparto(g_reparto[0], g_reparto[1])
+	var misiones: Array = []
+	var ceras: Array = []
+	var l := reglas.libro
+	if l != null:
+		l.mision_cumplida.connect(func(id: String, version: String, premio: String) -> void:
+			misiones.append([tic[0], _linea_m([id, version, premio])]))
+		l.cera_ganada.connect(func(cuanta: int, de: String) -> void:
+			ceras.append([tic[0], _linea_m([cuanta, de, reglas.libro.cera_noche])]))
 
 	var dif := PackedStringArray()
 	var st := {"saque": true}
@@ -473,6 +567,8 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 			break
 		if tope > 0.0 and reglas.reloj >= tope:
 			reglas.apagar_ya()
+	# La noche dejada a medias: el libro se cierra como lo cierra la escena.
+	reglas.dejar()
 
 	# --- los toques, uno a uno
 	for i in maxi(toques.size(), g_toca.size()):
@@ -531,6 +627,21 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 		elif str(cogidas[i]) != str(g_mejora[i]):
 			dif_m.append("mejora %d: la repetición coge %s y el juego apuntó %s" % [i + 1, _linea_m(cogidas[i]),
 				_linea_m(g_mejora[i])])
+	# --- el libro: lo que estaba a la vista, la misión cobrada y cada renglón de cera
+	if not g_libro.is_empty():
+		_libros_cruzados += 1
+		var sale: Array = ["", "", ""] if l == null else (l.renglones_ini()[0] as Array).slice(1)
+		if _linea_m(sale) != _linea_m(g_libro):
+			dif_m.append("el libro: el juego empezó con «%s» y la repetición con «%s»%s" % [_linea_m(g_libro), _linea_m(sale),
+				causa_del_libro(l)])
+		# Y sus `n_pide`, si los hay, son los de esas misiones: ni más, ni menos, ni otras.
+		var pedidas := "+".join(PackedStringArray(g_pide.map(func(x: Dictionary) -> String: return str(x["id"]))))
+		if pedidas != "" and pedidas != str(g_libro[0]):
+			dif_m.append("el libro: a la vista estaban «%s» y los `n_pide` que se entienden son de «%s»" % [g_libro[0], pedidas])
+	_comparar_renglones(dif_m, "misión cobrada", misiones, g_mision, hz)
+	_comparar_renglones(dif_m, "cera", ceras, g_cera, hz)
+	_misiones_cruzadas += maxi(misiones.size(), g_mision.size())
+	_ceras_cruzadas += maxi(ceras.size(), g_cera.size())
 	_ofertas_cruzadas += maxi(ofertas.size(), g_oferta.size())
 	_mejoras_cruzadas += maxi(cogidas.size(), g_mejora.size())
 	if not dif_m.is_empty():
@@ -561,6 +672,10 @@ func _cruzar_tramo(reglas: ReglasNoche, tr: Dictionary, hz: float, tope: float, 
 	if not (ofertas.is_empty() and g_oferta.is_empty() and cogidas.is_empty() and g_mejora.is_empty()):
 		de_mejoras = " · ofertas %d (grabadas %d) · mejoras cogidas %d (grabadas %d)" % [ofertas.size(),
 			g_oferta.size(), cogidas.size(), g_mejora.size()]
+	de_mejoras += con_reparto
+	if not g_libro.is_empty():
+		de_mejoras += " · libro: misiones cobradas %d (grabadas %d), renglones de cera %d (grabados %d)" % [
+			misiones.size(), g_mision.size(), ceras.size(), g_cera.size()]
 	print("  %s: %s · toques %d (grabados %d) · horas %d (grabadas %d) · alba %s%s · %d «n_vela» comprobados · %d diferencias" % [
 		nombre, como, toques.size(), g_toca.size(), horas.size(), g_hora.size(),
 		"sí" if not albas.is_empty() else "no", de_mejoras, velas, dif.size()])
@@ -572,6 +687,17 @@ static func _linea_m(x: Array) -> String:
 	for v: Variant in x:
 		t.append(str(v))
 	return " · ".join(t)
+
+## Renglones del libro, [tic, texto], uno a uno y en orden: el mismo texto y a la vez.
+func _comparar_renglones(dif: PackedStringArray, que: String, rep: Array, gra: Array, hz: float) -> void:
+	for i in maxi(rep.size(), gra.size()):
+		if i >= rep.size():
+			dif.append("%s %d: el juego apuntó «%s» a los %.2f s y la repetición no lo da" % [que, i + 1, gra[i][1], float(gra[i][0]) / hz])
+		elif i >= gra.size():
+			dif.append("%s %d: la repetición da «%s» a los %.2f s y el juego no lo apuntó" % [que, i + 1, rep[i][1], float(rep[i][0]) / hz])
+		elif rep[i][1] != gra[i][1] or absf(float(int(rep[i][0]) - int(gra[i][0])) / hz) > TOL_T + 1e-9:
+			dif.append("%s %d: la repetición da «%s» a los %.2f s y el juego apuntó «%s» a los %.2f" % [que, i + 1, rep[i][1],
+				float(rep[i][0]) / hz, gra[i][1], float(gra[i][0]) / hz])
 
 func _comparar_instantes(dif: PackedStringArray, que: String, rep: Array, gra: Array, hz: float) -> void:
 	for i in maxi(rep.size(), gra.size()):
