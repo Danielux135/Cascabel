@@ -61,6 +61,27 @@ extends SceneTree
 ## encendido: lo que se coge es lo que cae sin querer. Con ellas apagadas, las líneas
 ## de cada noche y el resumen son los de siempre.
 ##
+## LO DEL 23-DIC, solo encendido (con `[libro] despertares = true` o `[sala] subir_vale` de más de
+## 1; con las dos líneas apagadas, cada noche sale byte a byte como siempre). Tiempos en s de reloj:
+##   "despertares"  (con `despertares`) `despiertos`, qué está despierto; y `actua`, una lista
+##                  [segundo, cual, entraron, valia, horas cumplidas ya] por aviso. «regalo»: los
+##                  s de vela de más de esa hora, los que entran y los que valía (desde el 24-dic
+##                  la vela crece y son los mismos; en lo medido antes, no). Dos horas en una sola
+##                  campanada son UN aviso de 20 s, que el resumen cuenta en la segunda de las dos.
+##                  «doble»: repique
+##   "primera"      la primera campanada: `t`, `repique` que entregó (con lo doblado dentro),
+##                  `doble` y `de_mas`, lo que puso el doble. Sin campanadas no está
+##   "subidas"      (con `subir_vale` > 1) `veces`, cada una [segundo en que se enciende, s
+##                  encendido, repique de más por el multiplicador]; `entradas` a la
+##                  ESCALINATA, `completas`, y `fallos`, cada uno [entra, vuelve a la mesa, se
+##                  pierde esa bola] (−1 si no llega a pasar). El resumen compara los fallos
+##                  que acaban en bola perdida con perderla en un momento cualquiera EN LA NAVE,
+##                  que es adonde vuelve la bola: en el ÁBSIDE no se pierde ninguna. Es «como
+##                  mucho»: cuenta 4 s por bola perdida, y hay bolas que duran menos. Con quien
+##                  pierde una cada pocos segundos, sale bastante más de lo que es
+## `despertares = true` con `cera_prestada = 0` no despierta nada: es la partida de antes, coma por
+## coma, pero con su primera campanada apuntada. Sirve de base para compararla.
+##
 ## Las medidas largas se parten en tandas con `--desde`/`--noches` y `--datos` al
 ## mismo fichero, y al final `--resumir`: así ninguna tanda tiene el candado de
 ## Godot mucho rato.
@@ -85,6 +106,8 @@ const OBJ_MISMO_MAX := 25.0         # % de toques dados por el raíl que la arm�
 const OBJ_RAIL_MAX := 40.0          # % de los toques de un solo raíl, como mucho
 ## Los minutos a los que el resumen corta la noche para contar la cera (con el libro).
 const CORTES_CERA := [2.0, 3.0, 5.0, 8.0]
+## Los s, desde que la bola vuelve a la mesa, en que perderla se le apunta a la ESCALINATA fallada.
+const TRAS_FALLAR := 4.0
 
 func _init() -> void:
 	var noches := 40
@@ -213,10 +236,13 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora:
 
 	# --- lo que la mesa le cuenta a las reglas, como `prueba.gd:_conectar_prueba`
 	# (y la pieza como la pondrá la escena de la demo en `_golpe`).
+	var subidas := {}      # lo que se apunta de la ESCALINATA; vacío con `subir_vale` a 1
 	var golpe := func(tipo: String, dato: Variant, donde: Vector2) -> void:
 		reglas.pieza = ReglasNoche.clave_de(tipo, dato, donde)
 		reglas.banco_golpe = ReglasNoche.banco_de(tipo, dato)
-		reglas.golpe(tipo)
+		var suma := reglas.golpe(tipo)
+		if not subidas.is_empty() and reglas.abside_encendido and reglas.pieza in ReglasNoche.ARRIBA:
+			subidas["veces"][-1][2] += suma - suma / reglas.subir_vale
 		reglas.pieza = ""
 		reglas.banco_golpe = -1
 	mesa.bumper_golpeado.connect(func(q: Vector2, _f: float) -> void: golpe.call("bumper", "", q))
@@ -231,7 +257,11 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora:
 	mesa.rail_entrado.connect(func(i: int, ratio2: float) -> void:
 		if i >= 0:
 			reglas.entra_rail(nombres[i], ratio2))
-	mesa.rampa_salida.connect(func(_p: Vector2, i: int) -> void: reglas.completa_rail(nombres[i]))
+	mesa.rampa_salida.connect(func(_p: Vector2, i: int) -> void:
+		# (Antes de completarlo: el toque que dé puede acabar la noche y apagar el ÁBSIDE.)
+		if not subidas.is_empty() and reglas.abside_encendido and nombres[i] == "altar":
+			subidas["veces"][-1][2] += float(reglas.pagan.get("altar", 0.0)) * (reglas.subir_vale - 1.0)
+		reglas.completa_rail(nombres[i]))
 	mesa.rampa_fallada.connect(func(_p: Vector2, i: int, _r: float) -> void: reglas.falla_rail(nombres[i]))
 	mesa.rampa_devuelta.connect(func(_p: Vector2, i: int) -> void: reglas.falla_rail(nombres[i]))
 	mesa.bola_drenada.connect(func() -> void:
@@ -260,6 +290,14 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora:
 				"t": float(reglas.reloj)}, true))
 		reglas.libro.cera_ganada.connect(func(cuanta: int, de: String) -> void:
 			apunte["libro"]["ceras"].append([float(reglas.reloj), cuanta, de]))
+	# LO DEL 23-DIC, solo encendido.
+	if reglas.con_despertares or reglas.subir_vale > 1.0:
+		_apuntar_primera(reglas, apunte)
+	if reglas.con_despertares:
+		_apuntar_despertares(reglas, apunte)
+	if reglas.subir_vale > 1.0:
+		_apuntar_subidas(mesa, reglas, nombres, subidas)
+		apunte["subidas"] = subidas
 	# `--vigilar-lapidas`: después de que las reglas cuenten el golpe (se conecta
 	# después), su cuenta de tumbadas contra la mesa. Tras la fila, las reglas ya están
 	# a cero y la mesa la tiene entera abajo medio segundo: ahí se mira que estén a cero.
@@ -402,6 +440,51 @@ func _una_noche(k: int, acierto: float, tope_min: float, n: Numeros, con_mejora:
 	return resultado(k, reglas, t_fuera, t_abside, not reglas.terminada, tope_min, segundos,
 		horas_toque, apunte)
 
+## La primera campanada de la noche. (`campana_tocada` sale antes que `despertar_actua`.)
+static func _apuntar_primera(reglas: ReglasNoche, apunte: Dictionary) -> void:
+	reglas.campana_tocada.connect(func(_r: String, soltado: float, _g: float) -> void:
+		if not apunte.has("primera"):
+			apunte["primera"] = {"t": float(reglas.reloj), "repique": soltado, "doble": false, "de_mas": 0.0})
+	reglas.despertar_actua.connect(func(cual: String, entraron: float, _valia: float) -> void:
+		if cual == "doble":
+			(apunte["primera"] as Dictionary).merge({"doble": true, "de_mas": entraron}, true))
+
+static func _apuntar_despertares(reglas: ReglasNoche, apunte: Dictionary) -> void:
+	var actua: Array = []
+	apunte["despertares"] = {"actua": actua}
+	reglas.despertar_actua.connect(func(cual: String, entraron: float, valia: float) -> void:
+		actua.append([float(reglas.reloj), cual, entraron, valia, int(reglas.horas_cumplidas)]))
+
+## Las subidas que encienden el ÁBSIDE y las entradas a la ESCALINATA que no llegan arriba.
+static func _apuntar_subidas(mesa: MesaGrande, reglas: ReglasNoche, nombres: Array[String],
+		subidas: Dictionary) -> void:
+	var veces: Array = []
+	var fallos: Array = []
+	subidas.merge({"veces": veces, "entradas": 0, "completas": 0, "fallos": fallos})
+	var va := {"entra": -1.0}
+	mesa.rail_entrado.connect(func(i: int, _ratio2: float) -> void:
+		if i >= 0 and nombres[i] == "escalinata":
+			va["entra"] = float(reglas.reloj)
+			subidas["entradas"] += 1)
+	mesa.rampa_salida.connect(func(_p: Vector2, i: int) -> void:
+		if nombres[i] == "escalinata":
+			subidas["completas"] += 1)
+	mesa.rampa_fallada.connect(func(_p: Vector2, i: int, _r: float) -> void:
+		if nombres[i] == "escalinata":
+			fallos.append([va["entra"], -1.0, -1.0]))
+	mesa.rampa_devuelta.connect(func(_p: Vector2, i: int) -> void:
+		if nombres[i] == "escalinata" and not fallos.is_empty():
+			fallos[-1][1] = float(reglas.reloj))
+	mesa.bola_drenada.connect(func() -> void:
+		for f: Array in fallos:
+			if f[1] >= 0.0 and f[2] < 0.0:
+				f[2] = float(reglas.reloj))
+	reglas.abside_cambiado.connect(func(si: bool) -> void:
+		if si:
+			veces.append([float(reglas.reloj), -1.0, 0.0])
+		else:
+			veces[-1][1] = float(reglas.reloj) - veces[-1][0])
+
 ## Lo que hace falta para jugar con el libro: {"misiones", "estado", "ini", "dice"}; vacío si
 ## está apagado en los números; {"error"} si no se puede.
 static func _libro_de(n: Numeros, misiones: String, cumplidas: PackedStringArray, faciles: PackedStringArray) -> Dictionary:
@@ -489,6 +572,17 @@ static func resultado(k: int, reglas: ReglasNoche, t_fuera: float, t_abside: flo
 		for v: Dictionary in reglas.libro.a_la_vista():
 			li["vistas"].append([v["id"], v["mejor"], v["pide"], v["facil"]])
 		r["libro"] = li
+	if apunte.has("despertares"):
+		r["despertares"] = (apunte["despertares"] as Dictionary).duplicate(true)
+		r["despertares"]["despiertos"] = Array(reglas.despiertos)
+	if apunte.has("primera"):
+		r["primera"] = (apunte["primera"] as Dictionary).duplicate(true)
+	if apunte.has("subidas"):
+		var su: Dictionary = (apunte["subidas"] as Dictionary).duplicate(true)
+		for x: Array in su["veces"]:
+			if x[1] < 0.0:      # cortada al tope con el ÁBSIDE encendido
+				x[1] = float(reglas.reloj) - x[0]
+		r["subidas"] = su
 	if apunte.has("con_mejora"):
 		r["con_mejora"] = str(apunte["con_mejora"])
 	if apunte.has("vigilar"):
@@ -545,6 +639,22 @@ static func linea_noche(r: Dictionary) -> String:
 		txt += " · LIBRO: %s · %s · cera %d" % [", ".join(vs) if not vs.is_empty() else "ninguna misión a la vista",
 			("cumple %s a los %.1f s (%s)" % [str(li["cumplida"]), float(li["t"]), str(li["premio"])]) if str(li["cumplida"]) != "" \
 			else "no cumple ninguna", int(li["cera"])]
+	if r.has("primera"):
+		var pr: Dictionary = r["primera"]
+		txt += " · 1.ª CAMPANADA a los %.1f s, %.0f de repique%s" % [float(pr["t"]), float(pr["repique"]),
+			(" (DOBLE: %.0f de más)" % float(pr["de_mas"])) if bool(pr["doble"]) else ""]
+	if r.has("despertares"):
+		var de: Dictionary = r["despertares"]
+		var rg := PackedStringArray()
+		for x: Array in de["actua"]:
+			if str(x[1]) == "regalo":
+				rg.append("%.1f de %.0f" % [float(x[2]), float(x[3])])
+		txt += " · DESPIERTO: %s%s" % ["+".join(PackedStringArray(de["despiertos"])) if not (de["despiertos"] as Array).is_empty() else "nada",
+			(" · s de más por hora: " + ", ".join(rg)) if not rg.is_empty() else ""]
+	if r.has("subidas"):
+		var su := _cuenta_subidas(r["subidas"])
+		txt += " · ÁBSIDE ENCENDIDO: %d veces, %.1f s, %.0f de repique de más · ESCALINATA: %d entradas, %d completas, %d falladas (%d con la bola perdida en %.0f s)" % [
+			su["veces"], su["s"], su["de_mas"], su["entradas"], su["completas"], su["fallos"], su["pierde"], TRAS_FALLAR]
 	if r.has("lapidas_mirados"):
 		txt += " · LÁPIDAS reglas/mesa: %d golpes mirados, %d desajustes%s" % [int(r["lapidas_mirados"]),
 			int(r["lapidas_mal"]), (" (" + str(r["lapidas_ej"]) + ")") if int(r["lapidas_mal"]) > 0 else ""]
@@ -675,6 +785,8 @@ static func resumen(res: Array) -> PackedStringArray:
 	for linea in _resumen_mejoras(res):
 		L.append(linea)
 	for linea in _resumen_libro(res):
+		L.append(linea)
+	for linea in _resumen_nuevo(res):
 		L.append(linea)
 	# --- los objetivos del contrato (apartado 8), uno por uno
 	var med := _q(dur, 0.5)
@@ -861,6 +973,96 @@ static func _resumen_libro(res: Array) -> PackedStringArray:
 		cortes.append("a los %s min, %.1f (%.2f por minuto)" % [_txt(c), float(de_corte[c][0]) / float(con),
 			float(de_corte[c][0]) / maxf(float(de_corte[c][1]), 0.001)])
 	L.append("    cera de media si se corta la noche: %s" % " · ".join(cortes))
+	return L
+
+## Las cuentas de `subidas` de una noche. «pierde»: los fallos con la bola perdida en los
+## `TRAS_FALLAR` s de después de volver a la mesa (dos fallos seguidos pueden ser la misma bola).
+static func _cuenta_subidas(su: Dictionary) -> Dictionary:
+	var c := {"veces": 0, "s": 0.0, "de_mas": 0.0, "entradas": int(su["entradas"]),
+		"completas": int(su["completas"]), "fallos": 0, "pierde": 0}
+	for x: Array in su["veces"]:
+		c["veces"] += 1
+		c["s"] += float(x[1])
+		c["de_mas"] += float(x[2])
+	for f: Array in su["fallos"]:
+		c["fallos"] += 1
+		if float(f[2]) >= 0.0 and float(f[2]) - float(f[1]) <= TRAS_FALLAR:
+			c["pierde"] += 1
+	return c
+
+## Las líneas de lo del 23-dic. Vacío si ninguna noche lo trae.
+static func _resumen_nuevo(res: Array) -> PackedStringArray:
+	var L := PackedStringArray()
+	var t1: Array = []
+	var rep1: Array = []
+	var mas1: Array = []
+	var con_primera := 0
+	var con_desp := 0
+	var por_hora := {}       # horas cumplidas ya -> [avisos, entraron, valían, los que no entró nada]
+	var con_sub := 0
+	var su := {}
+	var s_vez: Array = []
+	var mas_vez: Array = []
+	var sumado := 0.0
+	var en_la_nave := 0.0
+	var perdidas := 0
+	for r: Dictionary in res:
+		con_primera += 1 if r.has("despertares") or r.has("subidas") else 0
+		if r.has("primera"):
+			t1.append(float(r["primera"]["t"]))
+			rep1.append(float(r["primera"]["repique"]))
+			if bool(r["primera"]["doble"]):
+				mas1.append(float(r["primera"]["de_mas"]))
+		if r.has("despertares"):
+			con_desp += 1
+			for x: Array in r["despertares"]["actua"]:
+				if str(x[1]) != "regalo":
+					continue
+				var h: Array = por_hora.get_or_add(int(x[4]), [0, 0.0, 0.0, 0])
+				h[0] += 1
+				h[1] += float(x[2])
+				h[2] += float(x[3])
+				h[3] += 1 if float(x[2]) <= 0.0 else 0
+		if r.has("subidas"):
+			con_sub += 1
+			var c := _cuenta_subidas(r["subidas"])
+			for k: String in c:
+				su[k] = su.get(k, 0) + c[k]
+			for x: Array in r["subidas"]["veces"]:
+				s_vez.append(float(x[1]))
+				mas_vez.append(float(x[2]))
+			sumado += float(r["sumado"])
+			en_la_nave += float(r["t_fuera"]) - float(r["t_abside"])
+			perdidas += int(r["drenajes"])
+	if con_primera > 0 and t1.is_empty():
+		L.append("  1.ª CAMPANADA (0 de %d noches la dan): ninguna" % con_primera)
+	elif con_primera > 0:
+		L.append("  1.ª CAMPANADA (%d de %d noches la dan; medianas): a los %.1f s · %.0f de repique · doble en %d%s" % [
+			t1.size(), con_primera, _q(t1, 0.5), _q(rep1, 0.5), mas1.size(),
+			(", que pone %.0f de más" % _q(mas1, 0.5)) if not mas1.is_empty() else ""])
+	if con_desp > 0:
+		var tot := [0, 0.0, 0.0, 0]
+		var hs := por_hora.keys()
+		hs.sort()
+		var partes := PackedStringArray()
+		for h: int in hs:
+			var x: Array = por_hora[h]
+			for j in 4:
+				tot[j] += x[j]
+			partes.append("hora %d: %.1f de %.0f s (%.0f %%; %d avisos, %d sin entrar nada)" % [h, x[1], x[2],
+				100.0 * x[1] / maxf(x[2], 0.001), x[0], x[3]])
+		L.append("  LOS 10 s DE MÁS POR HORA (%d noches con `despertares`): %s" % [con_desp,
+			("entran %.1f de %.0f s (%.0f %%) · %s" % [tot[1], tot[2], 100.0 * tot[1] / maxf(tot[2], 0.001),
+				" · ".join(partes)]) if tot[0] > 0 else "ninguno"])
+	if con_sub > 0:
+		var n := float(con_sub)
+		L.append("  EL ÁBSIDE ENCENDIDO (%d noches): %.1f veces por noche, %.1f s por noche · cada vez (medianas) %.1f s y %.0f de repique de más · de más en total, el %.1f %% de lo que suma la noche" % [
+			con_sub, su["veces"] / n, su["s"] / n, _q(s_vez, 0.5), _q(mas_vez, 0.5),
+			100.0 * su["de_mas"] / maxf(sumado, 0.001)])
+		L.append("  LA ESCALINATA: %d entradas, %d completas, %d falladas · tras fallar se pierde la bola en %.0f s: %d (%.0f %%; en un momento cualquiera en la NAVE, el %.0f %% como mucho)" % [
+			su["entradas"], su["completas"], su["fallos"], TRAS_FALLAR, su["pierde"],
+			100.0 * su["pierde"] / maxf(su["fallos"], 1.0),
+			minf(100.0 * TRAS_FALLAR * perdidas / maxf(en_la_nave, 0.001), 100.0)])
 	return L
 
 static func _dentro(si: bool) -> String:

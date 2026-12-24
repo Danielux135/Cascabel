@@ -166,6 +166,9 @@ var tercera_vale := 3.0
 # las frases del fuelle y de los braseros digan lo que de verdad dan.
 var _pide := 1.6
 var _brasero := 100.0
+## `[ayuda] mas_claro`: las frases de BRASEROS y VELA que se entienden. Va aquí y no en quien las
+## pide, para que el letrero, la pausa y el suelo digan lo mismo.
+var mas_claro := false
 
 ## Pasa los números de `[mejoras]`. `n` es un `numeros.gd` ya leído.
 func aplicar(n) -> void:
@@ -180,6 +183,7 @@ func aplicar(n) -> void:
 	tercera_vale = float(n.dame("mejoras", "tercera_vale", tercera_vale))
 	_pide = float(n.dame("campana", "carga_entradas", _pide))
 	_brasero = float(n.dame("piezas", "bumper", _brasero))
+	mas_claro = bool(n.dame("ayuda", "mas_claro", false))
 
 func reiniciar() -> void:
 	encendidos = {}
@@ -282,6 +286,11 @@ func frase_de(mejora: String) -> String:
 			# Con el tope por medio: lo que de verdad sube el segundo seguido.
 			if mas_brasero <= 0.0 or tope_brasero <= _brasero:
 				return "LOS BRASEROS SEGUIDOS VALEN IGUAL"
+			if mas_claro:
+				if tope_brasero < _brasero + mas_brasero:
+					return "SIN TOCAR PALA, BRASEROS A MÁS"
+				return _que_quepa("SIN TOCAR PALA, CADA BRASERO +%s" % _cifra(mas_brasero),
+					"SIN TOCAR PALA, BRASEROS A MÁS")
 			if tope_brasero < _brasero + mas_brasero:
 				return "CADA BRASERO SEGUIDO VALE MÁS"
 			return _que_quepa("CADA BRASERO SEGUIDO VALE %s MÁS" % _cifra(mas_brasero),
@@ -299,6 +308,10 @@ func frase_de(mejora: String) -> String:
 			# Nombra las filas de `BANCOS_VELA`: la de los exvotos no da.
 			if vela_fila <= 0.0:
 				return "LAS FILAS NO DAN VELA"
+			if mas_claro:
+				# «De abajo»: `BANCOS_VELA` son todas las filas de la nave.
+				return _que_quepa("CADA FILA ENTERA DE ABAJO: +%s S" % _cifra(vela_fila),
+					"CADA FILA ENTERA DE ABAJO DA VELA")
 			return _que_quepa("FILA DE LÁPIDAS O ESCUDOS: +%s S" % _cifra(vela_fila),
 				"FILA DE LÁPIDAS O ESCUDOS DA VELA")
 		"cuenco":

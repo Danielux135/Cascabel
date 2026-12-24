@@ -13,10 +13,11 @@ pasa de una pantalla, sobra algo.
 
 Lo mínimo que hay que saber si esta conversación empieza de cero.
 
-**LO ÚLTIMO NO ES LO DE ABAJO.** Lo último es **UNA NOCHE (22-dic)**, el primer
+**LO ÚLTIMO NO ES LO DE ABAJO.** Lo último es **UNA NOCHE (23-dic)**, el primer
 apartado después de este bloque (la demo 3D; se juega en `C:\dev\tilt-os-3d`, rama
-`prueba-3d`): mejoras que se ven y suenan, cuatro nuevas y el libro de misiones, todo
-apagado y sin jugar. Debajo está lo anterior, en **UNA NOCHE (11-dic)**. Lo que sigue
+`prueba-3d`): la cera despierta cosas, subir por la ESCALINATA tiene premio, pistas
+para las primeras noches y frases más claras, todo apagado de serie y sin jugar. Debajo
+están las tandas anteriores: **UNA NOCHE (22-dic)** y **UNA NOCHE (11-dic)**. Lo que sigue
 en este bloque es del juego 2D de agosto: sus órdenes y rutas son de
 `C:\dev\tilt-os`, no de la demo.
 
@@ -81,11 +82,33 @@ veces por run y no se puede juzgar.
 CAPTURA entero. La geometría de §3 ya está construida; lo que queda de esa nota
 son las fases de la captura (§2) y las nueve criaturas.
 
+## UNA NOCHE (23-dic) — la cera despierta cosas, la ESCALINATA tiene premio, pistas y más claro: HECHO SIN JUGAR
+
+Construido sin Daniel delante («Puedes seguir trabajando sin mi opinión?»). **Todo
+viene apagado de serie y nadie lo ha jugado ni oído.**
+
+- **Qué hay:** la cera de toda la vida despierta cuatro cosas (con 1, 5, 12 y 25; no
+  se gasta); subir por la ESCALINATA hace que arriba valga triple hasta que la bola
+  baja; las primeras noches salen pistas que explican el juego; y varias frases, luces
+  y letras más claras.
+- **Cómo se prueba:** `cripta3d\una_noche\JUGAR_CON_TODO_DESPIERTO.bat` (todo, con 25
+  de cera prestada) o `JUGAR_LO_NUEVO.bat` (todo, con vuestra cera). La 168 (si la cera da
+  ganas de otra noche) se contesta con este segundo: con todo despierto no queda nada por despertar.
+- **La huella de los números** pasa de `c8ef3075` a `acdd06d2` (en la carpeta de Daniel,
+  con las mejoras encendidas, de `7da3c0af` a `f1ba37ce`).
+- **Medido (jugador automático, no personas):** con la cera despierta y el triple, al
+  que juega bien la noche le dura casi 2 minutos más; el triple solo casi no pesa
+  (del 1,3 al 3 % de los puntos).
+- **Por qué preguntas empezar:** la **168**, la **175** y la **180** de
+  `cripta3d\una_noche\LEEME.md` (van de la 168 a la 198). El resto está allí, en «Lo que
+  cambió el 23-dic».
+
 ## UNA NOCHE (22-dic) — las mejoras se ven y suenan, cuatro más y el libro de misiones: HECHO SIN JUGAR
 
 Daniel jugó el **21-dic** una noche de 2 min 58 s con las mejoras encendidas (la dejó por la
 pausa) y el 22 pidió seguir («Puedes seguir desarrollando todo lo que puedas?»). Se hizo del
-22 al 23, sin nadie delante, en la copia aparte. **Nadie ha jugado ni oído nada de esto.**
+22 al 23, sin nadie delante, en la copia aparte. **Se construyó sin jugarlo** (el 23-dic hay
+una noche de 3 minutos con ello encendido, en la que no salió ninguna mejora nueva).
 - **Qué hay, todo apagado (18 líneas nuevas de `numeros.cfg`):** la frase de cada mejora (al
   cogerla y en el suelo), «+12 s» / «NO CABE MÁS VELA», chispas y «BOLA PERDIDA: SE VA LA
   MITAD» al perder la bola, «NO SE GASTA VELA» con el pabilo, pausa y final que cuentan la

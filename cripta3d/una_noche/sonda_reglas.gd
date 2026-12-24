@@ -53,6 +53,7 @@ const ReglasNoche := preload("res://cripta3d/una_noche/reglas_noche.gd")
 const Numeros := preload("res://cripta3d/una_noche/numeros.gd")
 const MesaGrande := preload("res://cripta3d/grande/mesa_grande.gd")
 const MesaCripta := preload("res://cripta3d/mesa_cripta.gd")
+const SondaNoches := preload("res://cripta3d/una_noche/sonda_noches.gd")
 
 const CARPETA := "C:/dev/cascabel-rumbo/una_noche/sonda"
 const SECUENCIAS := 2000
@@ -62,6 +63,8 @@ const SEMILLA := 20261206
 const TOPE_LINEAS := 40
 
 const TIPOS := ["bumper", "sling", "diana", "banco", "torno", "sarcofago", "pala", "poste"]
+## Las señales de `reglas_noche.gd` que no son de `noche.gd`. Solo salen con lo suyo encendido.
+const SENALES_NUEVAS := ["despertar_actua", "abside_cambiado"]
 const PIEZAS_NUEVAS := ["incensario", "exvoto", "banco_exvotos", "torno_abside", "relicario"]
 
 ## Los valores de partida del contrato (apartado 7), tal cual y CONGELADOS: son los
@@ -96,11 +99,11 @@ const PARTIDA := {
 	"fin.apagado": 1.0, "fin.espera": 0.5, "fin.cuenta_mejoras": false,
 	"ayuda.pistas_noches": 3.0, "ayuda.pistas_campana": false, "ayuda.vela_2d": false,
 	"ayuda.espera_portada": 0.0, "ayuda.mejores_de_ahora": false,
-	"ayuda.pausa_explica": false,
+	"ayuda.pausa_explica": false, "ayuda.pistas_guia": false, "ayuda.mas_claro": false,
 	"pantalla.letrero_campana": false, "pantalla.segundos_vela": false,
 	"sala.disco": true, "sala.bocas_arden": true, "sala.campanilla": false,
 	"sala.campana_grande": 2.0, "sala.rotulo_campana": false,
-	"sala.derrame_visible": false,
+	"sala.derrame_visible": false, "sala.subir_vale": 1.0,
 	"mejoras.encendidas": false, "mejoras.braseros": true, "mejoras.lapidas": true,
 	"mejoras.vela": true, "mejoras.mas_brasero": 100.0, "mejoras.tope_brasero": 1000.0,
 	"mejoras.paso_lapida": 1.0, "mejoras.fila_doble": 2.0, "mejoras.vela_fila": 12.0,
@@ -109,6 +112,8 @@ const PARTIDA := {
 	"mejoras.fuelle_menos": 1.0, "mejoras.tercera_vale": 3.0,
 	"libro.encendido": false, "libro.a_la_vista": 3.0, "libro.dejar_cobra": true,
 	"libro.facil_tras": 2.0, "libro.linea": true,
+	"libro.despertares": false, "libro.cera_prestada": 0.0, "libro.despierta_campana": 1.0,
+	"libro.despierta_anima": 5.0, "libro.despierta_doble": 12.0, "libro.despierta_regalo": 25.0,
 }
 
 var _n := 0
@@ -202,17 +207,18 @@ func _identidad(secuencias: int) -> void:
 	var lineas := 0
 	var vistas := {}          # pieza nueva -> cuántas veces la dio clave_de
 	var cuenta := {"toques": 0, "horas": 0, "albas": 0, "apagadas": 0, "sin_vela": 0}
-	# Las dos tienen las mismas señales: ninguna nueva.
+	# Las señales de noche.gd, todas, más las nuevas, escritas aquí a mano: ni una más.
 	var sa := PackedStringArray()
 	var sb := PackedStringArray()
 	for s in Noche.new().get_signal_list():
 		sa.append(str(s["name"]))
+	sa.append_array(PackedStringArray(SENALES_NUEVAS))
 	for s in ReglasNoche.new().get_signal_list():
 		sb.append(str(s["name"]))
 	sa.sort()
 	sb.sort()
-	_comprobar("ReglasNoche tiene las mismas señales que noche.gd", sa == sb,
-		"noche %s · reglas %s" % [sa, sb])
+	_comprobar("ReglasNoche tiene las mismas señales que noche.gd, más las nuevas (%s)" % ", ".join(PackedStringArray(SENALES_NUEVAS)),
+		sa == sb, "tendrían que ser %s · son %s" % [sa, sb])
 	for sec in secuencias:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = SEMILLA + sec
@@ -449,9 +455,13 @@ func _casos(mesa: MesaGrande) -> void:
 	_casos_mejores_de_ahora()
 	_casos_mejoras()
 	_casos_lineas_22dic()
+	_casos_lineas_23dic()
 	_casos_contratos_mejoras()
 	_casos_cuatro_mejoras()
 	_casos_libro()
+	_casos_despertares()
+	_casos_abside()
+	_casos_medidor()
 
 # --- (17-dic) [ayuda] espera_portada y mejores_de_ahora: lo de serie y las mejores noches
 
@@ -1127,7 +1137,7 @@ func _casos_errores() -> void:
 		["en [sala], bocas_arden tiene que ser true (sí) o false (no)"])
 	_error_es("campanilla que sobra con otro nombre",
 		_variante("campanilla_sobra", [["sala", "campanillas", true]]),
-		["en [sala], la línea «campanillas» sobra", "Las que valen: disco, bocas_arden, campanilla, campana_grande, rotulo_campana, derrame_visible."])
+		["en [sala], la línea «campanillas» sobra", "Las que valen: disco, bocas_arden, campanilla, campana_grande, rotulo_campana, derrame_visible, subir_vale."])
 	# El sonido de cripta (11-dic): tres sí/no y cuatro números, de ellos tres en decibelios.
 	_error_es("cripta con un número",
 		_variante("cripta_1", [["sonido", "cripta", 1]]),
@@ -1683,11 +1693,11 @@ const TODO_DISTINTO := {
 	"fin.apagado": 2.0, "fin.espera": 0.8, "fin.cuenta_mejoras": true,
 	"ayuda.pistas_noches": 2.0, "ayuda.pistas_campana": true, "ayuda.vela_2d": true,
 	"ayuda.espera_portada": 1.5, "ayuda.mejores_de_ahora": true,
-	"ayuda.pausa_explica": true,
+	"ayuda.pausa_explica": true, "ayuda.pistas_guia": true, "ayuda.mas_claro": true,
 	"pantalla.letrero_campana": true, "pantalla.segundos_vela": true,
 	"sala.disco": false, "sala.bocas_arden": false, "sala.campanilla": true,
 	"sala.campana_grande": 0.0, "sala.rotulo_campana": true,
-	"sala.derrame_visible": true,
+	"sala.derrame_visible": true, "sala.subir_vale": 2.0,
 	"mejoras.encendidas": true, "mejoras.braseros": false, "mejoras.lapidas": false,
 	"mejoras.vela": false, "mejoras.mas_brasero": 150.0, "mejoras.tope_brasero": 1500.0,
 	"mejoras.paso_lapida": 0.5, "mejoras.fila_doble": 3.0, "mejoras.vela_fila": 9.0,
@@ -1696,6 +1706,8 @@ const TODO_DISTINTO := {
 	"mejoras.fuelle_menos": 0.5, "mejoras.tercera_vale": 2.0,
 	"libro.encendido": true, "libro.a_la_vista": 1.0, "libro.dejar_cobra": false,
 	"libro.facil_tras": 4.0, "libro.linea": false,
+	"libro.despertares": true, "libro.cera_prestada": 7.0, "libro.despierta_campana": 2.0,
+	"libro.despierta_anima": 6.0, "libro.despierta_doble": 13.0, "libro.despierta_regalo": 26.0,
 }
 
 ## Lo que tiene la noche de serie (sin aplicar), con las mismas claves que el
@@ -1802,6 +1814,15 @@ func _casos_todo_distinto() -> void:
 	elif [float(r.libro.cuantas_a_la_vista), r.libro.dejar_cobra, float(r.libro.facil_tras)] != [
 			TODO_DISTINTO["libro.a_la_vista"], TODO_DISTINTO["libro.dejar_cobra"], TODO_DISTINTO["libro.facil_tras"]]:
 		mal.append("[libro] = %s · %s · %s" % [r.libro.cuantas_a_la_vista, r.libro.dejar_cobra, r.libro.facil_tras])
+	# (23-dic) Lo que despierta la cera: el interruptor, la prestada y los cuatro umbrales.
+	var cera := {"libro.despertares": r.con_despertares, "libro.cera_prestada": float(r.cera_prestada),
+		"libro.despierta_campana": float(r.umbral["campana"]), "libro.despierta_anima": float(r.umbral["anima"]),
+		"libro.despierta_doble": float(r.umbral["doble"]), "libro.despierta_regalo": float(r.umbral["regalo"])}
+	for k: String in cera:
+		if str(cera[k]) != str(TODO_DISTINTO[k]):
+			mal.append("%s = %s (el fichero dice %s)" % [k, cera[k], TODO_DISTINTO[k]])
+	if r.subir_vale != TODO_DISTINTO["sala.subir_vale"]:
+		mal.append("sala.subir_vale = %s (el fichero dice %s)" % [r.subir_vale, TODO_DISTINTO["sala.subir_vale"]])
 	_comprobar("«todo distinto»: aplicar() deja en la noche CADA número del fichero",
 		mal.is_empty(), "; ".join(mal))
 	r.reiniciar()
@@ -2344,13 +2365,66 @@ func _casos_lineas_22dic() -> void:
 			["falta la línea «%s» en [%s]. Añádela, por ejemplo: %s = %s." % [t[1], t[0], t[1], bueno]])
 	_error_es("(22-dic) falta el apartado [libro] entero (un numeros.cfg de antes)",
 		_escribir("lin_sin_libro", p.substr(0, p.find("\n[libro]\n") + 1)),
-		["falta el apartado [libro] entero. Añádelo, con sus líneas: encendido, a_la_vista, dejar_cobra, facil_tras, linea."])
+		["falta el apartado [libro] entero. Añádelo, con sus líneas: encendido, a_la_vista, dejar_cobra, facil_tras, linea, despertares, cera_prestada, despierta_campana, despierta_anima, despierta_doble, despierta_regalo."])
 	_admite("(22-dic) los bordes de abajo: letrero 1, a_la_vista 1, facil_tras 0, fuelle 0, tercera 1, -60 dB",
 		_variante("lin_abajo", [["mejoras", "letrero", 1], ["libro", "a_la_vista", 1], ["libro", "facil_tras", 0],
 		["mejoras", "fuelle_menos", 0.0], ["mejoras", "tercera_vale", 1.0], ["sonido", "mejoras_db", -60.0]]))
 	_admite("(22-dic) los bordes de arriba: letrero 2, a_la_vista 3, fuelle 2, tercera 5, 12 dB",
 		_variante("lin_arriba", [["mejoras", "letrero", 2], ["libro", "a_la_vista", 3],
 		["mejoras", "fuelle_menos", 2.0], ["mejoras", "tercera_vale", 5.0], ["sonido", "mejoras_db", 12.0]]))
+
+# --- (23-dic) las nueve líneas de la tanda: la cera que despierta, el ábside, la guía y lo más claro
+
+## Las nueve, con su valor de serie y su ejemplo ESCRITOS A MANO (no leídos de `EJEMPLOS`):
+## el fichero de verdad las trae apagadas, sus errores se dicen como los demás, y sus bordes.
+func _casos_lineas_23dic() -> void:
+	var real := Numeros.new()
+	real.leer(Numeros.RUTA_POR_DEFECTO)
+	var nueve := {"ayuda.pistas_guia": [false, "false"], "ayuda.mas_claro": [false, "false"],
+		"sala.subir_vale": [1.0, "1.0"], "libro.despertares": [false, "false"],
+		"libro.cera_prestada": [0.0, "0"], "libro.despierta_campana": [1.0, "1"],
+		"libro.despierta_anima": [5.0, "5"], "libro.despierta_doble": [12.0, "12"],
+		"libro.despierta_regalo": [25.0, "25"]}
+	for k: String in nueve:
+		var v: Variant = real.valores.get(k)
+		_comprobar("(23-dic) numeros.cfg trae %s con su valor de serie (%s), que es apagado" % [k, nueve[k][1]],
+			typeof(v) == typeof(nueve[k][0]) and v == nueve[k][0], "pone %s" % str(v))
+	_error_es("(23-dic) subir_vale por debajo de 1", _variante("lin23_subir_poco", [["sala", "subir_vale", 0.9]]),
+		["en [sala], subir_vale tiene que ser 1 o más, y pone 0.9."])
+	_error_es("(23-dic) subir_vale de más", _variante("lin23_subir_mucho", [["sala", "subir_vale", 5.5]]),
+		["en [sala], subir_vale no puede pasar de 5, y pone 5.5."])
+	# Las cinco enteras de [libro]: con decimales, de más y de menos.
+	for c: String in ["cera_prestada", "despierta_campana", "despierta_anima", "despierta_doble", "despierta_regalo"]:
+		_error_es("(23-dic) %s con decimales" % c, _variante("lin23_medio", [["libro", c, 1.5]]),
+			["en [libro], %s tiene que ser un número entero (sin decimales), y pone 1.5." % c])
+		_error_es("(23-dic) %s de más" % c, _variante("lin23_mucho", [["libro", c, 1001]]),
+			["en [libro], %s no puede pasar de 1000, y pone 1001." % c])
+		_error_es("(23-dic) %s negativo" % c, _variante("lin23_neg", [["libro", c, -1]]),
+			["en [libro], %s no puede ser negativo, y pone -1." % c])
+		if c != "cera_prestada":
+			_error_es("(23-dic) %s = 0" % c, _variante("lin23_cero", [["libro", c, 0]]),
+				["en [libro], %s tiene que ser 1 o más, y pone 0." % c])
+	# Los tres sí/no con un número, y las nueve si faltan, cada una con su ejemplo.
+	for k: String in nueve:
+		var s := k.get_slice(".", 0)
+		var c := k.get_slice(".", 1)
+		var bueno := str(nueve[k][1])
+		if typeof(nueve[k][0]) == TYPE_BOOL:
+			_error_es("(23-dic) %s con un número" % k, _variante("lin23_sino", [[s, c, 1]]),
+				["en [%s], %s tiene que ser true (sí) o false (no), y pone «1». Por ejemplo: %s = %s." % [s, c, c, bueno]])
+		_error_es("(23-dic) %s que falta" % k, _variante("lin23_falta", [[s, c, null]]),
+			["falta la línea «%s» en [%s]. Añádela, por ejemplo: %s = %s." % [c, s, c, bueno]])
+	_admite("(23-dic) los bordes de abajo: subir_vale 1, cera_prestada 0, los cuatro umbrales a 1",
+		_variante("lin23_abajo", [["sala", "subir_vale", 1], ["libro", "cera_prestada", 0],
+		["libro", "despierta_campana", 1], ["libro", "despierta_anima", 1],
+		["libro", "despierta_doble", 1], ["libro", "despierta_regalo", 1]]))
+	_admite("(23-dic) los bordes de arriba: subir_vale 5, cera_prestada 1000, los cuatro umbrales a 1000",
+		_variante("lin23_arriba", [["sala", "subir_vale", 5], ["libro", "cera_prestada", 1000],
+		["libro", "despierta_campana", 1000], ["libro", "despierta_anima", 1000],
+		["libro", "despierta_doble", 1000], ["libro", "despierta_regalo", 1000]]))
+	_admite("(23-dic) los umbrales no tienen que ir en orden",
+		_variante("lin23_orden", [["libro", "despierta_campana", 25], ["libro", "despierta_anima", 12],
+		["libro", "despierta_doble", 5], ["libro", "despierta_regalo", 1]]))
 
 const MejorasNoche := preload("res://cripta3d/una_noche/mejoras_noche.gd")
 
@@ -2389,6 +2463,7 @@ func _casos_contratos_mejoras() -> void:
 		"lapidas": "LAS LÁPIDAS VALEN IGUAL", "vela": "LAS FILAS NO DAN VELA", "fuelle": "LA CAMPANA SE LLENA IGUAL",
 		"tres_golpes": "CADA 3 CAMPANADAS, REPIQUE IGUAL"})
 	_casos_frases_verdad()
+	_casos_frases_claras()
 	# Ninguna pasa de 34 letras ni sale vacía, con los bordes y con números raros.
 	var largas := PackedStringArray()
 	var ma := MejorasNoche.new()
@@ -2511,6 +2586,93 @@ func _casos_frases_verdad() -> void:
 	suelta.tercera_vale = 1234.25
 	_comprobar("(23-dic) la frase de los TRES GOLPES, si el número no cabe, sale sin él",
 		suelta.frase_de("tres_golpes") == "CADA 3 CAMPANADAS, MÁS REPIQUE", suelta.frase_de("tres_golpes"))
+
+## `[ayuda] mas_claro` (23-dic): las gemelas encendidas de las frases de BRASEROS y VELA. Palabra por
+## palabra, sin pasar de 34 letras, y verdad con lo que paga la mesa.
+func _casos_frases_claras() -> void:
+	var claro := ["ayuda", "mas_claro", true]
+	# Las cuatro tandas de `_casos_contratos_mejoras`. Las otras cinco mejoras no cambian.
+	_frases_son("mas_claro, con los números de serie", _con_mejoras("cla_1", [claro]), {
+		"braseros": "SIN TOCAR PALA, CADA BRASERO +100", "vela": "CADA FILA ENTERA DE ABAJO: +12 S",
+		"lapidas": "CADA LÁPIDA VALE MÁS Y LA FILA ×2", "cuenco": "PERDER 1 BOLA NO TE QUITA REPIQUE",
+		"fuelle": "CAMPANA LLENA CON 1 RAÍL MENOS", "pabilo": "BOLA EN UN RAÍL: NO SE GASTA VELA",
+		"tres_golpes": "CADA 3 CAMPANADAS, REPIQUE TRIPLE", "nada": ""})
+	_frases_son("mas_claro, con otros números", _con_mejoras("cla_2", [claro, ["mejoras", "mas_brasero", 150.0],
+		["mejoras", "vela_fila", 7.5]]), {"braseros": "SIN TOCAR PALA, CADA BRASERO +150",
+		"vela": "CADA FILA ENTERA DE ABAJO: +7,5 S"})
+	# Los que caben justos, 34 letras; y los que ya no caben, sin número.
+	_frases_son("mas_claro, con los números que caben justos", _con_mejoras("cla_3", [claro, ["mejoras", "mas_brasero", 1000.0],
+		["mejoras", "tope_brasero", 5000.0], ["mejoras", "vela_fila", 12.5]]), {"braseros": "SIN TOCAR PALA, CADA BRASERO +1000",
+		"vela": "CADA FILA ENTERA DE ABAJO: +12,5 S"})
+	_frases_son("mas_claro, con números que no caben", _con_mejoras("cla_4", [claro, ["mejoras", "mas_brasero", 100.5],
+		["mejoras", "vela_fila", 12.25]]), {"braseros": "SIN TOCAR PALA, BRASEROS A MÁS",
+		"vela": "CADA FILA ENTERA DE ABAJO DA VELA"})
+	_frases_son("mas_claro, con los números a nada", _con_mejoras("cla_5", [claro, ["mejoras", "mas_brasero", 0.0],
+		["mejoras", "vela_fila", 0.0]]), {"braseros": "LOS BRASEROS SEGUIDOS VALEN IGUAL", "vela": "LAS FILAS NO DAN VELA"})
+	# Los números de una grabación de antes no traen la línea: las de siempre, aunque estuviera encendida.
+	var viejos := _leidos("cla_viejos", [["mejoras", "encendidas", true]])
+	viejos.valores.erase("ayuda.mas_claro")
+	var r := _con_mejoras("cla_nuevos", [claro])
+	r.aplicar(viejos)
+	_frases_son("sin la línea mas_claro en los números, las de siempre", r,
+		{"braseros": "CADA BRASERO SEGUIDO VALE 100 MÁS", "vela": "FILA DE LÁPIDAS O ESCUDOS: +12 S"})
+	# El barrido, con el tope por medio y sin él.
+	var largas := PackedStringArray()
+	var vistas := {}
+	var ma := MejorasNoche.new()
+	ma.mas_claro = true
+	for mb: float in [0.0, 0.25, 12.25, 12.5, 100.0, 333.33, 999.99, 1000.0]:
+		for tope: float in [100.0, 150.0, 1000.0, 10000.0]:
+			for vf: float in [0.0, 0.25, 0.4, 1.0, 7.5, 12.0, 12.03, 36.09, 59.99, 60.0]:
+				ma.mas_brasero = mb
+				ma.tope_brasero = tope
+				ma.vela_fila = vf
+				for m: String in ["braseros", "vela"]:
+					var fr: String = ma.frase_de(m)
+					vistas[fr] = true
+					if fr.length() > 34 or fr == "":
+						largas.append("«%s» (%d)" % [fr, fr.length()])
+	_comprobar("(23-dic) con mas_claro, ninguna frase pasa de 34 letras ni sale vacía, y en el barrido salen las dos cortas",
+		largas.is_empty() and vistas.has("SIN TOCAR PALA, BRASEROS A MÁS") and vistas.has("CADA FILA ENTERA DE ABAJO DA VELA"),
+		"%s · %s" % [", ".join(largas), str(vistas.keys())])
+	# LA VELA: si dice «DE ABAJO», dan los bancos 0 y 1 (los dos de la nave) y no el 2 (el del ábside); y
+	# «ENTERA» es entera: una diana suelta no da.
+	var donde := []
+	var mesa := MesaGrande.new()
+	for b in mesa.bancos.size():
+		donde.append(mesa.centro_banco(b).y > MesaGrande.ZONA_ABSIDE.end.y)
+	_comprobar("(23-dic) mas_claro: «de abajo» son las filas 0 y 1, y la 2 está arriba", donde == [true, true, false], str(donde))
+	for s: float in [12.0, 12.25, 0.0]:
+		r = _con_mejoras("cla_ver_vela", [claro, ["mejoras", "vela_fila", s]])
+		r.mejoras.poner("vela")
+		var frase := r.mejoras.frase_de("vela")
+		var dan := []
+		for b in 3:
+			r.vela = 100.0
+			_golpe_m(r, "diana", b)
+			dan.append(snappedf(r.vela - 100.0, 0.001))
+			r.vela = 100.0
+			_golpe_m(r, "banco", b)
+			dan.append(snappedf(r.vela - 100.0, 0.001))
+		var deben := [0.0, s, 0.0, s, 0.0, 0.0] if frase.contains("DE ABAJO") else [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+		_comprobar("(23-dic) mas_claro: la frase de la VELA dice lo que dan las filas, con vela_fila = %s" % s,
+			dan == deben and frase.contains("DE ABAJO") == (s > 0.0), "«%s»: diana suelta y fila de cada banco %s" % [frase, str(dan)])
+	# LOS BRASEROS: las siete filas de `_casos_frases_verdad`; y con la pala por medio, el siguiente vale la base.
+	var sube := "SIN TOCAR PALA, CADA BRASERO +100"
+	var algo := "SIN TOCAR PALA, BRASEROS A MÁS"
+	var igual := "LOS BRASEROS SEGUIDOS VALEN IGUAL"
+	for t: Array in [[1000.0, 100, 100.0, sube], [200.0, 100, 100.0, sube], [150.0, 100, 50.0, algo],
+			[100.0, 100, 0.0, igual], [250.0, 200, 50.0, algo], [200.0, 200, 0.0, igual], [150.0, 200, 0.0, igual]]:
+		r = _con_mejoras("cla_ver_braseros", [claro, ["mejoras", "tope_brasero", t[0]], ["piezas", "bumper", t[1]]])
+		r.mejoras.poner("braseros")
+		var uno := _golpe_m(r, "bumper", "", BRASERO)
+		var dos := _golpe_m(r, "bumper", "", BRASERO)
+		r.toca_pala()
+		var tras_pala := _golpe_m(r, "bumper", "", BRASERO)
+		var frase := r.mejoras.frase_de("braseros")
+		_comprobar("(23-dic) mas_claro: los BRASEROS con tope %s y el brasero a %s: el segundo sube %s y dice «%s»; tras la pala, la base" % t,
+			uno == float(t[1]) and dos - uno == t[2] and tras_pala == uno and frase == t[3],
+			"paga %s, %s y tras la pala %s · «%s»" % [uno, dos, tras_pala, frase])
 
 ## Que `frase_de` diga justo eso, mejora a mejora.
 func _frases_son(cuando: String, r: ReglasNoche, quiere: Dictionary) -> void:
@@ -3371,8 +3533,9 @@ func _casos_cuatro_al_azar() -> void:
 ## llegan a las reglas (también fallar un raíl y entrar y salir del saque), con el estado,
 ## las señales y las mejoras después de CADA suceso. Solo usa lo que ya tenía el código de
 ## antes, para poder lanzarlo sobre él. No se toca sin volver a sacar la referencia.
-## (`misiones` y la cuenta del libro son de después y no entran en el resumen.)
-func _recorrido_encendidas(n: Numeros, noches: int = 300, misiones: String = "") -> Array:
+## (`misiones` y la cuenta del libro son de después y no entran en el resumen. `cera`, tampoco:
+## con 0 o más, cada noche empieza además con `empezar_con`, como en el juego.)
+func _recorrido_encendidas(n: Numeros, noches: int = 300, misiones: String = "", cera: int = -1) -> Array:
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA256)
 	var cuenta := {"cogidas": 0, "ofertas": 0, "toques": 0, "horas": 0, "apagadas": 0}
@@ -3388,6 +3551,8 @@ func _recorrido_encendidas(n: Numeros, noches: int = 300, misiones: String = "")
 			x.precio_hora_1 = 20.0
 		x.alba_termina = noche % 4 >= 2
 		x.reiniciar()
+		if cera >= 0:
+			x.empezar_con({"cera": cera})
 		x.poner_en_saque(false)
 		var sig: Array = []
 		_grabar(x, sig)
@@ -3486,6 +3651,734 @@ func _casos_libro() -> void:
 	_comprobar("(B5a) sin libro, `empezar_con` deja las dos listas vacías y no hay nada que apuntar", r.libro == null
 		and r.renglones_ini().is_empty() and r.mejoras.encendidos == {"coro": "braseros", "catacumba": "vela", "lapidas": "lapidas"},
 		_estado_m(r))
+
+# --- (23-dic, P1) LO QUE DESPIERTA LA CERA
+
+## Unas reglas con libro (el de `MISIONES_DE_PRUEBA`) y los despertares encendidos, con la noche
+## empezada como la empieza el juego por alguien con esa cera. Cada `despertar_actua`, en `av`.
+func _con_cera(nombre: String, cera: int, cambios: Array = [], av: Array = []) -> ReglasNoche:
+	var c: Array = [["libro", "encendido", true], ["libro", "despertares", true]]
+	c.append_array(cambios)
+	var n := Numeros.new()
+	_comprobar("se lee «%s»" % nombre, n.leer(_variante(nombre, c)), n.error)
+	var r: ReglasNoche = ReglasNoche.new()
+	r.ruta_misiones = _escribir("b5a_misiones", MISIONES_DE_PRUEBA)
+	r.aplicar(n)
+	r.despertar_actua.connect(func(cual: String, entraron: float, valia: float) -> void:
+		av.append([cual, entraron, valia]))
+	r.reiniciar()
+	r.empezar_con({"cera": cera})
+	r.encendida = true
+	r.poner_en_saque(false)
+	return r
+
+## Lo que los despertares dejan puesto al empezar.
+func _como_empieza(r: ReglasNoche) -> Array:
+	return [r.carga, r.animas, r.despiertos, r.cera_inicio]
+
+## Solo ese despertar, con 1 de cera; los otros tres, lejos.
+func _solo(cual: String) -> Array:
+	var c: Array = []
+	for d: String in ["campana", "anima", "doble", "regalo"]:
+		c.append(["libro", "despierta_" + d, 1 if d == cual else 1000])
+	return c
+
+func _despertar_es(nombre: String, sale: Variant, debe: Variant) -> void:
+	_comprobar("(P1 cera) " + nombre, sale == debe, "sale %s, debe %s" % [sale, debe])
+
+func _casos_despertares() -> void:
+	var nada: Array[String] = []
+	var todos: Array[String] = ["campana", "anima", "doble", "regalo"]
+	_despertar_a_quien(nada, todos)
+	_despertar_empezar(nada, todos)
+	_despertar_doble()
+	_despertar_regalo()
+	_despertar_vela_crece()
+	_despertar_y_la_hora()
+	# 9. APAGADO, llamando a `empezar_con` en cada noche con 99 de cera: las MISMAS referencias
+	# fijas que sin llamarlo. Y con la línea encendida pero sin libro, también.
+	var misiones := _escribir("b5a_misiones", MISIONES_DE_PRUEBA)
+	for on: bool in [true, false]:
+		var ref := REFERENCIA_ENCENDIDAS if on else REFERENCIA_APAGADAS
+		for caso: Array in [["apagado y con libro", [["libro", "encendido", true], ["libro", "cera_prestada", 25]]],
+				["encendido y sin libro", [["libro", "despertares", true], ["libro", "cera_prestada", 25]]]]:
+			var c: Array = [["mejoras", "encendidas", on]]
+			c.append_array(caso[1])
+			var n := Numeros.new()
+			var bien := n.leer(_variante("p1_recorrido", c))
+			var res := _recorrido_encendidas(n, 300, misiones, 99)
+			_comprobar("(P1 cera) %s, mejoras = %s: 300 noches empezadas con 99 de cera dan la MISMA noche que el código de antes" % [caso[0], on],
+				bien and res[0] == ref, "%s · %s %s" % [n.error, res[0], res[1]])
+	var ne := Numeros.new()
+	ne.leer(_variante("p1_recorrido", [["mejoras", "encendidas", true], ["libro", "encendido", true], ["libro", "despertares", true]]))
+	_comprobar("(P1 cera) y encendido y con libro, no (la comprobación de arriba prueba algo)",
+		_recorrido_encendidas(ne, 300, misiones, 99)[0] != REFERENCIA_ENCENDIDAS)
+
+## Casos 1, 2, 7 y 10: qué está despierto, y para quién.
+func _despertar_a_quien(nada: Array[String], todos: Array[String]) -> void:
+	# 1. APAGADO: ni con la prestada. Y no escribe: lo que hubiera en la noche se queda.
+	var r := _con_cera("p1_apagado", 99, [["libro", "despertares", false], ["libro", "cera_prestada", 25]])
+	_despertar_es("apagado, con 99 de cera y 25 prestada no despierta nada", _como_empieza(r), [0.0, 0.0, nada, 0])
+	r.carga = 0.3
+	r.animas = 7.0
+	r.empezar_con({"cera": 99})
+	r.dormir()
+	_despertar_es("apagado, no se escribe ni la carga ni las ánimas", [r.carga, r.animas], [0.3, 7.0])
+	# 2. CADA UMBRAL: justo, despierta; con uno menos, no.
+	r = _con_cera("p1_serie", 0)
+	_despertar_es("los umbrales de serie", r.umbral, {"campana": 1, "anima": 5, "doble": 12, "regalo": 25})
+	for caso: Array in [["campana", 1], ["anima", 5], ["doble", 12], ["regalo", 25]]:
+		_comprobar("(P1 cera) «%s» justo en el umbral: con %d despierta y con %d no" % [caso[0], caso[1], caso[1] - 1],
+			r.despiertos_con(caso[1]).has(caso[0]) and not r.despiertos_con(caso[1] - 1).has(caso[0]),
+			"%s · %s" % [r.despiertos_con(caso[1]), r.despiertos_con(caso[1] - 1)])
+	_despertar_es("con 25, los cuatro y en su orden", r.despiertos_con(25), todos)
+	_despertar_es("el siguiente, con 0, 1, 4, 5, 12, 24 y 25", [0, 1, 4, 5, 12, 24, 25].map(
+		func(x: int) -> String: return r.siguiente_con(x)), ["campana", "anima", "anima", "doble", "regalo", "regalo", ""])
+	_despertar_es("el último de los cuatro, de los dos primeros y de ninguno", [r.ultimo_de(todos),
+		r.ultimo_de(["campana", "anima"] as Array[String]), r.ultimo_de(nada)], ["regalo", "anima", ""])
+	r.umbral = {"campana": 25, "anima": 12, "doble": 5, "regalo": 1}
+	_despertar_es("umbrales del revés: el siguiente es el de umbral más bajo", [0, 1, 5, 12, 25].map(
+		func(x: int) -> String: return r.siguiente_con(x)), ["regalo", "doble", "anima", "campana", ""])
+	_despertar_es("umbrales del revés: el último es el de umbral más alto", [r.ultimo_de(todos),
+		r.ultimo_de(["doble", "regalo"] as Array[String])], ["campana", "doble"])
+	r.umbral = {"campana": 9, "anima": 3, "doble": 3, "regalo": 9}
+	_despertar_es("dos umbrales iguales: el siguiente, el primero del orden fijo; el último, el último",
+		[r.siguiente_con(0), r.siguiente_con(3), r.ultimo_de(["anima", "doble"] as Array[String]), r.ultimo_de(todos)],
+		["anima", "campana", "doble", "regalo"])
+	# Los números de una grabación de antes no traen las líneas: apagado, aunque estuviera encendido.
+	var viejos := Numeros.new()
+	viejos.leer(_variante("p1_viejos", [["libro", "encendido", true]]))
+	for k: String in viejos.valores.keys():
+		if k in ["libro.despertares", "libro.cera_prestada"] or k.begins_with("libro.despierta_"):
+			viejos.valores.erase(k)
+	r = _con_cera("p1_nuevos", 0, [["libro", "cera_prestada", 25], ["libro", "despierta_anima", 2]])
+	r.aplicar(viejos)
+	_despertar_es("con los números de una grabación de antes, sin estas líneas, queda apagado",
+		[r.con_despertares, r.cera_prestada, r.umbral], [false, 0, {"campana": 1, "anima": 5, "doble": 12, "regalo": 25}])
+	# 7. SIN LIBRO, nada (apagado, o con la lista mal escrita). Con libro y sin mejoras, sí; y con ellas.
+	r = _con_cera("p1_sin_libro", 25, [["libro", "encendido", false], ["libro", "cera_prestada", 25]])
+	_despertar_es("sin libro no despierta nada", [r.libro, _como_empieza(r)], [null, [0.0, 0.0, nada, 0]])
+	var con_todo := _leidos("p1_lista_mal", [["libro", "encendido", true], ["libro", "despertares", true], ["libro", "cera_prestada", 25]])
+	r.aplicar(con_todo)
+	r.ruta_misiones = _escribir("p1_misiones_mal", "hola\n")
+	r.aplicar(con_todo)
+	r.reiniciar()
+	r.empezar_con({"cera": 25})
+	_despertar_es("con las misiones mal escritas tampoco", [r.libro, r.libro_error != "", _como_empieza(r)],
+		[null, true, [0.0, 0.0, nada, 0]])
+	for on: bool in [false, true]:
+		r = _con_cera("p1_mejoras", 25, [["mejoras", "encendidas", on]])
+		_despertar_es("con libro y mejoras = %s, los cuatro: media campana y 30 de las 180 ánimas" % on,
+			[r.mejoras != null, _como_empieza(r)], [on, [0.5, 30.0, todos, 25]])
+	# 10. LA PRESTADA se suma para decidir, y no sale en ningún otro sitio.
+	r = _con_cera("p1_prestada", 5, [["libro", "cera_prestada", 20]])
+	_despertar_es("con 20 prestada y 5 propia despierta el de 25", [r.despiertos, r.cera_inicio], [todos, 25])
+	_despertar_es("y lo que se apunta es la propia", r.renglones_ini()[0][3], 5)
+	_despertar_es("con 20 prestada y 4 propia, el de 25 no", _con_cera("p1_prestada", 4, [["libro", "cera_prestada", 20]]).despiertos,
+		["campana", "anima", "doble"] as Array[String])
+
+func _leidos(nombre: String, cambios: Array) -> Numeros:
+	var n := Numeros.new()
+	_comprobar("se lee «%s»" % nombre, n.leer(_variante(nombre, cambios)), n.error)
+	return n
+
+## Casos 3 y 4: empezar dos veces, otra persona detrás, dormir, reiniciar y la cabecera.
+func _despertar_empezar(nada: Array[String], todos: Array[String]) -> void:
+	var r := _con_cera("p1_empezar", 25)
+	var una := _como_empieza(r)
+	r.empezar_con({"cera": 25})
+	_despertar_es("empezar dos veces es lo mismo que una", _como_empieza(r), una)
+	_despertar_es("y una es esto", una, [0.5, 30.0, todos, 25])
+	r.empezar_con({})
+	_despertar_es("empezada con 25 y luego con {} (otra persona, sin cera), todo a cero", _como_empieza(r), [0.0, 0.0, nada, 0])
+	r.empezar_con({"cera": 5})
+	r.empezar_con({"cera": 1})
+	_despertar_es("con 5 y luego con 1, la media campana y ningún ánima", _como_empieza(r), [0.5, 0.0, ["campana"] as Array[String], 1])
+	# DORMIR (la portada): quita lo puesto, no olvida quién está despierto, y otra vez no hace nada.
+	r.empezar_con({"cera": 25})
+	r.dormir()
+	_despertar_es("dormir deja la campana y las ánimas a cero, y sabe lo que hay despierto", _como_empieza(r), [0.0, 0.0, todos, 25])
+	r.carga = 0.7
+	r.dormir()
+	_despertar_es("dormir otra vez no toca nada", r.carga, 0.7)
+	# REINICIAR lo limpia todo, sin vaciar la lista que otro tenga guardada.
+	r.empezar_con({"cera": 25})
+	var guardada := r.despiertos
+	r.reiniciar()
+	_despertar_es("reiniciar lo limpia todo", _como_empieza(r), [0.0, 0.0, nada, 0])
+	_despertar_es("y no vacía la lista de antes", guardada, todos)
+	r.carga = 0.7
+	r.dormir()
+	_despertar_es("y no deja nada por dormir", r.carga, 0.7)
+	# 4. LA CABECERA de la grabación no cambia: los números de la noche son los del fichero.
+	var antes := r.cabecera()
+	r.empezar_con({"cera": 25})
+	_comprobar("(P1 cera) la cabecera es la misma antes y después de despertar los cuatro", r.cabecera() == antes,
+		"antes %s · después %s" % [antes, r.cabecera()])
+	# Media campana y un ánima son de verdad eso: la mitad de lo que pide, y una llama de seis.
+	r.entra_rail("orbita", r.carga_entradas * 0.49)
+	var casi := r.llena_por
+	r.entra_rail("cometa", r.carga_entradas * 0.02)
+	_despertar_es("medio llena, la llena la otra mitad", [casi, r.llena_por], ["", "cometa"])
+	_comprobar("(P1 cera) lo que se lee es lo que hace: los cuatro tienen sus dos textos, y «10 S» son 10 segundos",
+		ReglasNoche.DESPIERTA_QUE.keys() == Array(todos) and ReglasNoche.DESPIERTA_PARA.keys() == Array(todos)
+		and str(ReglasNoche.DESPIERTA_QUE["regalo"]).contains(" %d S " % int(ReglasNoche.REGALO_DE_MAS))
+		and str(ReglasNoche.DESPIERTA_PARA["regalo"]).begins_with("%d S " % int(ReglasNoche.REGALO_DE_MAS)),
+		"%s · %s" % [ReglasNoche.DESPIERTA_QUE, ReglasNoche.DESPIERTA_PARA])
+
+## Caso 5: la primera campanada vale doble. Cada una suelta lo que pagan los dos raíles de
+## `_tocar`: GALERÍA 1500 y TOBOGÁN 1200, 2700.
+func _despertar_doble() -> void:
+	var av: Array = []
+	var r := _con_cera("p1_doble", 1, _solo("doble"), av)
+	var soltados: Array = []
+	r.campana_tocada.connect(func(_c: String, s: float, _g: float) -> void: soltados.append(s))
+	var dio := _tocar(r)
+	for i in 2:
+		_tocar(r)
+	_despertar_es("doble: la 1.ª campanada suelta el doble; la 2.ª y la 3.ª, lo suyo; y avisa una vez",
+		[soltados, av], [[5400.0, 2700.0, 2700.0], [["doble", 2700.0, 2700.0]]])
+	_comprobar("(P1 cera) doble: la vela recibe el doble, y lo sumado sigue siendo lo soltado más lo que queda",
+		_cerca(dio, 5400.0 / 180.0) and _cerca(r.repique_sumado, r.repique_soltado + r.repique),
+		"dio %s · sumado %s · soltado %s · queda %s" % [dio, r.repique_sumado, r.repique_soltado, r.repique])
+	r.reiniciar()
+	r.empezar_con({"cera": 1})
+	soltados.clear()
+	_tocar(r)
+	_despertar_es("doble: otra noche, otra vez la primera", soltados, [5400.0])
+	# HABER PERDIDO UNA BOLA antes de tocar no quita el doble: la primera es la primera campanada.
+	var perdida: Array = []
+	r = _con_cera("p1_doble_perdida", 1, _solo("doble"), perdida)
+	r.drena()
+	r.saque()
+	r.poner_en_saque(false)
+	_tocar(r)
+	_despertar_es("doble: tras perder una bola sin haber tocado, la primera campanada sigue valiendo doble",
+		[r.drenajes, r.repique_soltado, perdida], [1, 5400.0, [["doble", 2700.0, 2700.0]]])
+	# EL ORDEN DE LOS AVISOS de una campanada, con los cuatro despiertos: la hora, la campanada, el
+	# doble y los segundos. (El medidor, `sonda_noches.gd`, cuenta con que la campanada va antes.)
+	var orden: Array = []
+	r = _con_cera("p1_orden", 25, [["pagan", "orbita", 0.0], ["pagan", "cometa", 0.0], ["vela", "tope", 3600.0]], orden)
+	r.hora_cumplida.connect(func(h: int) -> void: orden.append(["hora", h]))
+	r.campana_tocada.connect(func(_c: String, s: float, _g: float) -> void: orden.append(["campanada", s]))
+	r.repique = 16200.0
+	_tocar(r)
+	_despertar_es("el orden de los avisos: la hora, la campanada, el doble y los segundos", orden,
+		[["hora", 1], ["campanada", 32400.0], ["doble", 16200.0, 16200.0], ["regalo", 10.0, 10.0]])
+	# Con repique 0 no suma ni avisa, y esa YA ha sido la primera.
+	av = []
+	var mudos := _solo("doble")
+	mudos.append_array([["pagan", "orbita", 0.0], ["pagan", "cometa", 0.0]])
+	r = _con_cera("p1_doble_cero", 1, mudos, av)
+	_tocar(r)
+	r.repique = 1000.0
+	_tocar(r)
+	_despertar_es("doble: con la campana vacía no avisa, y la siguiente ya no es la primera",
+		[r.toques, r.repique_soltado, av], [2, 1000.0, []])
+	# Con TRES GOLPES a la vez se SUMAN los extras (jugando no puede pasar: la tercera de una
+	# mejora nunca es la primera de la noche; aquí se pone a mano): 2700 + 5400 + 2700.
+	av = []
+	var con_tres := _solo("doble")
+	con_tres.append_array([["mejoras", "encendidas", true], ["mejoras", "tres_golpes", true]])
+	r = _con_cera("p1_doble_tres", 1, con_tres, av)
+	r.mejoras.poner("tres_golpes")
+	r.mejoras.golpes_tres = 2
+	_tocar(r)
+	_despertar_es("doble y TRES GOLPES a la vez (puesto a mano): los extras se suman, no se multiplican",
+		[r.repique_soltado, av], [10800.0, [["doble", 2700.0, 2700.0]]])
+	# Y el tope de horas por toque sigue siendo el tope.
+	var gratis := _solo("doble")
+	gratis.append_array([["horas", "precio_hora_1", 1.0], ["horas", "animas_por_hora", 1.0], ["horas", "subida", 1.0]])
+	r = _con_cera("p1_doble_tope", 1, gratis)
+	_tocar(r)
+	_despertar_es("doble: con horas casi gratis tampoco cumple más de 100 de una vez", r.horas_cumplidas, 100)
+
+## Caso 6: 10 s más por hora. Los raíles no pagan, así el repique es solo el que se pone: la hora
+## 1 cuesta 180 × 180 = 32400 y la 2, 180 × 270 = 48600; cada una da 180 + 20 s y los 10 de más.
+func _despertar_regalo() -> void:
+	var av: Array = []
+	var c := _solo("regalo")
+	c.append_array([["pagan", "orbita", 0.0], ["pagan", "cometa", 0.0], ["vela", "inicial", 100.0], ["vela", "tope", 3600.0],
+		["campana", "sonando", 0.0]])
+	var r := _con_cera("p1_regalo", 1, c, av)
+	r.repique = 1800.0
+	_tocar(r)
+	_despertar_es("regalo: una campanada sin hora no da nada de más", [r.vela, av], [110.0, []])
+	r.repique = 32400.0 - 1800.0
+	_tocar(r)
+	_despertar_es("regalo: con una hora, 10 s más, y en el toque que más dio",
+		[r.vela, r.mayor_toque_s, r.horas_cumplidas, r.animas, av], [310.0, 200.0, 1, 0.0, [["regalo", 10.0, 10.0]]])
+	_despertar_es("regalo: el regalo de la hora sigue en 20", r.regalo_hora, 20.0)
+	av.clear()
+	r.reiniciar()
+	r.empezar_con({"cera": 1})
+	r.encendida = true
+	r.repique = 81000.0
+	_tocar(r)
+	_despertar_es("regalo: dos horas en un toque, 20 s y un solo aviso",
+		[r.vela, r.mayor_toque_s, r.horas_cumplidas, av], [520.0, 420.0, 2, [["regalo", 20.0, 20.0]]])
+	# LA VELA EN SU TOPE, o casi: la vela crece y los segundos entran enteros. La campanada, sola, la
+	# dejaría en 100 + 200 s y topa antes. [tope, repique, vela después, tope después, segundos]
+	for caso: Array in [[200.0, 32400.0, 210.0, 210.0, 10.0], [304.0, 32400.0, 310.0, 314.0, 10.0],
+			[200.0, 81000.0, 220.0, 220.0, 20.0]]:
+		av = []
+		var con_tope := c.duplicate()
+		con_tope.append(["vela", "tope", caso[0]])
+		r = _con_cera("p1_regalo_tope", 1, con_tope, av)
+		r.repique = caso[1]
+		_tocar(r)
+		_despertar_es("regalo: con el tope en %s y %s de repique, la vela crece y entran los %s s" % [caso[0], caso[1], caso[4]],
+			[r.vela, r.vela_tope, av], [caso[2], caso[3], [["regalo", caso[4], caso[4]]]])
+	# EN LA HORA DEL ALBA que acaba la noche, también, y antes de que se apague.
+	av = []
+	var alba := c.duplicate()
+	alba.append_array([["horas", "horas_alba", 1], ["horas", "alba_termina", true]])
+	r = _con_cera("p1_regalo_alba", 1, alba, av)
+	r.vela_apagada.connect(func() -> void: av.append("apagada"))
+	r.repique = 32400.0
+	_tocar(r)
+	_despertar_es("regalo: en la hora del alba también, antes de que se apague la vela",
+		[r.terminada, r.mayor_toque_s, av], [true, 210.0, [["regalo", 10.0, 10.0], "apagada"]])
+	# Los dos en el mismo toque: el doble primero. 16200 y otro tanto son la hora 1.
+	av = []
+	r = _con_cera("p1_los_dos", 25, [["pagan", "orbita", 0.0], ["pagan", "cometa", 0.0], ["vela", "tope", 3600.0]], av)
+	r.repique = 16200.0
+	_tocar(r)
+	_despertar_es("los cuatro: 16200 de repique, dobladas, y el ánima de salida: cumple la hora 1 y sobran 20 ánimas",
+		[r.horas_cumplidas, _cerca(r.animas, 20.0), av], [1, true, [["doble", 16200.0, 16200.0], ["regalo", 10.0, 10.0]]])
+
+## LA VELA CRECE (24-dic): cuánto, hasta cuándo, y quién no la hace crecer. Los raíles no pagan, la
+## vela empieza en 100 y su tope es 200; la hora 1 cuesta 32400 y desde ella un segundo, 270.
+func _despertar_vela_crece() -> void:
+	var c := _solo("regalo")
+	c.append_array([["pagan", "orbita", 0.0], ["pagan", "cometa", 0.0], ["vela", "inicial", 100.0], ["campana", "sonando", 0.0]])
+	var av: Array = []
+	var r := _con_cera("p1_crece", 1, c, av)
+	var cabecera := r.cabecera()
+	_despertar_es("crece: antes de la primera hora, el tope de siempre", [r.vela_tope, r.vela_crecida], [200.0, 0.0])
+	r.repique = 32400.0
+	_tocar(r)
+	# El tope crecido es un tope: una campanada sin hora no lo pasa, y no lo hace crecer.
+	r.avanzar(3.0)
+	r.repique = 2700.0
+	_tocar(r)
+	_despertar_es("crece: una campanada de 10 s con 3 de sitio llena la vela hasta el tope crecido, y no más",
+		[r.vela, r.vela_tope, r.vela_crecida, av.size()], [210.0, 210.0, 10.0, 1])
+	r.repique = 170.0 * 270.0
+	_tocar(r)
+	_despertar_es("crece: con la segunda hora, otros 10", [r.horas_cumplidas, r.vela, r.vela_tope, r.vela_crecida],
+		[2, 220.0, 220.0, 20.0])
+	_comprobar("(P1 cera) crece: la cabecera de la grabación lleva el tope de los números, no el crecido",
+		r.cabecera() == cabecera and cabecera["n.vela.tope"] == 200.0 and r.tope_sin_crecer() == 200.0,
+		"antes %s · con la vela crecida %s" % [cabecera["n.vela.tope"], r.cabecera()["n.vela.tope"]])
+	# LA NOCHE SIGUIENTE empieza con su tope. Con «inicial» mayor que el tope, la vela inicial lo dice:
+	# si el tope se repusiera tarde, empezaría en 205.
+	r.vela_inicial = 205.0
+	r.reiniciar()
+	r.empezar_con({"cera": 1})
+	_despertar_es("crece: la noche siguiente empieza con el tope de siempre", [r.vela, r.vela_tope, r.vela_crecida], [200.0, 200.0, 0.0])
+	r.encendida = true
+	r.poner_en_saque(false)
+	r.repique = 32400.0
+	_tocar(r)
+	_despertar_es("crece: y en ella vuelve a crecer lo mismo", [r.vela, r.vela_tope, r.vela_crecida], [210.0, 210.0, 10.0])
+	# DEJARLA a medias con la vela crecida, y volver a leer los números (la escena lo hace antes de
+	# `reiniciar`): el tope es el del fichero, sin restarle nada.
+	r.dejar()
+	r.aplicar(_leidos("p1_crece", _con_despertares(c)))
+	var al_leer := [r.vela_tope, r.vela_crecida]
+	r.reiniciar()
+	_despertar_es("crece: tras dejar la noche y leer otra vez los números, el del fichero", [al_leer, r.vela_tope], [[200.0, 0.0], 200.0])
+	# UN TOPE PUESTO A MANO sigue siendo el de esa persona que lo pone: vuelve exacto (120,3 + 10 − 10 no lo es).
+	r.vela_tope = 120.3
+	r.reiniciar()
+	r.empezar_con({"cera": 1})
+	r.repique = 32400.0
+	_tocar(r)
+	var crecido := r.vela_crecida
+	r.reiniciar()
+	_despertar_es("crece: un tope puesto a mano vuelve tal cual", [crecido, r.vela_tope], [10.0, 120.3])
+	# LA MEJORA DE LA VELA topa en el tope crecido y no lo sube.
+	var con_mejora := c.duplicate()
+	con_mejora.append(["mejoras", "encendidas", true])
+	r = _con_cera("p1_crece_mejora", 1, con_mejora)
+	r.mejoras.poner("vela")
+	r.vela = 200.0
+	_golpe_m(r, "banco", 1)
+	var sin_hora := [r.vela, r.vela_tope]
+	r.repique = 32400.0
+	_tocar(r)
+	r.vela = 205.0
+	_golpe_m(r, "banco", 1)
+	_despertar_es("crece: la mejora de la vela llena hasta el tope que haya (200, y 210 tras la hora) y no lo sube",
+		[sin_hora, r.vela, r.vela_tope, r.vela_crecida], [[200.0, 200.0], 210.0, 210.0, 10.0])
+	# SIN DESPERTAR, y con todo apagado: ni entra ni crece.
+	for caso: Array in [["con otra cosa despierta", _solo("anima")], ["con despertares = false", _solo("regalo") + [["libro", "despertares", false]]]]:
+		av = []
+		var sin: Array = c.duplicate()
+		sin.append_array(caso[1])
+		r = _con_cera("p1_no_crece", 1, sin, av)
+		r.repique = 32400.0
+		_tocar(r)
+		_despertar_es("crece: %s, la hora deja la vela en su tope de siempre" % caso[0],
+			[r.horas_cumplidas, r.vela, r.vela_tope, r.vela_crecida, av], [1, 200.0, 200.0, 0.0, []])
+	# SIN VELA (`con_vela` en false) y con la NOCHE TERMINADA, tampoco.
+	av = []
+	r = _con_cera("p1_crece_terminada", 1, c, av)
+	r.apagar_ya()
+	r.repique = 32400.0
+	_tocar(r)
+	r._crecer(10.0)
+	_despertar_es("crece: con la noche terminada, nada", [r._dar_vela(10.0), r.vela, r.vela_tope, r.vela_crecida, av], [0.0, 0.0, 200.0, 0.0, []])
+	r = _con_cera("p1_crece_sin_vela", 1, c)
+	r.con_vela = false
+	r._crecer(10.0)
+	_despertar_es("crece: sin vela, nada", [r._dar_vela(10.0), r.vela, r.vela_tope, r.vela_crecida], [0.0, 100.0, 200.0, 0.0])
+
+## Los cambios de `_con_cera`, para leer otra vez los mismos números.
+func _con_despertares(cambios: Array) -> Array:
+	return [["libro", "encendido", true], ["libro", "despertares", true]] + cambios
+
+## LO QUE CUELGA DE LA HORA, con los 10 s despiertos: abre su oferta de mejora (dos horas de golpe,
+## dos: una se enciende y la otra espera), da su cera y encarece la siguiente. Los 10 s se dan justo
+## antes de todo eso, con la misma cuenta de horas.
+func _despertar_y_la_hora() -> void:
+	var c := _solo("regalo")
+	c.append_array([["pagan", "orbita", 0.0], ["pagan", "cometa", 0.0], ["pagan", "estacion", 0.0], ["vela", "tope", 3600.0],
+		["campana", "sonando", 0.0], ["mejoras", "encendidas", true]])
+	# [repique, horas, ofertas abiertas, en cola, precio de la siguiente, cera, segundos de más]
+	for caso: Array in [[32400.0, 1, 2, 0, 270.0, 1, 10.0], [81000.0, 2, 2, 1, 405.0, 3, 20.0]]:
+		var av: Array = []
+		var r := _con_cera("p1_regalo_ofertas", 1, c, av)
+		_tocar(r)
+		r.completa_rail("estacion")
+		_despertar_es("la hora: la primera campanada abre la 1.ª oferta, y se coge",
+			[r.mejoras.ofertas_hechas, r.mejoras.cogidas.size(), r.mejoras.encendidos.is_empty()], [1, 1, true])
+		r.repique = caso[0]
+		_tocar(r)
+		_despertar_es("la hora: con los 10 s despiertos, %d de golpe siguen abriendo su oferta y dando su cera" % caso[1],
+			[r.horas_cumplidas, r.mejoras.ofertas_hechas, r.mejoras.ofertas_en_cola, r.mejoras.encendidos.is_empty(), r.precio,
+				r.libro.cera_noche, av],
+			[caso[1], caso[2], caso[3], false, caso[4], caso[5], [["regalo", caso[6], caso[6]]]])
+
+# --- (24-dic) LO QUE APUNTA Y RESUME EL MEDIDOR (`sonda_noches.gd`) de lo del 23-dic
+
+## Dos noches escritas a mano, con las señales dadas una a una, y el resumen letra a letra. Lo que
+## «entra» se da distinto de lo que «vale» a propósito (jugando ya no pasa): así se ve si se cruzan.
+func _casos_medidor() -> void:
+	var r := _con_cera("medidor", 25, [["sala", "subir_vale", 3.0]])
+	var mesa := MesaGrande.new()
+	var apunte := {"subidas": {}}
+	SondaNoches._apuntar_primera(r, apunte)
+	SondaNoches._apuntar_despertares(r, apunte)
+	SondaNoches._apuntar_subidas(mesa, r, ["orbita", "escalinata"] as Array[String], apunte["subidas"])
+	var p := Vector2.ZERO
+	# [segundo, lo que pasa]: una subida de 20 s, dos fallos (uno pierde la bola a los 3 s de volver y
+	# otro a los 8), otra subida de 10 s, y cuatro horas (la 2 y la 3, en una sola campanada).
+	for paso: Array in [
+			[30.0, func() -> void:
+				r.campana_tocada.emit("orbita", 5400.0, 20.0)
+				r.despertar_actua.emit("doble", 2700.0, 2700.0)],
+			[39.0, func() -> void: mesa.rail_entrado.emit(0, 1.0)],
+			[40.0, func() -> void: mesa.rail_entrado.emit(1, 1.0)],
+			[41.0, func() -> void:
+				mesa.rampa_salida.emit(p, 1)
+				r.abside_cambiado.emit(true)
+				apunte["subidas"]["veces"][-1][2] = 3000.0],
+			[61.0, func() -> void: r.abside_cambiado.emit(false)],
+			[70.0, func() -> void: mesa.rail_entrado.emit(1, 1.0)],
+			[71.0, func() -> void: mesa.rampa_fallada.emit(p, 1, 0.5)],
+			[72.0, func() -> void: mesa.rampa_devuelta.emit(p, 1)],
+			[75.0, func() -> void: mesa.bola_drenada.emit()],
+			[80.0, func() -> void: mesa.rail_entrado.emit(1, 1.0)],
+			[81.0, func() -> void: mesa.rampa_fallada.emit(p, 1, 0.5)],
+			[82.0, func() -> void: mesa.rampa_devuelta.emit(p, 1)],
+			[90.0, func() -> void: mesa.bola_drenada.emit()],
+			[100.0, func() -> void:
+				r.horas_cumplidas = 1
+				r.campana_tocada.emit("orbita", 32400.0, 20.0)
+				r.despertar_actua.emit("regalo", 4.0, 10.0)],
+			[119.0, func() -> void: mesa.rail_entrado.emit(1, 1.0)],
+			[120.0, func() -> void:
+				mesa.rampa_salida.emit(p, 1)
+				r.abside_cambiado.emit(true)
+				apunte["subidas"]["veces"][-1][2] = 1000.0],
+			[130.0, func() -> void: r.abside_cambiado.emit(false)],
+			[160.0, func() -> void:
+				r.horas_cumplidas = 3
+				r.despertar_actua.emit("regalo", 20.0, 20.0)],
+			[200.0, func() -> void:
+				r.horas_cumplidas = 4
+				r.despertar_actua.emit("regalo", 0.0, 10.0)]]:
+		r.reloj = paso[0]
+		(paso[1] as Callable).call()
+	r.drenajes = 5
+	r.repique_sumado = 40000.0
+	var una := SondaNoches.resultado(0, r, 100.0, 20.0, false, 45.0, [], [], apunte)
+	_medidor_es("lo que apunta de la primera campanada", una["primera"], {"t": 30.0, "repique": 5400.0, "doble": true, "de_mas": 2700.0})
+	_medidor_es("lo que apunta de lo despierto: [segundo, cual, los que entraron, los que valía, horas]", una["despertares"]["actua"],
+		[[30.0, "doble", 2700.0, 2700.0, 0], [100.0, "regalo", 4.0, 10.0, 1], [160.0, "regalo", 20.0, 20.0, 3], [200.0, "regalo", 0.0, 10.0, 4]])
+	_medidor_es("lo que apunta de las subidas", una["subidas"], {"veces": [[41.0, 20.0, 3000.0], [120.0, 10.0, 1000.0]],
+		"entradas": 4, "completas": 2, "fallos": [[70.0, 72.0, 75.0], [80.0, 82.0, 90.0]]})
+	_medidor_es("la cuenta de las subidas", SondaNoches._cuenta_subidas(una["subidas"]),
+		{"veces": 2, "s": 30.0, "de_mas": 4000.0, "entradas": 4, "completas": 2, "fallos": 2, "pierde": 1})
+	# La otra: ni una campanada ni una subida, y casi todo el rato en el ÁBSIDE.
+	var otra := {"despertares": {"actua": []}, "subidas": {"veces": [], "entradas": 0, "completas": 0, "fallos": []},
+		"sumado": 10000.0, "t_fuera": 60.0, "t_abside": 40.0, "drenajes": 2}
+	# Perder la bola en un momento cualquiera: 7 veces en (100 − 20) + (60 − 40) = 100 s de NAVE, 4 s: 28 %.
+	_medidor_es("el resumen de las dos noches", SondaNoches._resumen_nuevo([una, otra]), PackedStringArray([
+		"  1.ª CAMPANADA (1 de 2 noches la dan; medianas): a los 30.0 s · 5400 de repique · doble en 1, que pone 2700 de más",
+		"  LOS 10 s DE MÁS POR HORA (2 noches con `despertares`): entran 24.0 de 40 s (60 %) · hora 1: 4.0 de 10 s (40 %; 1 avisos, 0 sin entrar nada) · hora 3: 20.0 de 20 s (100 %; 1 avisos, 0 sin entrar nada) · hora 4: 0.0 de 10 s (0 %; 1 avisos, 1 sin entrar nada)",
+		"  EL ÁBSIDE ENCENDIDO (2 noches): 1.0 veces por noche, 15.0 s por noche · cada vez (medianas) 15.0 s y 2000 de repique de más · de más en total, el 8.0 % de lo que suma la noche",
+		"  LA ESCALINATA: 4 entradas, 2 completas, 2 falladas · tras fallar se pierde la bola en 4 s: 1 (50 %; en un momento cualquiera en la NAVE, el 28 % como mucho)"]))
+	_medidor_es("sin una sola campanada lo dice, y no «a los 0 s»", SondaNoches._resumen_nuevo([otra])[0],
+		"  1.ª CAMPANADA (0 de 1 noches la dan): ninguna")
+
+func _medidor_es(que: String, sale: Variant, debe: Variant) -> void:
+	_comprobar("(medidor) " + que, var_to_str(sale) == var_to_str(debe), "sale %s, debe %s" % [str(sale), str(debe)])
+
+# --- (23-dic, P2) EL ÁBSIDE SE ENCIENDE AL SUBIR POR LA ESCALINATA
+
+## Lo que vale cada pieza con los números de PARTIDA, y cómo se golpea: [tipo, dato, sitio, vale].
+const ABSIDE_ARRIBA := {
+	"incensario": ["bumper", "", INCENSARIO, 50.0], "exvoto": ["diana", 2, Vector2.INF, 125.0],
+	"banco_exvotos": ["banco", 2, Vector2.INF, 1250.0], "torno_abside": ["torno", 2, Vector2.INF, 80.0],
+	"relicario": ["sarcofago", 1, Vector2.INF, 2500.0],
+}
+const ABSIDE_ABAJO := {
+	"bumper": ["bumper", "", BRASERO, 100.0], "diana": ["diana", 0, Vector2.INF, 250.0],
+	"banco": ["banco", 1, Vector2.INF, 2500.0], "torno": ["torno", 0, Vector2.INF, 80.0],
+	"sarcofago": ["sarcofago", 0, Vector2.INF, 5000.0], "sling": ["sling", "", Vector2(80.0, 950.0), 30.0],
+	"sling de arriba": ["sling", "", INCENSARIO, 30.0],
+}
+
+## Unas reglas con `subir_vale` y cada `abside_cambiado` en `av`. El ALTAR paga 100 (en PARTIDA, 0).
+func _con_abside(nombre: String, vale: float, cambios: Array = [], av: Array = []) -> ReglasNoche:
+	var c: Array = [["sala", "subir_vale", vale], ["pagan", "altar", 100.0]]
+	c.append_array(cambios)
+	var r := _reglas(_variante(nombre, c))
+	r.abside_cambiado.connect(func(si: bool) -> void: av.append(si))
+	return r
+
+func _abside_es(nombre: String, sale: Variant, debe: Variant) -> void:
+	_comprobar("(P2 ábside) " + nombre, sale == debe, "sale %s, debe %s" % [sale, debe])
+
+## Un golpe por pieza, cada uno el primero de su cuenta: {pieza: [lo que devuelve, lo que entra
+## en la campana]}.
+func _golpes_de(r: ReglasNoche, piezas: Dictionary) -> Dictionary:
+	var sale := {}
+	for k: String in piezas:
+		r.visitas_relicario = 0
+		r.visitas_sarcofago = 0
+		var antes := r.repique
+		var suma := _golpe_m(r, piezas[k][0], piezas[k][1], piezas[k][2])
+		sale[k] = [suma, r.repique - antes]
+	return sale
+
+func _golpes_deben(piezas: Dictionary, por: float) -> Dictionary:
+	var debe := {}
+	for k: String in piezas:
+		debe[k] = [piezas[k][3] * por, piezas[k][3] * por]
+	return debe
+
+## Lo que entra en la campana al completar ese raíl.
+func _paga_de(r: ReglasNoche, rail: String) -> float:
+	var antes := r.repique
+	r.completa_rail(rail)
+	return r.repique - antes
+
+func _casos_abside() -> void:
+	_abside_apagado()
+	_abside_cuanto_vale()
+	_abside_relicario()
+	_abside_se_apaga()
+	_abside_toca()
+	# 6. LA CABECERA: la misma encendido que apagado, con la línea, y las tablas sin tocar.
+	var r := _con_abside("p2_cabecera", 3.0)
+	var antes := r.cabecera()
+	r.completa_rail("escalinata")
+	_golpes_de(r, ABSIDE_ARRIBA)
+	r.completa_rail("altar")
+	_comprobar("(P2 ábside) la cabecera es la misma con el ÁBSIDE encendido, y lleva n.sala.subir_vale",
+		r.abside_encendido and r.cabecera() == antes and antes.get("n.sala.subir_vale") == 3.0,
+		"encendido %s · antes %s · ahora %s" % [r.abside_encendido, antes, r.cabecera()])
+
+## Caso 1: con 1.0 no existe.
+func _abside_apagado() -> void:
+	var av: Array = []
+	var r := _con_abside("p2_apagado", 1.0, [], av)
+	_abside_es("con 1.0, la ESCALINATA paga lo suyo", _paga_de(r, "escalinata"), 1500.0)
+	_abside_es("con 1.0, lo de arriba vale lo de siempre tras subir", _golpes_de(r, ABSIDE_ARRIBA), _golpes_deben(ABSIDE_ARRIBA, 1.0))
+	_abside_es("con 1.0, el ALTAR también", _paga_de(r, "altar"), 100.0)
+	for apaga: Callable in [r.completa_rail.bind("sumidero_izq"), r.completa_rail.bind("escalinata"), r.drena, r.saque, r.apagar_ya, r.reiniciar]:
+		apaga.call()
+	_abside_es("con 1.0 no se enciende ni avisa nunca", [r.abside_encendido, av], [false, []])
+	# Los números de una grabación de antes no traen la línea: apagado, aunque estuviera a 3.
+	var viejos := _leidos("p2_viejos", [])
+	viejos.valores.erase("sala.subir_vale")
+	r = _con_abside("p2_nuevos", 3.0)
+	_abside_es("con 3.0 en el fichero, 3.0 en las reglas", r.subir_vale, 3.0)
+	r.aplicar(viejos)
+	_abside_es("con los números de una grabación de antes, sin la línea, 1.0", r.subir_vale, 1.0)
+	# Las referencias fijas (las de los casos de las mejoras y del libro) pasan por la
+	# ESCALINATA y por arriba: con 3.0 la noche es otra. Si no, no probarían esto.
+	for on: bool in [true, false]:
+		var ref := REFERENCIA_ENCENDIDAS if on else REFERENCIA_APAGADAS
+		var salen: Array = []
+		for vale: float in [1.0, 3.0]:
+			var n := _leidos("p2_recorrido", [["mejoras", "encendidas", on], ["sala", "subir_vale", vale]])
+			salen.append(_recorrido_encendidas(n)[0] == ref)
+		_abside_es("mejoras = %s: 300 noches con 1.0 son las del código de antes, y con 3.0 no" % on, salen, [true, false])
+
+## Caso 2: qué se multiplica y qué no.
+func _abside_cuanto_vale() -> void:
+	var av: Array = []
+	var r := _con_abside("p2_vale", 3.0, [], av)
+	_comprobar("(P2 ábside) las piezas de arriba son las cinco de siempre",
+		Array(ReglasNoche.ARRIBA) == PIEZAS_NUEVAS and ABSIDE_ARRIBA.keys() == PIEZAS_NUEVAS, str(ReglasNoche.ARRIBA))
+	_abside_es("arriba por el saque, sin subir: × 1", _golpes_de(r, ABSIDE_ARRIBA), _golpes_deben(ABSIDE_ARRIBA, 1.0))
+	_abside_es("sin subir, el ALTAR: × 1", _paga_de(r, "altar"), 100.0)
+	_abside_es("la ESCALINATA que lo enciende cobra lo de siempre", [_paga_de(r, "escalinata"), r.abside_encendido], [1500.0, true])
+	_abside_es("encendido, las cinco de arriba × 3 (lo que devuelve y lo que entra en la campana)",
+		_golpes_de(r, ABSIDE_ARRIBA), _golpes_deben(ABSIDE_ARRIBA, 3.0))
+	_abside_es("encendido, lo de abajo y las gomas, × 1", _golpes_de(r, ABSIDE_ABAJO), _golpes_deben(ABSIDE_ABAJO, 1.0))
+	_abside_es("encendido, el ALTAR × 3, y sigue encendido", [_paga_de(r, "altar"), r.abside_encendido], [300.0, true])
+	var pagado := {}
+	var debe := {}
+	for rail in _railes:
+		if rail != "altar" and not rail.begins_with("sumidero"):
+			pagado[rail] = _paga_de(r, rail)
+			debe[rail] = float(PARTIDA.get("pagan." + rail, 0.0))
+	_abside_es("encendido, los demás raíles y la ESCALINATA otra vez, × 1", pagado, debe)
+	_abside_es("y sigue encendido, con un solo aviso", [r.abside_encendido, av], [true, [true]])
+	_abside_es("la cuenta cuadra: lo sumado es lo que hay", r.repique_sumado, r.repique)
+	r.completa_rail("sumidero_izq")
+	_abside_es("al bajar, lo de arriba vuelve a × 1", _golpes_de(r, ABSIDE_ARRIBA), _golpes_deben(ABSIDE_ARRIBA, 1.0))
+	_abside_es("y el ALTAR también", _paga_de(r, "altar"), 100.0)
+	# CON LAS MEJORAS: la fila de arriba × 3, y la vela que da una fila NO se multiplica.
+	r = _con_abside("p2_mejoras", 3.0, [["mejoras", "encendidas", true]])
+	r.mejoras.poner("lapidas")
+	r.mejoras.poner("braseros")
+	r.mejoras.poner("vela")
+	r.completa_rail("escalinata")
+	_abside_es("con LÁPIDAS y BRASEROS cogidas, arriba × 3", _golpes_de(r, ABSIDE_ARRIBA), _golpes_deben(ABSIDE_ARRIBA, 3.0))
+	_abside_es("con mejoras, el ALTAR también × 3", _paga_de(r, "altar"), 300.0)
+	_abside_es("y abajo, lo de la mejora sin multiplicar: 100, 200 y la fila 5000",
+		[_golpe_m(r, "bumper", "", BRASERO), _golpe_m(r, "bumper", "", BRASERO), _golpe_m(r, "banco", 0)], [100.0, 200.0, 5000.0])
+	r.vela = 100.0
+	_golpe_m(r, "banco", 1)
+	_abside_es("la vela de una fila son sus 12 s, no 36", r.vela, 112.0)
+
+## Caso 3: dos visitas seguidas al RELICARIO, con su cuenta y con la del SARCÓFAGO.
+func _abside_relicario() -> void:
+	for caso: Array in [[true, [7500.0, 3750.0, 5000.0]], [false, [15000.0, 7500.0, 1250.0]]]:
+		var r := _con_abside("p2_relicario", 3.0, [["piezas", "relicario_aparte", caso[0]]])
+		r.completa_rail("escalinata")
+		_abside_es("RELICARIO dos veces y el SARCÓFAGO, relicario_aparte = %s" % caso[0],
+			[_golpe_m(r, "sarcofago", 1), _golpe_m(r, "sarcofago", 1), _golpe_m(r, "sarcofago", 0)], caso[1])
+
+## Caso 4: qué lo apaga y qué no, con un aviso por cambio.
+func _abside_se_apaga() -> void:
+	for cual: String in ["sumidero_izq", "sumidero_der", "drena", "saque", "apagar_ya"]:
+		var av: Array = []
+		var r := _con_abside("p2_apaga", 3.0, [], av)
+		for vez in 2:
+			r.completa_rail("escalinata")
+		_abside_es("subir dos veces: encendido y un solo aviso", [r.abside_encendido, av], [true, [true]])
+		for vez in 2:
+			if cual.begins_with("sumidero"):
+				r.completa_rail(cual)
+			else:
+				r.call(cual)
+		_abside_es("%s lo apaga, con un solo aviso" % cual, [r.abside_encendido, av], [false, [true, false]])
+		r.completa_rail("escalinata")
+		var otra: bool = cual != "apagar_ya"
+		_abside_es("y tras %s, subir otra vez %s" % [cual, "lo enciende" if otra else "no (la noche se acabó)"],
+			[r.abside_encendido, av.size()], [otra, 3 if otra else 2])
+	# REINICIAR lo apaga SIN aviso, y la noche siguiente se enciende como la primera.
+	var av: Array = []
+	var r := _con_abside("p2_reiniciar", 3.0, [], av)
+	r.completa_rail("escalinata")
+	r.reiniciar()
+	_abside_es("reiniciar lo apaga sin avisar", [r.abside_encendido, av, r.subir_vale], [false, [true], 3.0])
+	_abside_es("y lo de arriba empieza a × 1", _golpes_de(r, ABSIDE_ARRIBA), _golpes_deben(ABSIDE_ARRIBA, 1.0))
+	r.completa_rail("escalinata")
+	_abside_es("y se vuelve a encender", [r.abside_encendido, av], [true, [true, true]])
+	# NO LO ENCIENDE: entrar en la ESCALINATA y fallarla, ni ningún otro raíl.
+	av = []
+	r = _con_abside("p2_no_apaga", 3.0, [], av)
+	r.entra_rail("escalinata", 0.3)
+	r.falla_rail("escalinata")
+	for rail in _railes:
+		if rail != "escalinata":
+			r.completa_rail(rail)
+	_abside_es("ni fallar la ESCALINATA ni los demás raíles lo encienden", [r.abside_encendido, av], [false, []])
+	# NO LO APAGAN: los demás raíles, entrar o fallar en cualquiera (también en un sumidero: hasta
+	# que no sale, sigue), los golpes, la pala, el tiempo y «en el saque».
+	r.completa_rail("escalinata")
+	for rail in _railes:
+		r.entra_rail(rail, 0.1)
+		r.falla_rail(rail)
+		if not rail.begins_with("sumidero"):
+			r.completa_rail(rail)
+	_golpes_de(r, ABSIDE_ARRIBA)
+	_golpes_de(r, ABSIDE_ABAJO)
+	r.toca_pala()
+	r.poner_en_saque(true)
+	r.avanzar(1.0)
+	r.poner_en_saque(false)
+	r.avanzar(1.0)
+	_abside_es("nada de lo demás lo apaga", [r.abside_encendido, av], [true, [true]])
+	# LA BOLA PERDIDA QUE APAGA LA VELA, y la vela que se consume sola: un solo aviso de apagado.
+	for cual: String in ["drena", "arde"]:
+		av = []
+		r = _con_abside("p2_vela", 3.0, [], av)
+		r.vela_apagada.connect(func() -> void: av.append("vela"))
+		r.completa_rail("escalinata")
+		r.vela = 1.0
+		if cual == "drena":
+			r.drena()
+		else:
+			r.avanzar(2.0)
+		_abside_es("la vela se apaga (%s): un solo aviso, detrás del de la vela" % cual, [r.terminada, r.abside_encendido, av],
+			[true, false, [true, "vela", false]])
+	# EL CUENCO va por otro camino al perder la bola: también lo apaga.
+	av = []
+	r = _con_abside("p2_cuenco", 3.0, [["mejoras", "encendidas", true], ["mejoras", "cuenco", true]], av)
+	r.mejoras.poner("cuenco")
+	r.completa_rail("escalinata")
+	r.drena()
+	_abside_es("con el CUENCO lleno, perder la bola también lo apaga (y no derrama)", [r.abside_encendido, av, r.repique], [false, [true, false], 1500.0])
+	# LA SUBIDA QUE DA EL TOQUE DEL ALBA acaba la noche: no enciende nada.
+	av = []
+	r = _con_abside("p2_alba", 3.0, [["horas", "horas_alba", 1], ["horas", "alba_termina", true]], av)
+	r.repique = 40000.0
+	_armar(r)
+	r.completa_rail("escalinata")
+	_abside_es("la ESCALINATA que toca y trae el alba no lo enciende", [r.alba, r.terminada, r.abside_encendido, av], [true, true, false, []])
+
+## Caso 5: el ALTAR que toca, encendido: su paga × 3 entra en ese toque. La GALERÍA arma (1500).
+func _abside_toca() -> void:
+	for caso: Array in [[false, 1600.0], [true, 1800.0]]:
+		var r := _con_abside("p2_toca", 3.0, [["tocan", "altar", true]])
+		var soltado: Array = []
+		r.campana_tocada.connect(func(c: String, s: float, _g: float) -> void: soltado.append([c, s]))
+		if caso[0]:
+			r.completa_rail("escalinata")
+			r.repique = 0.0
+		_armar(r)
+		r.completa_rail("altar")
+		_abside_es("el ALTAR toca, encendido = %s" % caso[0], [soltado, r.repique, r.abside_encendido], [[["altar", caso[1]]], 0.0, caso[0]])
+	# Con la primera campanada doble, el doble es de todo: también de lo × 3.
+	var av: Array = []
+	var c := _solo("doble")
+	c.append_array([["sala", "subir_vale", 3.0], ["pagan", "altar", 100.0], ["tocan", "altar", true]])
+	var r := _con_cera("p2_doble", 1, c, av)
+	r.completa_rail("escalinata")
+	r.repique = 0.0
+	_armar(r)
+	r.completa_rail("altar")
+	_abside_es("con la primera campanada doble: (1500 + 100 × 3) × 2", [r.repique_soltado, av], [3600.0, [["doble", 1800.0, 1800.0]]])
 
 # --- (18-dic, tanda 4) APAGADAS = LO DE ANTES, contra una referencia CONGELADA
 

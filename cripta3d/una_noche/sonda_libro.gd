@@ -12,7 +12,10 @@ extends SceneTree
 ##      una noche (`empezar_con`), lo que se apunta (`renglones_ini`) y dejarla (`dejar`).
 ##   4. LO QUE QUEDA: grabaciones de mentira, escritas con la grabadora de verdad en una
 ##      carpeta de paso; y que leerlas da lo mismo que sumar la noche recién jugada. Y el
-##      libro que monta `repetir.gd` para una noche grabada.
+##      libro que monta `repetir.gd` para una noche grabada. Y LO QUE DESPIERTA LA CERA de
+##      una noche a otra: noches enteras jugadas al azar por las reglas, grabadas como las
+##      graba la escena y repetidas con `repetir.gd`, sin una diferencia. Y así también las
+##      noches en que subir por la ESCALINATA enciende el ÁBSIDE (`[sala] subir_vale`).
 ##   5. `misiones.cfg`: los errores, con su texto; y el del repo (o el de `--misiones=`),
 ##      que se lee, y que cada misión suya se cumple y cabe en su renglón, con su avance.
 ##
@@ -58,6 +61,8 @@ func _init() -> void:
 	_enganche()
 	_progreso()
 	_repetir()
+	_despertares()
+	_abside()
 	_ficheros()
 	_de_verdad(real)
 	print("sonda_libro: %d comprobaciones, %d fallos" % [_n, _f])
@@ -1093,6 +1098,294 @@ func _cuanto_tarda() -> void:
 	_igual("cuarenta noches", [p["noches"], p["cera"]], [40, 40])
 	_limpiar("muchas")
 
+# ------------------------------------------- lo que despierta la cera, de noche en noche
+
+const TODO_DESPIERTO: Array[String] = ["campana", "anima", "doble", "regalo"]
+
+## Los números de estas noches: despertares encendidos, las siete mejoras, y horas y vela con
+## las que una noche al azar cumple unas cuantas horas y se apaga.
+func _nums_cera(cambios: Dictionary = {}) -> Numeros:
+	var c := {"libro.despertares": true, "horas.precio_hora_1": 400.0, "horas.animas_por_hora": 60.0,
+		"horas.subida": 2.5, "mejoras.fuelle": true, "mejoras.pabilo": true, "vela.tope": 250.0,
+		"vela.por_drenaje": 10.0}
+	c.merge(cambios, true)
+	return _nums(c)
+
+## Juega una sesión de noches al azar (semilla fija) y la graba como la graba la escena: los
+## sucesos de cada tic, «en el saque» y `avanzar`; los mismos renglones, con sus redondeos; la
+## cabecera, DESPUÉS de `empezar_con`; y lo que trae la persona, leído de las grabaciones al
+## empezar cada noche. `noches`, un número por noche: a qué segundo se deja (0, cuando se apague
+## la vela). Devuelve {ruta, noches: [{despiertos, carga, animas, cera, traia, actuan,
+## horas, acabada, gana, dice, abside, tope, crece}]}. Con `guion` ({tic: [sucesos]}) pasan esos, y no los
+## del azar. Los sucesos los pasa a las reglas `repetir.gd::_aplicar`, el mismo
+## que los repite: lo que se compara es la noche, no esa traducción (la mira la escena).
+func _juega(rep: Object, carpeta: String, sesion: String, persona: String, n: Numeros, noches: Array, semilla: int,
+		lista: String = M_RAILES + M_CAMPANAS + M_FILAS + M_HORA, guion: Dictionary = {}) -> Dictionary:
+	var r := ReglasNoche.new()
+	r.ruta_misiones = _escribe("misiones.cfg", lista)
+	r.aplicar(n)
+	var g := Telemetria.new()
+	var ahora := [0.0, ""]
+	var apunta := func(tipo: String, a: Variant = "", b: Variant = "", c: Variant = "") -> void:
+		if g.abierta():
+			g.apuntar(ahora[0], ahora[1], tipo, a, b, c)
+	r.campana_tocada.connect(func(x: String, s: float, v: float) -> void: apunta.call("n_toca", x, snappedf(s, 0.1), snappedf(v, 0.01)))
+	r.hora_cumplida.connect(func(x: int) -> void: apunta.call("n_hora", x))
+	r.amanece.connect(func() -> void: apunta.call("n_alba"))
+	r.vela_encendida.connect(func() -> void: apunta.call("n_luz"))
+	var actuan: Array = []
+	r.despertar_actua.connect(func(cual: String, e: float, v: float) -> void: actuan.append([cual, e, v]))
+	var abside: Array = []     # [a qué segundo de la noche, encendido]
+	var empezo := [0.0]
+	r.abside_cambiado.connect(func(si: bool) -> void: abside.append([snappedf(ahora[0] - empezo[0], 0.01), si]))
+	if r.libro != null:
+		r.libro.mision_cumplida.connect(func(id: String, v: String, p: String) -> void: apunta.call("n_mision", id, v, p))
+		r.libro.cera_ganada.connect(func(x: int, de: String) -> void: apunta.call("n_cera", x, de, r.libro.cera_noche))
+	var m = r.mejoras
+	m.oferta_abierta.connect(func(num: int) -> void: apunta.call("n_oferta", num,
+		"+".join(PackedStringArray(m.encendidos.keys())), "+".join(PackedStringArray(m.encendidos.values()))))
+	m.mejora_cogida.connect(func(que: String, sitio: String) -> void: apunta.call("n_mejora", que, sitio, m.ofertas_hechas))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semilla
+	var salen: Array = []
+	var t0 := 0.0
+	for k in noches.size():
+		var tope := float(noches[k])
+		ahora[0] = t0
+		ahora[1] = "noche%d" % (k + 1)
+		actuan.clear()
+		abside.clear()
+		empezo[0] = t0
+		g.volcar()
+		var trae := Progreso.de(Progreso.leer(carpeta), persona)
+		r.reiniciar()
+		r.empezar_con(trae)
+		var como := {"despiertos": r.despiertos, "carga": r.carga, "animas": r.animas, "cera": r.cera_inicio,
+			"traia": int(trae["cera"]), "tope": r.vela_tope}
+		if not g.abierta():
+			var cab := {"automatico": 0, "fisica_hz": 120, "juego": "una_noche", "huella": n.huella()}
+			cab.merge(r.cabecera(), true)
+			g.abrir(carpeta, sesion, persona, "noche", cab)
+		var st := {"saque": true}
+		apunta.call("tramo_ini", "noche", 0.0)
+		apunta.call("saque")
+		r.saque()
+		for x: Array in r.renglones_ini():
+			apunta.call(x[0], x[1], x[2], x[3])
+		var tic := 0
+		while not r.terminada and (tope <= 0.0 or tic < int(tope * 120.0)) and tic < 120 * 1800:
+			tic += 1
+			ahora[0] = t0 + tic / 120.0
+			var pasan: Array = guion.get(tic, [])
+			if guion.is_empty() and rng.randf() < 0.012:
+				pasan = [_suceso_al_azar(rng, st["saque"], r.llena_por)]
+			for fila: Array in pasan:
+				apunta.callv(fila)
+				rep._aplicar(r, [0.0, "", fila[0], str(fila[1]), str(fila[2]), str(fila[3])], st)
+			r.poner_en_saque(st["saque"])
+			r.avanzar(1.0 / 120.0)
+			if tic % 600 == 0:
+				apunta.call("n_vela", snappedf(r.vela, 0.1), snappedf(r.repique, 1.0), snappedf(r.animas, 0.1))
+		r.dejar()
+		if r.terminada:
+			apunta.call("n_fin", snappedf(r.reloj, 0.01), r.horas_cumplidas, 1 if r.alba else 0)
+		apunta.call("tramo_fin", "vela" if r.terminada else "abandono", snappedf(tic / 120.0, 0.01), 0)
+		como.merge({"actuan": actuan.duplicate(true), "abside": abside.duplicate(true), "horas": r.horas_cumplidas, "acabada": r.terminada,
+			"gana": r.libro.cera_noche if r.libro != null else 0, "crece": r.vela_crecida,
+			"dice": r.libro.renglones_fin(r.terminada)[-1] if r.libro != null else ""})
+		salen.append(como)
+		t0 = ahora[0] + 1.0
+	g.cerrar()
+	return {"ruta": g.ruta, "noches": salen}
+
+## Un suceso de la mesa, como lo apunta la escena: [tipo, a, b, c]. En el saque, salir de él.
+func _suceso_al_azar(rng: RandomNumberGenerator, en_saque: bool, llena_por: String) -> Array:
+	if en_saque:
+		return ["r_out", "lanzadera", "", ""]
+	var x := rng.randf()
+	var rail: String = ["orbita", "cometa", "estacion", "gusano", "escalinata", "altar"][rng.randi() % 6]
+	if llena_por != "" and rng.randf() < 0.6:
+		rail = llena_por
+	if x < 0.25:
+		return ["bumper", 160, 742 if rng.randf() < 0.7 else 262, ""]
+	if x < 0.32:
+		return ["diana", rng.randi() % 3, 100, 700]
+	if x < 0.36:
+		return ["banco", rng.randi() % 3, "", ""]
+	if x < 0.40:
+		return ["plat_in", rng.randi() % 2, "", ""]
+	if x < 0.50:
+		return ["toque", 300, 150, 1200]
+	if x < 0.68:
+		return ["r_in", rail, 900, "%.6f" % rng.randf_range(0.4, 1.6)]
+	if x < 0.95:
+		return ["r_out", rail, "", ""]
+	if x < 0.98:
+		return ["r_fail", rail, "", ""]
+	return ["drena", "centro", "", ""]
+
+## Repite las grabaciones de `carpeta` con los números de su cabecera, como se cruzan las de
+## verdad. 0, sin diferencias ni nada sin cruzar (si las hay, `repetir.gd` las escribe).
+func _repite(rep: Object, carpeta: String) -> int:
+	return rep._cruzar(rep._ficheros(carpeta), null, "", true)
+
+## Que en esas noches hayan actuado los dos que actúan (si no, repetirlas no probaría nada).
+func _actuaron(noches: Array) -> bool:
+	for x: Dictionary in noches:
+		var cuales: Array = (x["actuan"] as Array).map(func(a: Array) -> String: return a[0])
+		if cuales.count("doble") != 1 or not cuales.has("regalo") or not (x["actuan"] as Array).any(
+				func(a: Array) -> bool: return a[0] == "regalo" and a[1] > 0.0):
+			return false
+	return true
+
+func _despertares() -> void:
+	# (Al crearse sin órdenes dice «hace falta --cruzar…»: no es de esta sonda ni es un fallo.)
+	var rep: Object = Repetir.new()
+	# LOS CUATRO, con 25 de cera ganada: grabada y repetida, la misma noche.
+	var c := _limpiar("cera")
+	_graba(c, "20261220-010000", [[["n_libro", "a", "", 0], ["n_cera", 25, "hora", 25], FIN]])
+	var j := _juega(rep, c, "20261221-010000", "IÑAKI", _nums_cera(), [0.0], 11)
+	var x: Dictionary = j["noches"][0]
+	_igual("cera: con 25 ganada en otra noche, los cuatro", [x["despiertos"], x["carga"], x["animas"], x["cera"]],
+		[TODO_DESPIERTO, 0.5, 10.0, 25])
+	_comprobar("cera: y en esa noche actúan el doble (una vez) y los 10 s por hora, y se apaga la vela",
+		_actuaron(j["noches"]) and x["acabada"], str(x))
+	DirAccess.remove_absolute(rep._ficheros(c)[0])
+	_igual("cera: la noche con los cuatro, repetida: diferencias", _repite(rep, c), 0)
+	# LO MISMO con 25 prestada y nada propio.
+	c = _limpiar("cera")
+	j = _juega(rep, c, "20261221-010000", "IÑAKI", _nums_cera({"libro.cera_prestada": 25.0}), [0.0], 12)
+	x = j["noches"][0]
+	_igual("cera: con 25 prestada y ninguna propia, los cuatro", [x["despiertos"], x["traia"]], [TODO_DESPIERTO, 0])
+	_comprobar("cera: y también actúan", _actuaron(j["noches"]) and x["acabada"], str(x))
+	_igual("cera: la noche con la prestada, repetida: diferencias", _repite(rep, c), 0)
+	# LA VELA QUE CRECE, en dos noches seguidas de la misma sesión: 10 s por hora cumplida, que entran
+	# todos, y la segunda empieza con el tope de siempre (repetida, cada una se juega con reglas nuevas).
+	c = _limpiar("cera")
+	j = _juega(rep, c, "20261221-010000", "IÑAKI", _nums_cera({"libro.cera_prestada": 25.0}), [0.0, 0.0], 19)
+	for i in 2:
+		x = j["noches"][i]
+		var regalos: Array = (x["actuan"] as Array).filter(func(a: Array) -> bool: return a[0] == "regalo")
+		_comprobar("cera: noche %d: cada hora hace crecer la vela 10 s y entran todos" % (i + 1), int(x["horas"]) >= 1
+			and x["crece"] == 10.0 * int(x["horas"]) and regalos.all(func(a: Array) -> bool: return is_equal_approx(a[1], a[2])), str(x))
+		_igual("cera: noche %d: empieza con el tope de los números" % (i + 1), x["tope"], 250.0)
+	_igual("cera: y la cabecera lleva ese", Repetir.leer(j["ruta"])["meta"]["n.vela.tope"].to_float(), 250.0)
+	_igual("cera: las dos noches de la vela que crece, repetidas: diferencias", _repite(rep, c), 0)
+	# DOS NOCHES EN UN FICHERO: la primera, de cero; la segunda, con lo que ganó la primera. El
+	# umbral del ánima se pone en lo que ha ganado la primera: justo en él, despierta.
+	c = _limpiar("cera")
+	j = _juega(rep, c, "20261221-010000", "IÑAKI", _nums_cera(), [0.0], 13)
+	var gana: int = j["noches"][0]["gana"]
+	_comprobar("cera: la primera noche gana cera (y no despierta nada)", gana >= 2 and j["noches"][0]["despiertos"].is_empty(), str(j["noches"][0]))
+	for caso: Array in [[gana, ["campana", "anima"]], [gana + 1, ["campana"]]]:
+		c = _limpiar("cera")
+		j = _juega(rep, c, "20261221-010000", "IÑAKI", _nums_cera({"libro.despierta_anima": float(caso[0]),
+			"libro.despierta_doble": 900.0, "libro.despierta_regalo": 900.0}), [0.0, 0.0], 13)
+		_igual("cera: ganados %d, con el umbral del ánima en %d, la segunda noche despierta" % [gana, caso[0]],
+			[j["noches"][0]["gana"], j["noches"][0]["despiertos"].size(), Array(j["noches"][1]["despiertos"])], [gana, 0, caso[1]])
+		_igual("cera: esas dos noches del mismo fichero, repetidas: diferencias", _repite(rep, c), 0)
+	# OTRA PERSONA, con las mismas grabaciones delante, no hereda nada.
+	j = _juega(rep, c, "20261221-020000", "FÁTIMA", _nums_cera(), [1.0], 14)
+	_igual("cera: otra persona no hereda", [j["noches"][0]["despiertos"].size(), j["noches"][0]["carga"], j["noches"][0]["traia"]], [0, 0.0, 0])
+	# LA PRESTADA NO ES TUYA: con 20 prestada y 5 propia, lo apuntado y lo que se dice son 5.
+	c = _limpiar("cera")
+	_graba(c, "20261220-010000", [[["n_libro", "a", "", 0], ["n_cera", 5, "hora", 5], FIN]])
+	j = _juega(rep, c, "20261221-010000", "IÑAKI", _nums_cera({"libro.cera_prestada": 20.0}), [0.0], 15)
+	x = j["noches"][0]
+	var g := Repetir.leer(j["ruta"])
+	var apuntado := (g["eventos"] as Array).filter(func(ev: Array) -> bool: return ev[2] == "n_libro").map(func(ev: Array) -> String: return ev[5])
+	var ceras := (g["eventos"] as Array).filter(func(ev: Array) -> bool: return ev[2] == "n_cera").map(func(ev: Array) -> int: return int(ev[3]))
+	_igual("cera: con 20 prestada y 5 propia despierta con 25, y `n_libro` dice 5", [x["cera"], x["despiertos"], apuntado], [25, TODO_DESPIERTO, ["5"]])
+	_igual("cera: lo que suman sus `n_cera` y lo que queda después no llevan la prestada", [ceras.reduce(func(a: int, b: int) -> int: return a + b, 0),
+		Progreso.de(Progreso.leer(c), "IÑAKI")["cera"], x["dice"]], [x["gana"], 5 + int(x["gana"]),
+		"Cera de esta noche: %d. De todas tus noches: %d." % [x["gana"], 5 + int(x["gana"])]])
+	# LA NOCHE DEJADA A MEDIAS con una hora cumplida: con `dejar_cobra`, su cera despierta la
+	# campana de la siguiente; sin él, no.
+	for cobra: bool in [true, false]:
+		c = _limpiar("cera")
+		j = _juega(rep, c, "20261221-010000", "IÑAKI", _nums_cera({"libro.dejar_cobra": cobra}), [150.0, 1.0], 16)
+		var una: Dictionary = j["noches"][0]
+		_comprobar("cera: la noche dejada (dejar_cobra = %s) tenía hora y no se había apagado" % cobra,
+			int(una["horas"]) >= 1 and not una["acabada"] and int(una["gana"]) >= 1, str(una))
+		_igual("cera: tras dejarla con dejar_cobra = %s, la siguiente empieza con" % cobra,
+			[j["noches"][1]["carga"], j["noches"][1]["despiertos"].has("campana")], [0.5, true] if cobra else [0.0, false])
+		_igual("cera: y las dos, repetidas: diferencias", _repite(rep, c), 0)
+	# UNA NOCHE SIN LIBRO (su lista estaba mal) y con cera prestada: no despertó nada, y repetida
+	# tampoco, aunque quien la repita sí tenga una lista buena.
+	c = _limpiar("cera")
+	j = _juega(rep, c, "20261221-010000", "IÑAKI", _nums_cera({"libro.cera_prestada": 25.0}), [0.0], 17, "hola\n")
+	_igual("cera: sin libro no despierta nada, ni con prestada", [j["noches"][0]["despiertos"].size(), j["noches"][0]["carga"], j["noches"][0]["actuan"]], [0, 0.0, []])
+	_igual("cera: la noche sin libro, repetida: diferencias", _repite(rep, c), 0)
+	rep.free()
+
+# ------------------------------------------- el ÁBSIDE encendido, grabado y repetido
+
+## [segundo de la noche, suceso]: dos subidas por la ESCALINATA (a los 2 y a los 16,5), un
+## sumidero (a los 8) y una bola perdida (a los 19). Golpes arriba antes, durante y después, y dos
+## campanadas: por el TOBOGÁN, con lo de la primera subida dentro, y por el ALTAR, ya apagado.
+const NOCHE_DE_SUBIR := [[1.0, ["r_out", "lanzadera", "", ""]], [1.5, ["bumper", 200, 262, ""]],
+	[2.0, ["r_out", "escalinata", "", ""]], [3.0, ["bumper", 200, 262, ""]], [3.5, ["diana", 2, 100, 400]],
+	[4.0, ["banco", 2, "", ""]], [4.5, ["torno", 2, "", ""]], [5.0, ["plat_in", 1, "", ""]],
+	[6.0, ["r_in", "altar", 1200, "0.900000"]], [6.5, ["r_out", "altar", "", ""]],
+	[7.0, ["r_in", "sumidero_izq", 650, "0.100000"]], [8.0, ["r_out", "sumidero_izq", "", ""]],
+	[9.0, ["bumper", 160, 742, ""]], [9.5, ["bumper", 200, 262, ""]],
+	[10.0, ["r_in", "orbita", 1200, "1.200000"]], [10.5, ["r_out", "orbita", "", ""]], [11.0, ["r_out", "cometa", "", ""]],
+	[16.0, ["r_in", "escalinata", 1200, "0.700000"]], [16.5, ["r_out", "escalinata", "", ""]],
+	[17.0, ["bumper", 200, 262, ""]], [18.0, ["diana", 2, 100, 400]],
+	[19.0, ["drena", "centro", "", ""]], [19.1, ["saque", "", "", ""]],
+	[21.0, ["r_out", "lanzadera", "", ""]], [22.0, ["bumper", 200, 262, ""]],
+	[23.0, ["r_in", "gusano", 1200, "1.500000"]], [23.5, ["r_out", "gusano", "", ""]], [25.0, ["r_out", "altar", "", ""]]]
+
+## Las diferencias de una grabación con los números de SU cabecera, renglón a renglón. Exige que
+## la cabecera cuadre con su huella: si no, `repetir.gd` ni la cruzaría, y eso no es una diferencia.
+func _diferencias(rep: Object, ruta: String) -> PackedStringArray:
+	var g := Repetir.leer(ruta)
+	var n := Repetir.numeros_de_cabecera(g["meta"])
+	_comprobar("ábside: la grabación trae sus números y su huella", n != null and n.huella() == g["meta"].get("huella", ""), str(g["meta"].get("huella", "")))
+	var todas := PackedStringArray()
+	for tr: Dictionary in Repetir.tramos(g["eventos"]):
+		todas.append_array(rep._cruzar_tramo(rep._reglas(n, g["meta"]), n, tr, 120.0, -1.0, ruta.get_file()))
+	return todas
+
+func _abside() -> void:
+	var rep: Object = Repetir.new()
+	var guion := {}
+	for x: Array in NOCHE_DE_SUBIR:
+		guion[int(round(float(x[0]) * 120.0))] = [x[1]]
+	var con := {"libro.despertares": false, "sala.subir_vale": 3.0, "tocan.altar": true}
+	var c := _limpiar("abside")
+	var j := _juega(rep, c, "20261223-010000", "IÑAKI", _nums_cera(con), [0.0], 1, M_RAILES + M_HORA, guion)
+	var x: Dictionary = j["noches"][0]
+	_igual("ábside: dos subidas, un sumidero y una bola perdida, hasta que se apaga la vela", [x["abside"], x["acabada"]],
+		[[[2.0, true], [8.0, false], [16.5, true], [19.0, false]], true])
+	_igual("ábside: esa noche, repetida: diferencias", [_repite(rep, c), Array(_diferencias(rep, j["ruta"]))], [0, []])
+	# LA MISMA con la cabecera diciendo 1.0 (y su huella, para que se cruce): TIENE que dar otra cosa.
+	var uno := con.duplicate()
+	uno["sala.subir_vale"] = 1.0
+	var texto := PackedStringArray()
+	var cambiados := 0
+	for linea in FileAccess.get_file_as_string(j["ruta"]).split("\n"):
+		if linea.begins_with("# n.sala.subir_vale="):
+			linea = "# n.sala.subir_vale=1"
+			cambiados += 1
+		elif linea.begins_with("# huella="):
+			linea = "# huella=" + _nums_cera(uno).huella()
+			cambiados += 1
+		texto.append(linea)
+	var fa := FileAccess.open(j["ruta"], FileAccess.WRITE)
+	fa.store_string("\n".join(texto))
+	fa.close()
+	var difs := _diferencias(rep, j["ruta"])
+	_comprobar("ábside: la misma con la cabecera a 1.0 DA diferencias, y la primera campanada es una", cambiados == 2
+		and Array(difs).any(func(d: String) -> bool: return d.begins_with("toque 1: ")), "%d renglones cambiados · %s" % [cambiados, difs])
+	# UNA NOCHE AL AZAR, con las siete mejoras y todo lo que cae, encendiéndose y apagándose.
+	c = _limpiar("abside")
+	j = _juega(rep, c, "20261223-020000", "IÑAKI", _nums_cera({"sala.subir_vale": 2.5, "libro.cera_prestada": 25.0}), [0.0], 18)
+	x = j["noches"][0]
+	_comprobar("ábside: una noche al azar lo enciende varias veces y se acaba", (x["abside"] as Array).size() >= 4 and x["acabada"], str(x))
+	_igual("ábside: la noche al azar, repetida: diferencias", _repite(rep, c), 0)
+	rep.free()
+
 # =================================================================== 5. el fichero
 
 func _ficheros() -> void:
@@ -1202,7 +1495,8 @@ func _de_verdad(ruta: String) -> void:
 		print("  (numeros.gd aún no tiene [libro]: no se mira que casen)")
 		return
 	_comprobar("numeros.cfg se lee", n.leer(Numeros.RUTA_POR_DEFECTO), n.error)
-	for k: String in ["encendido", "a_la_vista", "dejar_cobra", "facil_tras", "linea"]:
+	for k: String in ["encendido", "a_la_vista", "dejar_cobra", "facil_tras", "linea", "despertares",
+			"cera_prestada", "despierta_campana", "despierta_anima", "despierta_doble", "despierta_regalo"]:
 		_comprobar("[libro] tiene «%s»" % k, n.valores.has("libro." + k))
 	var y := Libro.new()
 	y.cuantas_a_la_vista = -1

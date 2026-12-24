@@ -1,8 +1,10 @@
 @echo off
-rem Abre UNA NOCHE con TODO LO NUEVO ENCENDIDO: la misma demo de JUGAR_UNA_NOCHE.bat,
-rem pero con las siete mejoras, sus letreros y su sonido, la pausa y el final que
-rem cuentan la partida, lo que se pierde al perder la bola, y el libro (las misiones,
-rem la cera y las velas que se quedan encendidas en la sala de una noche para otra).
+rem Abre UNA NOCHE con TODO LO NUEVO ENCENDIDO (lo del 22 y lo del 23 de diciembre): la
+rem misma demo de JUGAR_UNA_NOCHE.bat, pero con las siete mejoras, sus letreros y su
+rem sonido, la pausa y el final que cuentan la partida, el libro (misiones y cera), la
+rem cera que despierta cosas, el premio por subir por la ESCALINATA, las pistas de las
+rem primeras noches y las frases corregidas.
+rem Con este acceso las pistas salen siempre, aunque ya hayas acabado tres noches.
 rem Si Godot esta en otro sitio, pon su ruta en la variable GODOT_EXE.
 rem Lo que se escriba detras se le pasa al juego, SIN poner antes los dos
 rem guiones:  JUGAR_LO_NUEVO.bat --persona=DANIEL
@@ -34,7 +36,7 @@ if not exist "%GODOT_EXE%" pause
 if not exist "%GODOT_EXE%" exit /b 1
 set "NUEVO_ORIGINAL=%~dp0numeros.cfg"
 set "NUEVO_COPIA=%TEMP%\numeros_lo_nuevo.cfg"
-set "NUEVO_LINEAS=mejoras.encendidas=true;mejoras.letrero=2;mejoras.se_nota=true;mejoras.cuenco=true;mejoras.fuelle=true;mejoras.pabilo=true;mejoras.tres_golpes=true;sonido.mejoras=true;ayuda.pausa_explica=true;fin.cuenta_mejoras=true;sala.derrame_visible=true;libro.encendido=true"
+set "NUEVO_LINEAS=mejoras.encendidas=true;mejoras.letrero=2;mejoras.se_nota=true;mejoras.cuenco=true;mejoras.fuelle=true;mejoras.pabilo=true;mejoras.tres_golpes=true;sonido.mejoras=true;ayuda.pausa_explica=true;fin.cuenta_mejoras=true;sala.derrame_visible=true;libro.encendido=true;libro.despertares=true;sala.subir_vale=3.0;ayuda.pistas_guia=true;ayuda.mas_claro=true;ayuda.pistas_noches=99"
 if exist "%NUEVO_COPIA%" del "%NUEVO_COPIA%"
 rem La copia: UTF-8 sin marca de orden de bytes (el fichero lleva tildes y comillas
 rem angulares). Cada linea de la lista se busca DENTRO DE SU APARTADO; si alguna no

@@ -66,6 +66,9 @@ var noche: Noche = null
 var numeros: Object = null
 ## s; por debajo, vela baja.
 var umbral_baja := 20.0
+## EL ÁBSIDE: 0 nada, 1 el aro en la boca de la ESCALINATA (se puede subir), 2 encendido. Lo pone la
+## escena en cada cuadro (`una_noche.gd::_que_aro`) y lo dibuja `mundo/subida.gd`.
+var abside_ver := 0
 
 ## LA LUZ: por cuánto se multiplica la exposición de base en cada estado, y lo
 ## que tarda en llegar a él. Con estos, la luminancia media de la toma baja más de
@@ -105,6 +108,7 @@ var _disco: Object = null
 var _rotulo: Object = null
 var _mejoras: Object = null
 var _velas_sala: Object = null
+var _subida: Object = null
 ## Lo que la noche llevaba derramado la última vez que se miró: la diferencia es lo
 ## que se acaba de perder (`derrame`).
 var _derramado_antes := 0.0
@@ -195,6 +199,10 @@ func montar(la_mesa: MesaCripta) -> void:
 	# ganada en toda la vida. No crea nada hasta que `poner_cera` pide alguna.
 	_cargar_modulo("velas_sala")
 	_velas_sala = modulos.get("velas_sala")
+	# El ÁBSIDE encendido y el aro de la ESCALINATA (`mundo/subida.gd`, con `[sala] subir_vale`). Se
+	# llama «subida» y no «abside» porque ese nombre ya es de la mesa grande: lo sustituiría.
+	_cargar_modulo("subida")
+	_subida = modulos.get("subida")
 	if noche != null:
 		reiniciar_noche()
 
@@ -208,6 +216,8 @@ func actualizar(delta: float) -> void:
 		_rotulo.call("actualizar", delta)
 	if _mejoras != null:
 		_mejoras.call("actualizar", delta)
+	if _subida != null:
+		_subida.call("actualizar", delta)
 	if _candelero != null:
 		_pasar_al_candelero()
 		_candelero.call("actualizar", delta)
@@ -290,6 +300,9 @@ func reiniciar_noche() -> void:
 		_disco.call("reiniciar")
 	if _mejoras != null:
 		_mejoras.call("reiniciar")
+	abside_ver = 0
+	if _subida != null:
+		_subida.call("reiniciar")
 	if _candelero != null:
 		_pasar_al_candelero()
 		_candelero.call("reiniciar")

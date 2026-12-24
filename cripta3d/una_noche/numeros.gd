@@ -76,17 +76,21 @@ const CERRADAS := {
 		"mejoras": SI_NO, "mejoras_db": NUMERO},
 	"fin": {"apagado": NUMERO, "espera": NUMERO, "cuenta_mejoras": SI_NO},
 	"ayuda": {"pistas_noches": NUMERO, "pistas_campana": SI_NO, "vela_2d": SI_NO,
-		"espera_portada": NUMERO, "mejores_de_ahora": SI_NO, "pausa_explica": SI_NO},
+		"espera_portada": NUMERO, "mejores_de_ahora": SI_NO, "pausa_explica": SI_NO,
+		"pistas_guia": SI_NO, "mas_claro": SI_NO},
 	"pantalla": {"letrero_campana": SI_NO, "segundos_vela": SI_NO},
 	"sala": {"disco": SI_NO, "bocas_arden": SI_NO, "campanilla": SI_NO,
-		"campana_grande": NUMERO, "rotulo_campana": SI_NO, "derrame_visible": SI_NO},
+		"campana_grande": NUMERO, "rotulo_campana": SI_NO, "derrame_visible": SI_NO,
+		"subir_vale": NUMERO},
 	"mejoras": {"encendidas": SI_NO, "braseros": SI_NO, "lapidas": SI_NO, "vela": SI_NO,
 		"mas_brasero": NUMERO, "tope_brasero": NUMERO, "paso_lapida": NUMERO,
 		"fila_doble": NUMERO, "vela_fila": NUMERO, "letrero": NUMERO, "se_nota": SI_NO,
 		"cuenco": SI_NO, "fuelle": SI_NO, "pabilo": SI_NO, "tres_golpes": SI_NO,
 		"fuelle_menos": NUMERO, "tercera_vale": NUMERO},
 	"libro": {"encendido": SI_NO, "a_la_vista": NUMERO, "dejar_cobra": SI_NO,
-		"facil_tras": NUMERO, "linea": SI_NO},
+		"facil_tras": NUMERO, "linea": SI_NO, "despertares": SI_NO, "cera_prestada": NUMERO,
+		"despierta_campana": NUMERO, "despierta_anima": NUMERO, "despierta_doble": NUMERO,
+		"despierta_regalo": NUMERO},
 }
 ## Las secciones de raíles y el tipo de sus valores.
 const DE_RAILES := {"carga": NUMERO, "pagan": NUMERO, "tocan": SI_NO}
@@ -121,11 +125,11 @@ const EJEMPLOS := {
 	"fin.apagado": "1.0", "fin.espera": "0.5", "fin.cuenta_mejoras": "false",
 	"ayuda.pistas_noches": "3", "ayuda.pistas_campana": "false", "ayuda.vela_2d": "false",
 	"ayuda.espera_portada": "0.0", "ayuda.mejores_de_ahora": "false",
-	"ayuda.pausa_explica": "false",
+	"ayuda.pausa_explica": "false", "ayuda.pistas_guia": "false", "ayuda.mas_claro": "false",
 	"pantalla.letrero_campana": "false", "pantalla.segundos_vela": "false",
 	"sala.disco": "true", "sala.bocas_arden": "true", "sala.campanilla": "false",
 	"sala.campana_grande": "2", "sala.rotulo_campana": "false",
-	"sala.derrame_visible": "false",
+	"sala.derrame_visible": "false", "sala.subir_vale": "1.0",
 	"mejoras.encendidas": "false", "mejoras.braseros": "true", "mejoras.lapidas": "true",
 	"mejoras.vela": "true", "mejoras.mas_brasero": "100", "mejoras.tope_brasero": "1000",
 	"mejoras.paso_lapida": "1.0", "mejoras.fila_doble": "2.0", "mejoras.vela_fila": "12.0",
@@ -134,6 +138,8 @@ const EJEMPLOS := {
 	"mejoras.fuelle_menos": "1.0", "mejoras.tercera_vale": "3.0",
 	"libro.encendido": "false", "libro.a_la_vista": "3", "libro.dejar_cobra": "true",
 	"libro.facil_tras": "2", "libro.linea": "true",
+	"libro.despertares": "false", "libro.cera_prestada": "0", "libro.despierta_campana": "1",
+	"libro.despierta_anima": "5", "libro.despierta_doble": "12", "libro.despierta_regalo": "25",
 	"carga": "1.0", "pagan": "1500", "tocan": "true",
 }
 
@@ -152,10 +158,11 @@ const NOMBRES_DE_JUEGO := {"orbita": "GALERÍA", "cometa": "TOBOGÁN", "estacion
 ##     nada y un toque son millones de horas (y con 0, una división por cero).
 ## (Y tres de las mejoras, que no cuelgan nada pero con menos no son mejora:
 ## `tope_brasero` por debajo de un brasero normal, y `fila_doble` y `tercera_vale` por
-## debajo de 1, harían valer MENOS la pieza o la campanada con la mejora que sin ella.)
+## debajo de 1, harían valer MENOS la pieza o la campanada con la mejora que sin ella. Y
+## `subir_vale` por debajo de 1 no haría nada: el ÁBSIDE no se enciende.)
 const MINIMOS := {"horas.subida": 1.0, "horas.precio_hora_1": 1.0,
 	"horas.animas_por_hora": 1.0, "mejoras.tope_brasero": 100.0, "mejoras.fila_doble": 1.0,
-	"mejoras.tercera_vale": 1.0}
+	"mejoras.tercera_vale": 1.0, "sala.subir_vale": 1.0}
 ## Mayor que cero. Con 0: `tope` deja la vela sin sitio; `carga_entradas` divide
 ## por cero al cargar.
 const POSITIVOS := ["vela.tope", "campana.carga_entradas"]
@@ -185,7 +192,10 @@ const MAXIMOS := {"vela.tope": 3600.0, "vela.encendido_solo": 3600.0, "fin.apaga
 	"ayuda.espera_portada": 5.0, "mejoras.mas_brasero": 1000.0,
 	"mejoras.tope_brasero": 10000.0, "mejoras.paso_lapida": 5.0, "mejoras.fila_doble": 5.0,
 	"mejoras.vela_fila": 60.0, "mejoras.letrero": 2.0, "mejoras.fuelle_menos": 2.0,
-	"mejoras.tercera_vale": 5.0, "libro.a_la_vista": 3.0, "sonido.mejoras_db": 12.0}
+	"mejoras.tercera_vale": 5.0, "libro.a_la_vista": 3.0, "sonido.mejoras_db": 12.0,
+	"sala.subir_vale": 5.0, "libro.cera_prestada": 1000.0, "libro.despierta_campana": 1000.0,
+	"libro.despierta_anima": 1000.0, "libro.despierta_doble": 1000.0,
+	"libro.despierta_regalo": 1000.0}
 ## Por qué no se puede pasar del máximo, cuando no se ve solo: va detrás del error.
 const POR_QUE_MAXIMO := {
 	"horas.horas_alba": "el candelero solo tiene cinco velitas de hora y la del alba",
@@ -226,7 +236,9 @@ const POR_QUE_CERO_O_DESDE := {
 const TECHO := 1000000.0
 ## Lo que tiene que ser un número entero (vale `4` y vale `4.0`), y desde cuál.
 const ENTEROS := {"horas.horas_alba": 1, "ayuda.pistas_noches": 0, "sonido.tope_rafaga": 0,
-	"sala.campana_grande": 0, "mejoras.letrero": 0, "libro.a_la_vista": 1, "libro.facil_tras": 0}
+	"sala.campana_grande": 0, "mejoras.letrero": 0, "libro.a_la_vista": 1, "libro.facil_tras": 0,
+	"libro.cera_prestada": 0, "libro.despierta_campana": 1, "libro.despierta_anima": 1,
+	"libro.despierta_doble": 1, "libro.despierta_regalo": 1}
 ## Lo que va de 0 a 1.
 const PARTES := ["campana.derrame"]
 ## Lo que puede ser negativo (son decibelios), y hasta dónde.

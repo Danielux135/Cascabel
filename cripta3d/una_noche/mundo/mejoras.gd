@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Todo son LUCES LISAS: planos sin sombrear que SUMAN luz (aditivos), sin sombra,
 ## fuera del reflejo del suelo (`CAPA_SIN_REFLEJO`) y sin colisión (la mesa es
-## lógica aparte: no ve ningún nodo). Sin letras, salvo las del punto 6. Un color por
+## lógica aparte: no ve ningún nodo). Sin letras, salvo las de los puntos 6 y 9. Un color por
 ## mejora (los de `mejoras_noche.gd::COLORES`), ninguno dorado, para que no se confunda
 ## con las bocas que arden en ascua cuando la campana está armada (y con forma de ARO,
 ## no de flecha).
@@ -35,9 +35,14 @@ extends RefCounted
 ##      (`frase_de`) en su color. Se va al cerrarse la oferta. Con 0 o 1 no se crea. Los tres
 ##      se hacen escondidos en cuanto hay mejoras (ya en la portada): hacerlos al abrirse la
 ##      primera oferta caía dentro de la campanada, con la bola en juego.
+##      Con `[ayuda] mas_claro`, dos de los tres van en otro sitio, sin amontonarse.
 ##   7. LO DE LAS CUATRO QUE SE AÑADEN (`cuenco`, `fuelle`, `tres_golpes`): va aparte, en
 ##      `mejoras_nuevas.gd`, que no se crea si esta noche no puede salir ninguna de ellas. Lo
 ##      del `pabilo` (la llama quieta) es del candelero.
+##   8. LAS FILAS QUE DAN VELA, con `[ayuda] mas_claro`: al coger la VELA, un charco lila al pie de
+##      cada una de las seis dianas de abajo (las LÁPIDAS y los ESCUDOS), `FILAS_VELA_S`. Con otra
+##      oferta abierta espera a que se cierre: parecerían un sitio más. Sin la línea no se crean.
+##   9. LA LETRA DE CADA FICHA, con `[ayuda] mas_claro`: la primera de su mejora, encima de la luz.
 ##
 ## LA FICHA LATE UN MOMENTO CUANDO SU MEJORA ACTÚA (la señal `mejora_actua`): crece y se
 ## enciende durante `PULSO_S`. Las cuatro que se añaden, siempre; las tres de antes, solo con
@@ -54,7 +59,8 @@ extends RefCounted
 ##
 ## LO QUE SE LE PREGUNTA (para las sondas): `creados()`, `contar()`,
 ## `sitios_vistos()`, `fichas_vistas()`, `huecos_vistos()`, `braseros_vistos()`,
-## `racha_vista()`, `goteron()`, `letreros_vistos()`, `letreros_creados()`.
+## `racha_vista()`, `goteron()`, `letreros_vistos()`, `letreros_creados()`,
+## `filas_vela_vistas()`, `letras_vistas()`.
 
 const Nucleo := preload("res://cripta3d/mundo_cripta.gd")
 const MejorasNoche := preload("res://cripta3d/una_noche/mejoras_noche.gd")
@@ -136,6 +142,14 @@ const LETRERO_SITIO := {
 	"catacumba": Rect2(257.0, 1032.0, 60.0, 52.0),
 	"lapidas": Rect2(136.0, 864.0, 84.0, 46.0),
 }
+## Lo mismo con `[ayuda] mas_claro`: la del CORO, más abajo y junto a su aro, y la de las LÁPIDAS, pegada
+## a ellas. Con los de arriba, esas dos se leían como una sola. (A la derecha del aro del CORO, el
+## raíl tapaba la primera letra de cada renglón.)
+const LETRERO_SITIO_CLARO := {
+	"coro": Rect2(156.0, 925.0, 66.0, 45.0),
+	"catacumba": Rect2(257.0, 1032.0, 60.0, 52.0),
+	"lapidas": Rect2(119.0, 852.0, 88.0, 44.0),
+}
 ## Los renglones que puede llevar como mucho: se queda con los que dan la letra más grande.
 const LETRERO_LINEAS := 3
 ## Lo más alta que puede ser una mayúscula (px de mesa) y lo que se estiran las letras
@@ -151,6 +165,15 @@ const LETRERO_JUNTA := 0.12
 const LETRERO_CLARO := 0.10
 const LETRERO_FUERZA := 0.85
 const LETRERO_ALTURA := 0.016
+## LAS FILAS QUE DAN VELA (`mas_claro`): lo que lucen al coger la VELA (s), desde cuándo se van
+## apagando, y lo que se apartan de la pared las de los ESCUDOS, que están pegados a ella (px de mesa).
+const FILAS_VELA_S := 6.0
+const FILAS_APAGA_S := 5.0
+const FILAS_ESCUDO := 10.0
+## LA LETRA DE LA FICHA (`mas_claro`): su cuerpo, lo que mide cada punto y su color.
+const LETRA_FICHA_CUERPO := 64
+const LETRA_FICHA_PUNTO := 0.00054
+const LETRA_FICHA_COLOR := Color(0.03, 0.02, 0.02)
 ## El marco del candelero (copiado de `candelero.gd`: el plato).
 const Y_PLATO := 0.20
 
@@ -208,13 +231,20 @@ var _got_s := -1.0
 var _no_cabe := false
 ## sitio → su letrero; vacío mientras no haga falta ninguno.
 var _letreros: Dictionary = {}
-## sitio → la frase que lleva puesta (sin partir).
+## sitio → la frase que lleva puesta (sin partir), con «|claro» detrás si va en los sitios de `mas_claro`.
 var _frases: Dictionary = {}
 var _letra: Font = null
 ## La mejora a cuya señal se está atento (la de la fila que da vela).
 var _oye: Object = null
 ## mejora → s desde que su ficha empezó a latir; sin entrada, no late.
 var _pulsos: Dictionary = {}
+## Los charcos de las filas que dan vela (vacío sin `mas_claro`), s que llevan luciendo (< 0, no
+## lucen) y si en el cuadro de antes ya se llevaba la VELA.
+var _filas_vela: Array[MeshInstance3D] = []
+var _filas_t := -1.0
+var _tenia_vela := false
+## La letra de cada ficha, en el orden de `_fichas` (vacío sin `mas_claro`).
+var _letras_ficha: Array[Label3D] = []
 ## Lo que se ve de las cuatro que se añaden (`mejoras_nuevas.gd`); null hasta que hace falta.
 var _nuevas: MejorasNuevas = null
 
@@ -238,6 +268,7 @@ func actualizar(delta: float) -> void:
 	_poner_sitios(m)
 	_poner_letreros(m)
 	_poner_huecos(m)
+	_poner_filas_vela(m, delta)
 	_poner_braseros(m)
 	_correr_pulsos(delta)
 	_poner_fichas(m)
@@ -252,6 +283,9 @@ func _estado() -> Object:
 
 func _se_nota() -> bool:
 	return _mundo.has_method("interruptor") and bool(_mundo.call("interruptor", "mejoras", "se_nota", false))
+
+func _mas_claro() -> bool:
+	return _mundo.has_method("interruptor") and bool(_mundo.call("interruptor", "ayuda", "mas_claro", false))
 
 ## Se apunta (una vez) a la señal de las filas que dan vela: la que no da NADA no cuenta
 ## en `velas_dadas`, y solo se sabe por ahí.
@@ -293,6 +327,10 @@ func _al_actuar(mejora: String, _cuanto: float) -> void:
 func noche_acabada() -> bool:
 	return _mundo != null and _mundo.get("noche") != null and bool(_mundo.noche.terminada)
 
+## La noche se ha acabado o se ha dejado: las luces de las filas no siguen detrás del cartel.
+func olvidar_filas() -> void:
+	_filas_t = -1.0
+
 ## Empieza otra noche (o se vuelve a la portada): nada de lo que estaba a medias sigue. Lo
 ## llama `mundo_noche.gd::reiniciar_noche`: `actualizar` no puede verlo solo, porque en la
 ## pausa lo que estaba a medias se queda esperando.
@@ -301,6 +339,8 @@ func reiniciar() -> void:
 	_got_t = -1.0
 	_no_cabe = false
 	_velas_vistas = -1
+	_filas_t = -1.0
+	_tenia_vela = false
 	if _nuevas != null:
 		_nuevas.olvidar()
 
@@ -478,6 +518,45 @@ func _poner_huecos(m: Object) -> void:
 		if caida:
 			_pintar(_huecos[k], MejorasNoche.color_de("lapidas"), FUERZA_HUECO)
 
+## Las seis dianas que dan vela, al coger la VELA, y solo entonces: si en ese momento hay otra oferta
+## abierta, o se abre mientras lucen, se quedan sin salir, que después parecerían de la otra mejora. En
+## la pausa el reloj no corre (`delta` es 0). Con la vela apagada no lucen, ni si las filas no dan vela.
+func _poner_filas_vela(m: Object, delta: float) -> void:
+	var tiene := bool(m.call("tiene", "vela"))
+	var se_coge := tiene and not _tenia_vela
+	_tenia_vela = tiene
+	var claro := _mas_claro()
+	if claro and _filas_vela.is_empty():
+		_crear_filas_vela()
+		# Un mundo recién hecho con la VELA ya cogida (se cambian los gráficos a mitad de noche): no se
+		# coge ahora.
+		se_coge = false
+	if se_coge and float(m.get("vela_fila")) > 0.0:
+		_filas_t = 0.0
+	if not claro or not tiene or noche_acabada() or not (m.get("encendidos") as Dictionary).is_empty():
+		_filas_t = -1.0
+	var se_ven := _filas_t >= 0.0
+	if se_ven:
+		_filas_t += delta
+		if _filas_t >= FILAS_VELA_S:
+			_filas_t = -1.0
+			se_ven = false
+	for mi in _filas_vela:
+		mi.visible = se_ven
+		if se_ven:
+			_pintar(mi, MejorasNoche.color_de("vela"), FUERZA_HUECO * (1.0 - smoothstep(FILAS_APAGA_S, FILAS_VELA_S, _filas_t)))
+
+func _crear_filas_vela() -> void:
+	var mesa: Object = _mundo.get("mesa")
+	if mesa == null:
+		return
+	for banco: int in MejorasNoche.BANCOS_VELA:
+		for c in mesa.bancos[banco]:
+			var mi := _luz("MejoraFilaVela%d" % _filas_vela.size(), Vector2.ONE * RADIO_LAPIDA * 2.0 * Nucleo.E, true, 0.0, _mundo)
+			_en_suelo(mi, c.centro() - Vector2(FILAS_ESCUDO if banco == 1 else 0.0, 0.0))
+			mi.position.y += 0.002
+			_filas_vela.append(mi)
+
 func _poner_braseros(m: Object) -> void:
 	var racha := int(m.get("racha_braseros")) if bool(m.call("tiene", "braseros")) else 0
 	_racha_vista = racha
@@ -510,6 +589,9 @@ func _poner_fichas(m: Object) -> void:
 		var otra := _luz("MejoraFicha%d" % _fichas.size(), Vector2.ONE * FICHA_TAM, false, 0.0, _mundo)
 		otra.material_override = _material(Color.WHITE, 0.0, 0.55)
 		_fichas.append(otra)
+	var claro := _mas_claro()
+	while claro and _letras_ficha.size() < _fichas.size():
+		_letras_ficha.append(_crear_letra_ficha(_letras_ficha.size()))
 	for k in _fichas.size():
 		var mi := _fichas[k]
 		var si := k < cogidas.size() and _colgar(mi, percha)
@@ -523,6 +605,27 @@ func _poner_fichas(m: Object) -> void:
 			mi.transform = Transform3D(base, sitio_ficha(k))
 			var luce := FUERZA_FICHA if mejora in LAS_DE_ANTES and not _se_nota() else FUERZA_FICHA_NUEVA
 			_pintar(mi, MejorasNoche.color_de(mejora), luce * compensa * (1.0 + PULSO_LUCE * p))
+			if k < _letras_ficha.size():
+				_letras_ficha[k].visible = claro
+				_letras_ficha[k].text = MejorasNoche.nombre_de(mejora).left(1)
+
+## La letra de la ficha k: hija suya, así que late, se cuelga y se esconde con ella.
+func _crear_letra_ficha(k: int) -> Label3D:
+	var l := Label3D.new()
+	l.name = "MejoraLetra%d" % k
+	l.font = _la_letra()
+	l.font_size = LETRA_FICHA_CUERPO
+	l.pixel_size = LETRA_FICHA_PUNTO
+	l.outline_size = 0
+	l.modulate = LETRA_FICHA_COLOR
+	l.shaded = false
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.render_priority = 1
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	l.layers = Nucleo.CAPA_SIN_REFLEJO
+	l.position.z = 0.004
+	_fichas[k].add_child(l)
+	return l
 
 ## El sitio de la ficha k, en el marco del candelero.
 static func sitio_ficha(k: int) -> Vector3:
@@ -578,6 +681,23 @@ func _poner_la_que_no_cabe(arriba: float) -> void:
 
 # ------------------------------------------------------------------ el letrero
 
+## La letra de lo que se escribe aquí.
+func _la_letra() -> Font:
+	if _letra == null:
+		var letra := SystemFont.new()
+		letra.font_names = PackedStringArray(LETRERO_LETRA)
+		letra.font_weight = 700
+		_letra = letra
+	return _letra
+
+func _sitio_letrero(sitio: String) -> Rect2:
+	return LETRERO_SITIO_CLARO[sitio] if _mas_claro() else LETRERO_SITIO[sitio]
+
+## En el centro de su sitio, a ras de suelo.
+func _colocar_letrero(l: Label3D, sitio: Rect2) -> void:
+	var c := sitio.get_center()
+	l.position = Vector3(c.x * Nucleo.E, _mundo.altura_en(c) + LETRERO_ALTURA, c.y * Nucleo.E)
+
 func _poner_letreros(m: Object) -> void:
 	var si := _mundo.has_method("numero") and float(_mundo.call("numero", "mejoras", "letrero", 0.0)) >= 1.5
 	var encendidos: Dictionary = m.get("encendidos")
@@ -593,18 +713,19 @@ func _poner_letreros(m: Object) -> void:
 			continue
 		var mejora := str(encendidos[sitio])
 		var frase := str(m.call("frase_de", mejora))
-		if str(_frases.get(sitio, "")) != frase:
-			_frases[sitio] = frase
-			_ajustar(l, frase, LETRERO_SITIO[sitio])
+		# Con `mas_claro` cambia el sitio: hay que volver a ajustarla aunque diga lo mismo.
+		var clave := frase + ("|claro" if _mas_claro() else "")
+		if str(_frases.get(sitio, "")) != clave:
+			_frases[sitio] = clave
+			var donde := _sitio_letrero(sitio)
+			_ajustar(l, frase, donde)
+			_colocar_letrero(l, donde)
 		var c := MejorasNoche.color_de(mejora).lerp(Color.WHITE, LETRERO_CLARO)
 		var f := minf(LETRERO_FUERZA * compensa, 1.0)
 		l.modulate = Color(c.r * f, c.g * f, c.b * f).linear_to_srgb()
 
 func _crear_letreros() -> void:
-	var letra := SystemFont.new()
-	letra.font_names = PackedStringArray(LETRERO_LETRA)
-	letra.font_weight = 700
-	_letra = letra
+	var letra := _la_letra()
 	for sitio: String in LETRERO_SITIO:
 		var l := Label3D.new()
 		l.name = "MejoraLetrero_" + sitio
@@ -620,8 +741,7 @@ func _crear_letreros() -> void:
 		l.layers = Nucleo.CAPA_SIN_REFLEJO
 		# Tumbado en el suelo, leyéndose desde las palas (como `rotulo.gd`).
 		l.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-		var c: Vector2 = (LETRERO_SITIO[sitio] as Rect2).get_center()
-		l.position = Vector3(c.x * Nucleo.E, _mundo.altura_en(c) + LETRERO_ALTURA, c.y * Nucleo.E)
+		_colocar_letrero(l, _sitio_letrero(sitio))
 		l.visible = false
 		_mundo.add_child(l)
 		_letreros[sitio] = l
@@ -725,6 +845,22 @@ func nodos_sitio() -> Dictionary:
 func fichas_vistas() -> Array[MeshInstance3D]:
 	var a: Array[MeshInstance3D] = []
 	for mi in _fichas:
+		if mi.is_visible_in_tree():
+			a.append(mi)
+	return a
+
+## Las letras de las fichas que se ven, en orden.
+func letras_vistas() -> Array[Label3D]:
+	var a: Array[Label3D] = []
+	for l in _letras_ficha:
+		if l.is_visible_in_tree():
+			a.append(l)
+	return a
+
+## Los charcos de las filas que dan vela que se ven.
+func filas_vela_vistas() -> Array[MeshInstance3D]:
+	var a: Array[MeshInstance3D] = []
+	for mi in _filas_vela:
 		if mi.is_visible_in_tree():
 			a.append(mi)
 	return a

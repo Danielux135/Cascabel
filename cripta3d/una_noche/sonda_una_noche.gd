@@ -99,6 +99,20 @@ extends SceneTree
 ## CUENCO GUARDA TU REPIQUE» encima del número grande, «NO SE GASTA VELA» junto a la vela (que no se mueve,
 ## no parpadea y no se pisa con los avisos), y qué es el repique, en la pausa, con otros `derrame`.
 ##
+## Y (34) LO QUE DESPIERTA LA CERA (23-dic), apagado en `BASE`: lo que dice el cartel del final y el
+## de dejar la noche (justo en el umbral, uno, varios, ninguno), la portada, el letrero de al
+## empezar, los avisos de cuando actúa, la pausa; y que nada de eso echa a lo que ya había.
+##
+## Y (35) EL ÁBSIDE ENCENDIDO (23-dic), apagado en `BASE`: cuándo hay aro en la boca de la ESCALINATA,
+## las luces de arriba, «ARRIBA VALE TRIPLE» encima del repique y su sonido, uno por subida.
+##
+## Y (33) LA GUÍA (23-dic), apagada en `BASE`: las once pistas de las primeras noches, cada una por su
+## suceso y con su texto; las que ya no son verdad cuando les toca; el reloj (7 s entre dos, la de
+## lanzar y el aviso del alba por delante); quién las ve; y que la partida es la misma con ellas.
+##
+## Y (36) MÁS CLARO (23-dic), apagado en `BASE`: lo que dicen los BRASEROS y la VELA en el letrero y en
+## la pausa, «PIERDES MEDIO REPIQUE», «LLEVAS 1 DE 3» en la misión, y que con eso la pausa más llena cabe.
+##
 ## Lo nuevo de la escena se llama con `get`, `set` y `call`: así la sonda también
 ## compila contra la escena de antes del arreglo, y sus fallos se pueden ver.
 ##
@@ -215,6 +229,8 @@ const BASE := [
 	# Las prueban los bloques (26) y (27).
 	["ayuda", "espera_portada", "0.0"], ["ayuda", "mejores_de_ahora", "false"],
 	["ayuda", "pausa_explica", "false"],
+	# Lo del 23-dic, apagado en su apartado, que es también lo de serie.
+	["ayuda", "pistas_guia", "false"], ["ayuda", "mas_claro", "false"],
 	# Los interruptores del 11-dic, AL REVÉS de numeros.cfg: la demo del 7-dic, que es lo
 	# que miran todos los bloques de esta sonda. El bloque (22) prueba los de hoy.
 	["pantalla", "letrero_campana", "true"], ["pantalla", "segundos_vela", "true"],
@@ -222,6 +238,7 @@ const BASE := [
 	# La campana grande y el rótulo (12-dic): como el 7-dic, que es también lo de serie.
 	["sala", "campana_grande", "2"], ["sala", "rotulo_campana", "false"],
 	["sala", "derrame_visible", "false"],
+	["sala", "subir_vale", "1.0"],
 	# Las mejoras (18-dic), APAGADAS: como el 7-dic, que es también lo de serie. Los demás
 	# números, a su valor de numeros.cfg (apagadas no hacen nada).
 	["mejoras", "encendidas", "false"], ["mejoras", "braseros", "true"], ["mejoras", "lapidas", "true"],
@@ -232,6 +249,9 @@ const BASE := [
 	["mejoras", "fuelle_menos", "1.0"], ["mejoras", "tercera_vale", "3.0"],
 	["libro", "encendido", "false"], ["libro", "a_la_vista", "3"], ["libro", "dejar_cobra", "true"],
 	["libro", "facil_tras", "2"], ["libro", "linea", "true"],
+	["libro", "despertares", "false"], ["libro", "cera_prestada", "0"],
+	["libro", "despierta_campana", "1"], ["libro", "despierta_anima", "5"],
+	["libro", "despierta_doble", "12"], ["libro", "despierta_regalo", "25"],
 ]
 
 var inst: UnaNoche = null
@@ -3461,7 +3481,1850 @@ func _el_libro_se_estropea(registro: String) -> void:
 	_igual31([visto, inst._que_letrero().get("nombre")], ["MISIÓN · 1 DE 3", "MISIÓN · 1 DE 3"], "lo que se dibuja va al día tras un toque")
 	await _a_la_portada()
 
+# ------------------------------------------------------- (34) lo que despierta la cera
+
+const DESPIERTA_CAMPANA := "LA CERA HA DESPERTADO: LA CAMPANA EMPIEZA MEDIO LLENA."
+const DESPIERTAN_CUATRO := "LA CERA HA DESPERTADO: LA CAMPANA EMPIEZA MEDIO LLENA; EMPIEZAS CON 1 ÁNIMA ENCENDIDA; LA PRIMERA CAMPANADA VALE DOBLE; CADA HORA CUMPLIDA DA 10 S MÁS DE VELA."
+const LETRERO_CERA := "ESTA NOCHE, POR TU CERA"
+## (34) Cuántas grabaciones con cera se han escrito (cada una con su nombre: una con el mismo
+## nombre, tamaño y segundo que la de antes no se volvería a leer).
+var _n_ceras := 0
+
+func _igual34(tiene: Variant, debe: Variant, que: String) -> void:
+	_ok(str(tiene) == str(debe), "(34) %s: se esperaba %s y salió %s" % [que, str(debe), str(tiene)])
+
+## (34) Los números de estas noches: los del libro, sin mejoras y con los despertares.
+func _cfg_cera(cambios: Dictionary = {}) -> Dictionary:
+	var c := {"mejoras.encendidas": "false", "libro.facil_tras": "0", "libro.despertares": "true"}
+	for k: String in cambios:
+		c[k] = cambios[k]
+	return _cfg_libro(c)
+
+## (34) Vacía la carpeta y deja una noche acabada de cada [persona, cera, misión cumplida («» ninguna)];
+## la última de la lista es la última que jugó. Con 0 de cera, la noche está pero no ganó nada.
+func _con_ceras(lista: Array) -> void:
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	for i in lista.size():
+		_n_ceras += 1
+		var lineas := PackedStringArray(["# cascabel-cripta-prueba 1", "# sesion=20200101-%06d" % _n_ceras,
+			"# persona=%s" % lista[i][0], "# modo=noche", "# juego=una_noche", "# automatico=0", "# n.libro.encendido=1",
+			"# n.libro.dejar_cobra=1", "t;tramo;tipo;a;b;c;campana", "0.0000;noche1;tramo_ini;noche;0;;0", "0.0000;noche1;n_libro;x;;0;0"])
+		if lista[i].size() > 2 and lista[i][2] != "":
+			lineas.append("1.0000;noche1;n_mision;%s;normal;cera:%d;0" % [lista[i][2], lista[i][1]])
+		if int(lista[i][1]) > 0:
+			lineas.append("1.0000;noche1;n_cera;%d;%s;%d;0" % [lista[i][1], "hora" if lista[i].size() < 3 else "mision", lista[i][1]])
+		lineas.append("754.0000;noche1;n_fin;754.0;2;0;0")
+		lineas.append("754.0000;noche1;tramo_fin;vela;754.0;0;0")
+		var f := FileAccess.open(_registro.path_join("20200101-%06d.csv" % _n_ceras), FileAccess.WRITE)
+		f.store_string("\n".join(lineas) + "\n")
+		f.close()
+
+## (34) Una noche de DANIEL que traía `antes` de cera y gana `gana` (puesta a mano): los párrafos del
+## libro en el cartel del final, desde el de la cera.
+func _fin_de_cera(antes: int, gana: int, cambios: Dictionary = {}) -> Array:
+	_con_ceras([["DANIEL", antes]])
+	await _noche_bien(_cfg_cera(cambios))
+	inst._reglas.libro.cera_noche = gana
+	await _fin_admitido()
+	var p := _del_libro()
+	await _a_la_portada()
+	for i in p.size():
+		if str(p[i]).begins_with("Cera de esta noche"):
+			return p.slice(i)
+	return p
+
+## (34) La campana, el ánima y lo que se ve de ellas: [carga de las reglas, de la mesa, la del disco,
+## ánimas, llamas azules del candelero].
+func _lo_puesto() -> Array:
+	return [inst._reglas.carga, inst.mesa.carga, snappedf(inst._mundo_n._disco.call("estado")["carga"], 0.01),
+		inst._reglas.animas, int(floor(6.0 * float(inst._mundo_n._candelero.get("animas")) + 1.0e-6))]
+
+func _falta_en_portada() -> String:
+	for p in _parrafos():
+		for r in p.split("\n"):
+			if r.begins_with("TE FALTA"):
+				return r
+	return ""
+
+func _la_cera_despierta() -> void:
+	var registro := _registro
+	var de_serie: String = inst._reglas.ruta_misiones
+	_registro = registro.path_join("cera")
+	DirAccess.make_dir_recursive_absolute(_registro)
+	inst._dir_registro = _registro
+	inst._reglas.ruta_misiones = _escribir_misiones(TRES_DE_CERA, "misiones.cfg")
+	await _cera_en_el_final()
+	await _cera_dejada_y_otra_noche()
+	await _cera_en_la_portada(de_serie)
+	await _cera_al_empezar()
+	await _cera_que_actua()
+	await _cera_y_no_se_gasta()
+	await _cera_sin_libro()
+	await _cera_del_invitado()
+	await _cera_en_la_pausa()
+	await _cera_peor_final()
+	# --- Todo como estaba.
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	inst._reglas.ruta_misiones = de_serie
+	_registro = registro
+	inst._dir_registro = registro
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+
+## (34) 1. El cartel del final.
+func _cera_en_el_final() -> void:
+	# [traía, gana, lo que se dice, lo que se prueba]
+	for x: Array in [
+			[0, 0, "TE FALTA 1 DE CERA PARA: LA CAMPANA MEDIO LLENA.", "sin nada, falta 1"],
+			[0, 1, DESPIERTA_CAMPANA, "la primera cera"],
+			[3, 1, "TE FALTA 1 DE CERA PARA: 1 ÁNIMA YA ENCENDIDA.", "con 4, a una del umbral"],
+			[3, 2, "LA CERA HA DESPERTADO: EMPIEZAS CON 1 ÁNIMA ENCENDIDA.", "con 5, justo en el umbral"],
+			[4, 8, "LA CERA HA DESPERTADO: EMPIEZAS CON 1 ÁNIMA ENCENDIDA; LA PRIMERA CAMPANADA VALE DOBLE.", "dos de golpe"],
+			[12, 0, "TE FALTAN 13 DE CERA PARA: 10 S MÁS DE VELA POR HORA.", "faltan varias"],
+			[24, 1, "LA CERA HA DESPERTADO: CADA HORA CUMPLIDA DA 10 S MÁS DE VELA.", "la última"],
+			[0, 25, DESPIERTAN_CUATRO, "las cuatro de golpe"],
+			[25, 3, "", "con todo despierto no se dice nada"]]:
+		var total: int = x[0] + x[1]
+		var debe := ["Cera de esta noche: %d. En total: %d.%s" % [x[1], total, CERA_QUE_ES if total < 40 else ""]]
+		if x[2] != "":
+			debe.append(x[2])
+		_igual34(await _fin_de_cera(x[0], x[1]), debe, "el cartel del final, %s (traía %d, gana %d)" % [x[3], x[0], x[1]])
+	# LA PRESTADA despierta y no es tuya: ni en «En total», ni en las velas, ni en la portada.
+	_igual34(await _fin_de_cera(5, 2, {"libro.cera_prestada": "20"}), ["Cera de esta noche: 2. En total: 7." + CERA_QUE_ES],
+		"con 20 prestada y 5 propia, «En total» no lleva la prestada, y ya no falta nada")
+	_igual34(await _fin_de_cera(0, 0, {"libro.cera_prestada": "3"}), ["Cera de esta noche: 0. En total: 0." + CERA_QUE_ES,
+		"TE FALTAN 2 DE CERA PARA: 1 ÁNIMA YA ENCENDIDA."], "con 3 prestada, lo que falta la descuenta")
+	_con_ceras([["DANIEL", 5]])
+	await _noche_bien(_cfg_cera({"libro.cera_prestada": "20"}))
+	_igual34([inst._reglas.despiertos.size(), _velas_de_la_sala(), _abc(inst._grab.ruta, "n_libro")], [4, 5, ["toques+muchas+pronto;;5"]],
+		"con 20 prestada y 5 propia: despiertan los cuatro, hay 5 velas y se apuntan 5")
+	await _a_la_portada()
+	_igual34([_hay_parrafo("DANIEL · 5 DE CERA"), _falta_en_portada()], [true, ""], "y la portada dice 5, y que no falta nada")
+	# APAGADO: ni con cera propia ni con prestada.
+	_igual34(await _fin_de_cera(4, 1, {"libro.despertares": "false", "libro.cera_prestada": "25"}), ["Cera de esta noche: 1. En total: 5." + CERA_QUE_ES],
+		"apagado, el cartel del final no dice nada de despertar")
+	# MISIONES MAL ESCRITAS: ninguna de las dos frases. Con el cartel delante y a mitad de noche.
+	for gana: int in [0, 1]:
+		_con_ceras([["DANIEL", 0]])
+		_escribir_misiones(TRES_DE_CERA, "misiones.cfg")
+		await _noche_bien(_cfg_cera())
+		inst._reglas.libro.cera_noche = gana
+		await _fin_admitido()
+		var antes := _hay_parrafo("LA CERA HA DESPERTADO") or _hay_parrafo("TE FALTA 1 DE CERA")
+		_escribir_misiones(TRES_DE_CERA + "hola\n", "misiones.cfg")
+		await _pulsar(KEY_ENTER)
+		await _cuadros(3)
+		_ok(antes and _sigue_en_el_fin() and _veces_en_cartel(MISIONES_MAL) == 1 and not _hay_parrafo("HA DESPERTADO") and not _hay_parrafo("TE FALTA 1 DE CERA")
+			and _hay_parrafo("Cera de esta noche: %d." % gana),
+			"(34) estropeadas las misiones con el cartel delante, se quita lo que despierta (gana %d): %s" % [gana, _foto_cartel()])
+		await _pasar_la_espera()
+		await _a_la_portada()
+		_ok(_falta_en_portada() == "" and inst._reglas.despiertos.is_empty(), "(34) y la portada tampoco lo dice: %s" % _foto_cartel())
+		_escribir_misiones(TRES_DE_CERA, "misiones.cfg")
+		await _noche_bien(_cfg_cera())
+		inst._reglas.libro.cera_noche = gana
+		_escribir_misiones(TRES_DE_CERA + "hola\n", "misiones.cfg")
+		await _fin_admitido()
+		_ok(_veces_en_cartel(MISIONES_MAL) == 1 and not _hay_parrafo("HA DESPERTADO") and not _hay_parrafo("TE FALTA 1 DE CERA"),
+			"(34) estropeadas a mitad de noche, el cartel del final no promete nada (gana %d): %s" % [gana, _foto_cartel()])
+		await _a_la_portada()
+	_escribir_misiones(TRES_DE_CERA, "misiones.cfg")
+	# LO QUE FALTA es siempre UN renglón, del cartel y de la portada, falte la que falte.
+	var v := inst._vista
+	var de_mas := PackedStringArray()
+	var ancho := 0.0
+	for cual: String in ReglasNoche.DESPIERTA_PARA:
+		for n in range(1, 1001):
+			var t := "%s %d DE CERA PARA: %s." % ["TE FALTA" if n == 1 else "TE FALTAN", n, ReglasNoche.DESPIERTA_PARA[cual]]
+			ancho = maxf(ancho, v._ancho(v._letra_texto, v.MED, t))
+			if v._renglones(v._letra_texto, v.MED, t, v.ANCHO_TEXTO).size() != 1:
+				de_mas.append(t)
+	_dato("(34) la frase de lo que falta, la más ancha: %.1f px de %.0f" % [ancho, v.ANCHO_TEXTO])
+	_ok(de_mas.is_empty(), "(34) lo que falta cabe siempre en un renglón: %d no, la primera %s" % [de_mas.size(), str(de_mas.slice(0, 1))])
+
+## (34) La noche dejada, con `dejar_cobra` y sin él, y OTRA NOCHE tras cruzar un umbral: jugadas.
+func _cera_dejada_y_otra_noche() -> void:
+	for cobra: bool in [true, false]:
+		_con_ceras([])
+		await _noche_bien(_cfg_cera({"libro.dejar_cobra": str(cobra)}))
+		_igual34([inst._reglas.carga, inst.mesa.carga, inst._letrero.is_empty()], [0.0, 0.0, true], "sin cera, la noche empieza como siempre")
+		await _tocar_en_escena()
+		await _tocar_en_escena()
+		await _pulsar(KEY_P)
+		await _cuadros(2)
+		await _pulsar(KEY_ESCAPE)
+		await _cuadros(2)
+		_igual34([inst._vista._titulo, _hay_parrafo("HA DESPERTADO"), _hay_parrafo("TE FALTA"), _ultimo_parrafo()],
+			["NOCHE A MEDIAS", cobra, false, DESPIERTA_CAMPANA if cobra else "Al dejarla a medias pierdes 1 de cera."],
+			"dejada con una hora y dejar_cobra = %s, el cartel" % cobra)
+		await _segundos(1.0)
+		await _a_la_portada()
+		_igual34(_falta_en_portada(), "TE FALTAN 4 DE CERA PARA: 1 ÁNIMA YA ENCENDIDA" if cobra else "TE FALTA 1 DE CERA PARA: LA CAMPANA MEDIO LLENA",
+			"y la portada (dejar_cobra = %s)" % cobra)
+		await _pulsar_y_jugar(KEY_D, 2)
+		_igual34([inst._reglas.carga, not inst._letrero.is_empty()], [0.5, true] if cobra else [0.0, false], "y la noche siguiente empieza (dejar_cobra = %s)" % cobra)
+		await _a_la_portada()
+	_con_ceras([])
+	await _noche_bien(_cfg_cera())
+	var ruta: String = inst._grab.ruta
+	await _tocar_en_escena()
+	await _tocar_en_escena()
+	_igual34([inst._reglas.libro.cera_noche, inst._reglas.despiertos.size()], [1, 0], "cruzar un umbral jugando no despierta nada esa noche")
+	_ok(await _perder_y_ver_el_cartel() and _ultimo_parrafo() == DESPIERTA_CAMPANA, "(34) la noche acabada jugando dice lo que ha despertado: %s" % _foto_cartel())
+	await _segundos(1.0)
+	await _pulsar(KEY_ENTER)
+	await _cuadros(4)
+	_igual34([_jugando(), inst._grab.ruta == ruta, _lo_puesto().slice(0, 4), inst._que_letrero().get("nombre"), " ".join(inst._que_letrero().get("renglones", []))],
+		[true, true, [0.5, 0.5, 0.5, 0.0], LETRERO_CERA, "LA CAMPANA EMPIEZA MEDIO LLENA"], "OTRA NOCHE empieza con lo que despertó la de antes")
+	await _a_la_portada()
+
+## (34) 3. La portada.
+func _cera_en_la_portada(de_serie: String) -> void:
+	var portada_antes: String = inst._ruta_portada
+	inst._ruta_portada = UnaNoche.RUTA_PORTADA
+	var alto_max: float = inst._vista.size.y - 12.0
+	var frase := "TE FALTAN 13 DE CERA PARA: 10 S MÁS DE VELA POR HORA"
+	var tres := [["INVITADO", 3], ["FÁTIMA", 7], ["DANIEL", 12]]
+	# Con las misiones de serie, las del juego: cabe, y es el último renglón del bloque del libro.
+	inst._reglas.ruta_misiones = de_serie
+	_con_ceras(tres)
+	_escribir_cfg(_cfg_libro({"libro.despertares": "true"}))
+	inst._ir_a_quien()
+	await _cuadros(3)
+	var alto := _alto_del_cartel()
+	var bloque := ""
+	for p in _parrafos():
+		if p.begins_with("DANIEL · 12 DE CERA"):
+			bloque = p
+	_dato("(34) la portada con tres récords y la frase mide %.0f px (caben %.0f): %s" % [alto, alto_max, str(_parrafos())])
+	_ok(alto <= alto_max and bloque.ends_with("\n" + frase) and _hay_parrafo("FÁTIMA · 2 HORAS") and _hay_parrafo("INVITADO · 2 HORAS"),
+		"(34) la portada con tres récords cabe con la frase: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+	_igual34(inst._vista._renglones(inst._vista._letra_texto, inst._vista.MED, bloque, inst._vista.ANCHO_TEXTO).size(), bloque.split("\n").size(),
+		"y cada renglón del bloque es uno")
+	await _capturar("c01")
+	var larga := "Y una línea larga de verdad, de las que no caben en un solo renglón del cartel de la portada y piden dos, que es lo más que se puede."
+	# Con un renglón más arriba (dos líneas de `portada.txt` que ocupan dos) ya no cabe: se va la frase, y nada
+	# más. (Las misiones largas no bastan: son los mismos renglones.)
+	_escribir_portada("Una línea.\n%s\n%s\n" % [larga, larga])
+	inst._ruta_portada = PORTADA_SONDA
+	inst._reglas.ruta_misiones = _escribir_misiones(MISIONES_LARGAS, "misiones.cfg")
+	inst._ir_a_quien()
+	await _cuadros(3)
+	var con := _parrafos().duplicate()
+	alto = _alto_del_cartel()
+	_escribir_cfg(_cfg_libro())
+	inst._ir_a_quien()
+	await _cuadros(3)
+	_dato("(34) la portada con un renglón más mide %.0f px" % alto)
+	_ok(alto <= alto_max and con == _parrafos() and con.has(larga) and not " ".join(con).contains("TE FALTA"),
+		"(34) con un renglón más la portada sale sin la frase y lo demás igual: %.0f px, %s; apagado %s" % [alto, str(con), str(_parrafos())])
+	# Y con una sola persona, que cabe, sí sale.
+	_con_ceras([["DANIEL", 12]])
+	_escribir_cfg(_cfg_libro({"libro.despertares": "true"}))
+	inst._ir_a_quien()
+	await _cuadros(3)
+	_igual34(_falta_en_portada(), frase, "con lo mismo y una sola persona cabe, y sale")
+	inst._ruta_portada = UnaNoche.RUTA_PORTADA
+	# Con un error en los números, ni la frase ni su resto.
+	_escribir_cfg(_cfg_libro({"libro.despertares": "true", "vela.inicial": "ciento"}))
+	inst._ir_a_quien()
+	await _cuadros(3)
+	_igual34([inst._error_cfg != "", inst._portada_falta, _falta_en_portada(), _alto_del_cartel() <= alto_max], [true, "", "", true], "con un error en los números la portada no la dice")
+	# Sin misiones que enseñar también se dice.
+	inst._reglas.ruta_misiones = _escribir_misiones(DOS_DE_CERA.get_slice("[muchas]", 0), "misiones.cfg")
+	_con_ceras([["DANIEL", 3, "toques"]])
+	_escribir_cfg(_cfg_cera())
+	inst._ir_a_quien()
+	await _cuadros(3)
+	_ok(_hay_parrafo("DANIEL: Ya has cumplido todas las misiones que hay.\nTE FALTAN 2 DE CERA PARA: 1 ÁNIMA YA ENCENDIDA"),
+		"(34) con todas las misiones cumplidas la portada también lo dice: %s" % str(_parrafos()))
+	# TODO DESPIERTO: la portada no dice nada, y su candelero y su disco están vacíos.
+	inst._reglas.ruta_misiones = _escribir_misiones(TRES_DE_CERA, "misiones.cfg")
+	_con_ceras([["DANIEL", 25]])
+	_escribir_cfg(_cfg_cera({"sala.disco": "true"}))
+	inst._ir_a_quien()
+	await _cuadros(20)
+	_igual34([inst._reglas.despiertos.size(), _falta_en_portada(), [inst._reglas.carga] + _lo_puesto().slice(2)], [4, "", [0.0, 0.0, 0.0, 0]],
+		"con todo despierto la portada no dice nada, y la campana y las ánimas siguen vacías")
+	await _capturar("c02")
+	# DANIEL tiene 25 y juega FÁTIMA, que no tiene nada: ni campana, ni ánima, ni letrero.
+	await _pulsar_y_jugar(KEY_F, 2)
+	await _cuadros(5)
+	_igual34([inst._persona, _lo_puesto(), inst._reglas.despiertos.size(), inst._letrero.is_empty(), int(inst._libro_lleva["cera"]), _abc(inst._grab.ruta, "carga").size()],
+		["FÁTIMA", [0.0, 0.0, 0.0, 0.0, 0], 0, true, 0, 0], "la F, con DANIEL a 25, empieza sin nada despierto")
+	await _a_la_portada()
+	inst._ruta_portada = portada_antes
+
+## (34) 4. Al empezar: el letrero, la campana y el ánima.
+func _cera_al_empezar() -> void:
+	var suenan := []
+	for x: Array in [[0, ""], [1, "LA CAMPANA EMPIEZA MEDIO LLENA"], [5, "EMPIEZAS CON 1 ÁNIMA ENCENDIDA"], [12, "LA PRIMERA CAMPANADA VALE DOBLE"],
+			[25, "CADA HORA CUMPLIDA DA 10 S MÁS DE VELA"]]:
+		_con_ceras([["DANIEL", x[0]]])
+		_escribir_cfg(_cfg_cera({"sala.disco": "true"}))
+		inst._ir_a_quien()
+		await _cuadros(3)
+		inst._son.oidos.clear()
+		await _pulsar_y_jugar(KEY_D, 2)
+		await _cuadros(10)
+		suenan.append(str(inst._son.oidos))
+		_igual34(_lo_puesto(), [0.5 if x[0] >= 1 else 0.0, 0.5 if x[0] >= 1 else 0.0, 0.5 if x[0] >= 1 else 0.0, 4.0 if x[0] >= 5 else 0.0, 1 if x[0] >= 5 else 0],
+			"con %d de cera, la campana y el ánima de salida" % x[0])
+		if x[1] == "":
+			_ok(inst._letrero.is_empty(), "(34) sin cera no hay letrero al empezar: %s" % str(inst._letrero))
+		else:
+			var r: PackedStringArray = inst._que_letrero().get("renglones", PackedStringArray())
+			_igual34([inst._que_letrero().get("nombre"), " ".join(r), r.size()], [LETRERO_CERA, x[1], 2], "con %d de cera, el letrero dice lo último" % x[0])
+			_mirar_letrero("con lo de %d de cera" % x[0])
+		if x[0] == 25:
+			_igual34([_abc(inst._grab.ruta, "carga").size(), _abc(inst._grab.ruta, "carga")[0].begins_with("0.5") if not _abc(inst._grab.ruta, "carga").is_empty() else false],
+				[1, true], "y la grabación apunta la carga una vez")
+			await _segundos(1.0)
+			await _capturar("c03")
+			await _segundos(3.4)
+			_igual34(inst._que_letrero().get("nombre"), LETRERO_CERA, "a los 4,7 s sigue")
+			await _segundos(0.6)
+			_ok(inst._letrero.is_empty() and str(inst._que_letrero().get("nombre")).begins_with("MISIÓN"), "(34) a los 5 s se va, y vuelve la misión: %s" % str(inst._que_letrero()))
+		await _a_la_portada()
+	_ok(suenan.count(suenan[0]) == suenan.size(), "(34) empezar con algo despierto no suena distinto: %s" % str(suenan))
+	# Una mejora cogida enseguida va delante; y sin la línea de la misión, el letrero también sale.
+	_con_ceras([["DANIEL", 25]])
+	await _noche_bien(_cfg_cera({"mejoras.encendidas": "true", "libro.linea": "false"}))
+	await _cuadros(5)
+	_igual34(inst._que_letrero().get("nombre"), LETRERO_CERA, "con «linea» en false el letrero de la cera sale")
+	await _tocar_en_escena()
+	_golpe_a_mano_estacion()
+	await _cuadros(2)
+	_igual34(inst._que_letrero().get("nombre"), "BRASEROS", "una mejora recién cogida sale en su lugar")
+	await _a_la_portada()
+
+## (34) 5. Los avisos de cuando actúa, sin `[mejoras] se_nota`.
+func _cera_que_actua() -> void:
+	# [repique de antes, vela puesta (-1, la que haya), lo que se lee]
+	for x: Array in [
+			[0.0, -1.0, ["CAMPANADA DOBLE", "+10 s POR TU CERA", "+1 DE CERA"], "una hora"],
+			[200.0, -1.0, ["CAMPANADA DOBLE", "+20 s POR TU CERA", "+1 DE CERA", "+2 DE CERA"], "dos horas de golpe: los cuatro"],
+			[0.0, 200.0, ["CAMPANADA DOBLE", "+10 s POR TU CERA", "+1 DE CERA"], "la vela llena: crece, y los diez entran"],
+			[0.0, 168.8, ["CAMPANADA DOBLE", "+10 s POR TU CERA", "+1 DE CERA"], "la vela casi llena: también los diez"]]:
+		_con_ceras([["DANIEL", 25]])
+		await _noche_bien(_cfg_cera())
+		await _segundos(5.2)
+		var r := inst._reglas
+		if x[1] >= 0.0:
+			if not r.encendida:
+				r._encender()
+			r.vela = x[1]
+		r.repique = x[0]
+		inst._avisos_vela.clear()
+		await _tocar_en_escena()
+		await _cuadros(2)
+		_igual34(Array(_avisos_junto_vela()), x[2], "la primera campanada con %s" % x[3])
+		_igual34([r.toques, r.repique_soltado], [1, (120.0 + x[0]) * 2.0], "y suelta el doble")
+		if x[2].size() == 4:
+			var cajas: Array[Rect2] = []
+			var mal := false
+			# Al nacer y al acabar de subir; sin «+N s» de la vela debajo, y con uno (`segundos_vela`).
+			for t: float in [0.0, 1.79]:
+				for a: Dictionary in inst._avisos_vela:
+					a["t"] = t
+				for debajo in 2:
+					cajas.clear()
+					for i in 4:
+						var c: Rect2 = inst._rect_aviso(i, debajo)
+						mal = mal or c.position.x < 0.0 or c.position.y < 1.99 or c.end.x > UnaNoche.AVISO_VELA_HASTA + 0.5 \
+							or c.intersects(_caja_candelero()) or c.intersects(inst._caja_letrero())
+						for o in cajas:
+							mal = mal or c.grow(-3.0).intersects(o.grow(-3.0))
+						cajas.append(c)
+					_dato("(34) los cuatro avisos a los %.2f s, con %d destellos debajo: %s" % [t, debajo, str(cajas)])
+			for a: Dictionary in inst._avisos_vela:
+				a["t"] = 0.0
+			_ok(not mal, "(34) los cuatro avisos no se pisan, ni pisan el candelero ni la misión, ni entran en la mesa: %s, letrero %s" % [str(cajas), str(inst._caja_letrero())])
+			_igual34([inst._cuerpo_aviso("CAMPANADA DOBLE"), inst._cuerpo_aviso("+10 s POR TU CERA")], [14, 16], "el cuerpo de los avisos")
+		await _cuadros(20)
+		await _capturar("c04_%d" % x[2].size())
+		await _segundos(1.6)
+		_ok(_avisos_junto_vela().is_empty(), "(34) y a los 1,8 s se van: %s" % str(_avisos_junto_vela()))
+		if x[3] == "una hora":
+			r.animas = 0.0
+			await _tocar_en_escena()
+			await _cuadros(2)
+			_igual34(Array(_avisos_junto_vela()), [], "la segunda campanada, sin hora, no dice nada")
+		await _a_la_portada()
+
+## (34) 5b. «NO SE GASTA VELA» nace con los cuatro avisos puestos: entero en la pantalla y encima de
+## ellos. Con un «+N s» de la vela debajo no queda sitio por encima: sale cuando se van.
+func _cera_y_no_se_gasta() -> void:
+	_con_ceras([["DANIEL", 25]])
+	await _noche_bien(_cfg_cera({"mejoras.encendidas": "true", "mejoras.se_nota": "true", "pantalla.segundos_vela": "false"}))
+	await _segundos(5.2)
+	var m = inst._reglas.mejoras
+	inst._reglas._encender()
+	for destellos: int in [0, 1]:
+		inst._avisos_vela.clear()
+		inst._vista._destellos.clear()
+		m.pabilo_guarda = false
+		inst._segundos_vela = destellos > 0
+		await _segundos(2.0)
+		for tx: String in ["CAMPANADA DOBLE", "+20 s POR TU CERA", "+1 DE CERA", "+2 DE CERA"]:
+			inst._avisar_junto_vela(tx, UnaNoche.ORO)
+		for _i in destellos:
+			inst._vista._destellos.append({"texto": "+60 s", "color": Color.WHITE, "t": 0.0})
+		m.pabilo_guarda = true
+		var visto := false
+		var con_cuatro := false
+		var mal := PackedStringArray()
+		for i in 200:
+			m.pabilo_guarda = true
+			await _cuadros(1)
+			var g: Rect2 = inst._rect_guarda()
+			if not g.has_area():
+				continue
+			visto = true
+			con_cuatro = con_cuatro or (inst._avisos_vela.size() == 4 and inst._cuantos_destellos() == destellos)
+			var pisa := g.position.y < 1.99 or g.intersects(_caja_candelero()) or g.intersects(inst._caja_letrero())
+			for k in inst._avisos_vela.size():
+				pisa = pisa or inst._rect_aviso(k, inst._cuantos_destellos()).grow(-3.0).intersects(g.grow(-3.0))
+			if pisa:
+				mal.append("%d: %s" % [i, str(g)])
+		_dato("(34) «NO SE GASTA VELA» con cuatro avisos y %d destellos: %s, con los cuatro a la vez %s" % [destellos, str(inst._rect_guarda()), con_cuatro])
+		_igual34([visto, con_cuatro, mal.size()], [true, destellos == 0, 0], "«NO SE GASTA VELA» nacido con cuatro avisos y %d destellos, en la pantalla y sin pisar: %s" % [destellos, str(mal.slice(0, 2))])
+	# Y si nace encima de uno y le llegan los demás debajo, sube con ellos hasta el borde y no más.
+	m.pabilo_guarda = false
+	await _segundos(2.0)
+	inst._avisar_junto_vela("+2 DE CERA", UnaNoche.ORO)
+	m.pabilo_guarda = true
+	await _cuadros(5)
+	var antes: Rect2 = inst._rect_guarda()
+	for tx: String in ["CAMPANADA DOBLE", "+20 s POR TU CERA", "+1 DE CERA"]:
+		inst._avisar_junto_vela(tx, UnaNoche.ORO)
+	inst._vista._destellos.append({"texto": "+60 s", "color": Color.WHITE, "t": 0.0})
+	await _cuadros(3)
+	var luego: Rect2 = inst._rect_guarda()
+	_dato("(34) «NO SE GASTA VELA» encima de uno, y le llegan tres y un destello: %s → %s" % [str(antes), str(luego)])
+	_igual34([antes.position.y > 2.0, luego.position.y < antes.position.y, luego.position.y >= 1.99], [true, true, true], "encima de uno y le llegan los demás: en la pantalla")
+	inst._segundos_vela = false
+	m.pabilo_guarda = false
+	inst._avisos_vela.clear()
+	await _a_la_portada()
+
+## (34) 5c. `despertares` sin libro no es nada: los avisos de las filas, los de siempre.
+func _cera_sin_libro() -> void:
+	var hay := []
+	for despierta: String in ["false", "true"]:
+		await _noche_bien(_cfg_cera({"libro.encendido": "false", "libro.despertares": despierta, "mejoras.encendidas": "true", "mejoras.se_nota": "true"}))
+		for _i in 4:
+			inst._al_dar_vela(12.0, 12.0)
+		var cajas := []
+		for i in inst._avisos_vela.size():
+			cajas.append(inst._rect_aviso(i, 0))
+		hay.append([inst._reglas.con_despertares, inst._reglas.libro == null, inst._avisos_vela.size(), cajas, inst._alto_avisos()])
+		await _a_la_portada()
+	_igual34([hay[0][0], hay[1][0], hay[1][1], hay[0][2]], [false, true, true, 3], "(sin libro, la línea quitada y puesta)")
+	_igual34(hay[1].slice(1), hay[0].slice(1), "despertares sin libro no cambia los avisos de las filas")
+
+## (34) 5d. Al INVITADO no se le dice que la cera es suya.
+func _cera_del_invitado() -> void:
+	_con_ceras([["INVITADO", 25]])
+	_escribir_cfg(_cfg_cera())
+	inst._ir_a_quien()
+	await _cuadros(2)
+	await _pulsar_y_jugar(KEY_O, 2)
+	await _cuadros(10)
+	_igual34([inst._persona, inst._que_letrero().get("nombre")], ["INVITADO", "ESTA NOCHE, POR LA CERA"], "el letrero del INVITADO")
+	_mirar_letrero("de la cera del INVITADO")
+	await _segundos(5.2)
+	inst._reglas.repique = 0.0
+	inst._avisos_vela.clear()
+	await _tocar_en_escena()
+	await _cuadros(2)
+	_igual34(Array(_avisos_junto_vela()), ["CAMPANADA DOBLE", "+10 s POR LA CERA", "+1 DE CERA"], "y sus avisos")
+	await _a_la_portada()
+
+## (34) 6. La pausa.
+func _cera_en_la_pausa() -> void:
+	var todos := "La cera ha despertado: la campana empieza medio llena; empiezas con 1 ánima encendida; la primera campanada vale doble; cada hora cumplida da 10 s más de vela."
+	for x: Array in [
+			[0, 0, "Te falta 1 de cera para: la campana medio llena."],
+			[0, 1, "La próxima noche: la campana empieza medio llena. Te faltan 4 de cera para: 1 ánima ya encendida."],
+			[5, 0, "La cera ha despertado: la campana empieza medio llena; empiezas con 1 ánima encendida. Te faltan 7 de cera para: la primera campanada doble."],
+			[5, 7, "La cera ha despertado: la campana empieza medio llena; empiezas con 1 ánima encendida. La próxima noche, además: la primera campanada vale doble. Te faltan 13 de cera para: 10 s más de vela por hora."],
+			[25, 2, todos]]:
+		_con_ceras([["DANIEL", x[0]]])
+		await _noche_bien(_cfg_cera({"ayuda.pausa_explica": "true"}))
+		inst._reglas.libro.cera_noche = x[1]
+		var p := await _leer_pausa()
+		_ok(p.size() > 3 and p[2] == x[2] and p[1].begins_with("Tus misiones."), "(34) la pausa con %d de cera y %d de hoy: se esperaba «%s» y salió %s" % [x[0], x[1], x[2], str(p)])
+		await _a_la_portada()
+	# Sin `pausa_explica`, ni rastro.
+	_con_ceras([["DANIEL", 5]])
+	await _noche_bien(_cfg_cera())
+	var corta := await _leer_pausa()
+	_ok(corta.size() == 2 and not " ".join(corta).contains("despertado") and not " ".join(corta).contains("Te falta"), "(34) sin pausa_explica no sale: %s" % str(corta))
+	await _a_la_portada()
+	# LO NUEVO NUNCA ECHA A LO DE SIEMPRE: con las misiones más largas y de cero a siete mejoras, cada pausa
+	# es la de la línea apagada con el párrafo de más, o la misma.
+	inst._reglas.ruta_misiones = _escribir_misiones(MISIONES_LARGAS, "misiones.cfg")
+	_con_ceras([["DANIEL", 12]])
+	await _noche_bien(_cfg_cera({"ayuda.pausa_explica": "true", "mejoras.encendidas": "true"}))
+	var m = inst._reglas.mejoras
+	var alto_max: float = inst._vista.size.y - 12.0
+	var tres := "La cera ha despertado: la campana empieza medio llena; empiezas con 1 ánima encendida; la primera campanada vale doble."
+	var salen := {"entero": 0, "sin lo siguiente": 0, "nada": 0}
+	var mal := PackedStringArray()
+	var mas_alta := 0.0
+	inst._reglas.horas_cumplidas = 6
+	for n: int in [0, 1, 2, 3, 4, 7]:
+		m.cogidas.assign(MejorasNoche.NOMBRES.keys().slice(0, n))
+		for alba: bool in [false, true]:
+			for sonando: float in [0.0, 3.0]:
+				for deja: bool in [true, false]:
+					for gana: int in [0, 13]:
+						inst._reglas.libro.dejar_cobra = deja
+						inst._reglas.libro.cera_noche = gana
+						inst._reglas.alba = alba
+						var ps: Array[PackedStringArray] = []
+						var alto := 0.0
+						for con: bool in [false, true]:
+							inst._reglas.con_despertares = con
+							inst._reglas.sonando = sonando
+							await _pulsar(KEY_P)
+							await _cuadros(1)
+							ps.append(_parrafos().duplicate())
+							alto = _alto_del_cartel()
+							await _pulsar(KEY_P)
+							await _cuadros(1)
+						var entero := tres + (" La próxima noche, además: cada hora cumplida da 10 s más de vela." if gana == 13
+							else " Te faltan 13 de cera para: 10 s más de vela por hora.")
+						var que := "nada"
+						if ps[1].size() > 2 and ps[1][2] == entero:
+							que = "entero"
+						elif ps[1].size() > 2 and ps[1][2] == tres:
+							que = "sin lo siguiente"
+						salen[que] += 1
+						var resto := ps[1].duplicate()
+						if que != "nada":
+							resto.remove_at(2)
+							mas_alta = maxf(mas_alta, alto)
+						# Si no sale (o sale sin lo siguiente), es que con ello no cabía.
+						var opciones: Array = [["ENTER", "SEGUIR"], ["ESC", "DEJAR LA NOCHE — " + _explica("ESC")]]
+						var cabia := false
+						for mas: String in ([] if que == "entero" else ([entero] if que == "sin lo siguiente" else [entero, tres])):
+							inst._reglas.sonando = sonando
+							cabia = cabia or inst._cabe("EN PAUSA", inst._pausa_parrafos(true, true, mas), opciones, "")
+						# (Con siete mejoras y sin cobrar, la de siempre tampoco cabe; en una noche se cogen cuatro.)
+						if (alto > alto_max and que != "nada") or resto != ps[0] or cabia or (que != "nada" and not (ps[1].has(REPIQUE_ES) and " ".join(ps[1]).contains("enciende la campana."))):
+							mal.append("%d mejoras, alba %s, sonando %s, dejar_cobra %s, gana %d (%s, cabía %s): %.0f px, %s; apagado %s" % [
+								n, alba, sonando, deja, gana, que, cabia, alto, str(ps[1]), str(ps[0])])
+	inst._reglas.sonando = 0.0
+	_dato("(34) la pausa con lo de la cera, en 96 casos: %s; la más alta que lo lleva, %.0f px (caben %.0f)" % [str(salen), mas_alta, alto_max])
+	_ok(mal.is_empty(), "(34) lo de la cera no echa a nada de la pausa: %d casos mal, %s" % [mal.size(), str(mal.slice(0, 2))])
+	_ok(salen["entero"] > 0 and salen["sin lo siguiente"] > 0 and salen["nada"] > 0, "(34) y se han visto los tres casos: %s" % str(salen))
+	m.cogidas.assign(MejorasNoche.NOMBRES.keys().slice(0, 2))
+	inst._reglas.libro.dejar_cobra = true
+	inst._reglas.libro.cera_noche = 0
+	inst._reglas.alba = false
+	await _leer_pausa("c05")
+	m.cogidas.clear()
+	await _a_la_portada()
+
+## (34) 2. El cartel del final más lleno: los cuatro a la vez, con las misiones más largas y nuevas; y lo
+## que se quita, y por qué orden.
+func _cera_peor_final() -> void:
+	var alto_max: float = inst._vista.size.y - 12.0
+	var otras := MISIONES_LARGAS.replace("[a]", "[d]").replace("[b]", "[e]").replace("[c]", "[f]").replace("cuantas = 14", "cuantas = 15").replace("cuantas = 12", "cuantas = 13")
+	for dejada: bool in [false, true]:
+		inst._reglas.ruta_misiones = _escribir_misiones(MISIONES_LARGAS, "misiones.cfg")
+		_con_ceras([["DANIEL", 0]])
+		await _noche_bien(_cfg_cera({"ayuda.pausa_explica": "true", "fin.cuenta_mejoras": "true", "mejoras.encendidas": "true"}))
+		var r := inst._reglas
+		r.horas_cumplidas = 12
+		r.libro.horas = 12
+		r.libro.cera_noche = 25
+		r.toques = 188
+		r.animas = r.animas_por_hora * 0.3
+		r.mejoras.cogidas.assign(["braseros", "lapidas", "cuenco", "tres_golpes"])
+		_escribir_misiones(otras, "misiones.cfg")
+		if dejada:
+			await _pulsar(KEY_P)
+			await _cuadros(2)
+			await _pulsar(KEY_ESCAPE)
+		else:
+			await _fin_admitido()
+		await _cuadros(18)
+		var que := "el de dejarla" if dejada else "el del final"
+		var alto := _alto_del_cartel()
+		_dato("(34) %s con los cuatro a la vez mide %.0f px (caben %.0f): %s" % [que, alto, alto_max, str(_parrafos())])
+		_ok(alto <= alto_max and _parrafos().has(DESPIERTAN_CUATRO) and _hay_parrafo("Cera de esta noche: 25. En total: 25."),
+			"(34) %s cabe con los cuatro nombrados: %.0f de %.0f px, %s" % [que, alto, alto_max, str(_parrafos())])
+		await _capturar("c07" if dejada else "c06")
+		if not dejada:
+			inst._error_cfg = ERROR_LARGO
+			inst._fin_con_error()
+			alto = _alto_del_cartel()
+			_dato("(34) y con un error en los números, %.0f px: %s" % [alto, str(_parrafos())])
+			_ok(alto <= alto_max and _hay_parrafo("veinte segundos") and _hay_parrafo("Cera de esta noche: 25. En total: 25.") and not _hay_parrafo("HA DESPERTADO"),
+				"(34) con el error más largo de los números también cabe, sin lo que ha despertado: %.0f de %.0f px, %s" % [alto, alto_max, str(_parrafos())])
+			inst._error_cfg = ""
+			_cera_lo_que_se_quita()
+		await _a_la_portada()
+
+## (34) Por qué orden se quita. Jugando no salen a la vez lo que ha despertado y lo que falta (o lo uno o
+## lo otro), ni tantos párrafos: aquí se ponen a mano los dos, y de cuatro de menos a doce de más. Los seis
+## carteles posibles van escritos aparte; tiene que salir el primero que quepa.
+func _cera_lo_que_se_quita() -> void:
+	var opciones := [["ENTER", "OTRA NOCHE"], ["ESC", "PORTADA"]]
+	var titulo := str(inst._fin_titulo)
+	var falta := "TE FALTAN 13 DE CERA PARA: 10 S MÁS DE VELA POR HORA."
+	inst._fin_falta = falta
+	var cera := "Cera de esta noche: 25. En total: 25."
+	var larga: String = inst._fin_proxima
+	var corta := "Hay misiones nuevas para la próxima noche."
+	var vistos := {}
+	for de_mas in range(-4, 13):
+		var base: PackedStringArray = inst._fin_parrafos_noche.slice(maxi(-de_mas, 0))
+		base.append(falta)
+		for _i in de_mas:
+			base.append("Un párrafo de más, de un renglón.")
+		var pasos: Array[PackedStringArray] = [base]
+		for cambio: Array in [[cera + CERA_QUE_ES, cera], [larga, corta], [falta, ""], [DESPIERTAN_CUATRO, "LA CERA HA DESPERTADO 4 COSAS."], ["LA CERA HA DESPERTADO 4 COSAS.", ""]]:
+			var p := PackedStringArray()
+			for t in pasos[pasos.size() - 1]:
+				if t != cambio[0]:
+					p.append(t)
+				elif cambio[1] != "":
+					p.append(cambio[1])
+			pasos.append(p)
+		var k := 0
+		while k < 5 and not inst._cabe(titulo, pasos[k], opciones, ""):
+			k += 1
+		vistos[k] = true
+		var sale: PackedStringArray = inst._fin_que_quepa(titulo, base, opciones, "")
+		_ok(sale == pasos[k], "(34) con %d párrafos de más, el cartel del final quita %d cosas, por su orden: se esperaba %s y salió %s" % [de_mas, k, str(pasos[k]), str(sale)])
+	_igual34(vistos.keys(), [0, 1, 2, 3, 4, 5], "se han visto los seis carteles, de no quitar nada a quitarlo todo")
+	inst._fin_falta = ""
+
 # -------------------------------------------------------------------- la sonda
+
+# --------------------------------------------------------- (35) el ábside encendido (23-dic)
+
+const LUCES_ARRIBA := ["AbsideLuzIncensario0", "AbsideLuzIncensario1", "AbsideLuzIncensario2", "AbsideLuzExvotos0", "AbsideLuzExvotos1",
+	"AbsideLuzExvotos2", "AbsideLuzTorno", "AbsideLuzRelicario", "AbsideLuzAltar"]
+
+func _igual35(tiene: Variant, debe: Variant, que: String) -> void:
+	_ok(str(tiene) == str(debe), "(35) %s: se esperaba %s y salió %s" % [que, str(debe), str(tiene)])
+
+## (35) Los nodos de la escena que se llaman `Abside…` (los haya creado quien los haya creado).
+func _nodos_abside() -> int:
+	return inst.find_children("Abside*", "", true, false).size()
+
+## (35) Lo que se ve del ábside ahora: [lo que pide la escena, las luces a la vista].
+func _luces_abside() -> Array:
+	return [inst._mundo_n.abside_ver, Array(inst._mundo_n.modulos["subida"].vistos())]
+
+## (35) La bola en juego, quieta, en `p` (con la física parada: ver `_el_abside_encendido`).
+func _bola_en(p: Vector2) -> void:
+	var b := inst.mesa.bolas[0]
+	b.viva = true
+	b.en_carril = false
+	b.rampa = -1
+	b.vel = Vector2.ZERO
+	b.pos = p
+	inst._noche.en_saque = false
+
+func _completa(rail: String) -> void:
+	inst._al_salir(Vector2.ZERO, int(_idx[rail]))
+
+## (35) La campana armada por la ÓRBITA, sin esperar a que calle la de antes.
+func _arma_ya() -> bool:
+	inst._reglas.sonando = 0.0
+	inst._al_entrar(int(_idx["orbita"]), 1.0)
+	_completa("orbita")
+	return inst._reglas.armada
+
+func _veces_que_suena() -> int:
+	var n := 0
+	for s in inst._son.oidos:
+		n += 1 if s == "vela_enciende" else 0
+	return n
+
+## (35) Qué parte de una caja del lienzo es del dorado de las letras, en la imagen de verdad.
+func _dorado(caja: Rect2) -> float:
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	var k := Vector2(img.get_size()) / inst._vista.size
+	var n := 0
+	var si := 0
+	for y in range(int(caja.position.y * k.y), int(caja.end.y * k.y)):
+		for x in range(int(caja.position.x * k.x), int(caja.end.x * k.x)):
+			var c := img.get_pixel(clampi(x, 0, img.get_width() - 1), clampi(y, 0, img.get_height() - 1))
+			n += 1
+			si += 1 if absf(c.r - UnaNoche.ORO.r) + absf(c.g - UnaNoche.ORO.g) + absf(c.b - UnaNoche.ORO.b) < 0.25 else 0
+	return float(si) / maxf(n, 1.0)
+
+## (35) Lo de encima del repique con el ábside encendido: el texto, en un renglón, dentro de su columna
+## y sin pisar nada.
+func _arriba_en_su_sitio(texto: String, donde: String) -> void:
+	var cajas: Array[Rect2] = inst._cajas_sobre_repique(inst._arriba_a_la_vista())
+	var s: Vector2 = inst._vista.size
+	var bien := cajas.size() == 1
+	for r in cajas:
+		bien = bien and r.position.x >= s.x - 24.0 - inst.marcador._ancho_esquina(s) - 0.5 and r.end.x <= s.x and r.position.y >= 0.0
+		for q in _cajas_del_marcador():
+			bien = bien and not r.intersects(q)
+	_igual35(inst._arriba_a_la_vista(), texto, "%s, lo que se lee" % donde)
+	_dato("(35) %s: «%s» en %s, cuerpo %s; el marcador en %s" % [donde, texto, str(cajas), str(inst._sobre_repique_a_medida(texto)[0]), str(_cajas_del_marcador())])
+	_ok(bien, "(35) %s: «%s» va en un renglón, cabe en su columna y no pisa el número ni su rótulo: %s, marcador %s" % [donde, texto, str(cajas), str(_cajas_del_marcador())])
+
+## (35) EL ÁBSIDE ENCENDIDO. Cinco noches. La física de la mesa va parada mientras se mira (la bola se
+## pone donde haga falta y los raíles se completan a mano, como en los demás bloques): la bola suelta
+## puede armar, perderse o subir sola en mitad de una cuenta.
+func _el_abside_encendido() -> void:
+	var c := {"mejoras.encendidas": "true", "horas.animas_por_hora": "100000.0", "pantalla.segundos_vela": "false", "sala.derrame_visible": "true",
+		"fin.cuenta_mejoras": "true"}
+	var abajo := Vector2(140.0, 1020.0)
+	var arriba := Vector2(128.0, 400.0)
+	var mn := inst._mundo_n
+	# --- 1: apagado (de serie). Todas las noches de esta sonda hasta aquí han sido así.
+	_igual35([(mn.modulos["abside"].get_script() as Script).resource_path, (mn.modulos["subida"].get_script() as Script).resource_path],
+		["res://cripta3d/grande/mundo/abside.gd", "res://cripta3d/una_noche/mundo/subida.gd"], "las luces de siempre del ábside siguen siendo las de la mesa grande")
+	var juega := await _noche_bien(c)
+	inst.set_physics_process(false)
+	inst._reglas._encender()
+	inst._son.oidos.clear()
+	_bola_en(abajo)
+	await _cuadros(3)
+	var pedido := [inst._que_aro()]
+	_completa("escalinata")
+	_bola_en(arriba)
+	await _cuadros(3)
+	pedido.append(inst._que_aro())
+	_igual35([juega, inst._reglas.subir_vale, pedido, inst._reglas.abside_encendido, inst._arriba_a_la_vista(), _veces_que_suena()],
+		[true, 1.0, [0, 0], false, "", 0], "con subir_vale = 1.0, ni aro, ni ábside, ni texto, ni sonido")
+	_igual35(_nodos_abside(), 0, "y en todas las noches de esta sonda no ha nacido ni un nodo suyo")
+	inst.set_physics_process(true)
+	await _a_la_portada()
+	# --- 2: a 3. Cuándo hay aro, condición a condición.
+	c["sala.subir_vale"] = "3.0"
+	juega = await _noche_bien(c)
+	var r := inst._reglas
+	var m = r.mejoras
+	inst.set_physics_process(false)
+	r._encender()
+	await _cuadros(3)
+	_igual35([juega, r.subir_vale, _en_carril(), inst._que_aro(), _luces_abside()], [true, 3.0, true, 0, [0, []]], "con la bola en el carril no hay aro")
+	_bola_en(abajo)
+	_igual35(inst._que_aro(), 1, "jugando abajo, sin oferta ni campana lista: el aro")
+	await _cuadros(2)
+	_igual35(_luces_abside(), [1, ["AbsideAro"]], "y se ve en la boca de la ESCALINATA, él solo")
+	inst._noche.en_saque = true
+	_igual35(inst._que_aro(), 0, "en el saque, aunque la bola esté abajo: nada")
+	_bola_en(arriba)
+	_igual35(inst._que_aro(), 0, "con la bola arriba sin haber subido: nada")
+	await _cuadros(2)
+	_igual35(_luces_abside(), [0, []], "ni se ve nada")
+	_bola_en(abajo)
+	var armo := _arma_ya()
+	_igual35([armo, m.encendidos.size(), inst._que_aro()], [true, 0, 0], "con la campana lista: nada")
+	_completa("cometa")
+	_igual35([r.toques, r.armada, m.encendidos.size(), inst._que_aro()], [1, false, 3, 0], "tocada, con la oferta abierta: nada")
+	_completa("estacion")
+	_igual35([r.armada, m.encendidos.size(), inst._que_aro()], [false, 0, 1], "cogida la mejora: el aro vuelve")
+	armo = _arma_ya()
+	_igual35([armo, inst._que_aro()], [true, 0], "armada otra vez: nada")
+	_completa("cometa")
+	_igual35([r.toques, m.encendidos.size(), inst._que_aro()], [2, 0, 1], "y tocada, sin oferta: el aro")
+	r.terminada = true
+	_igual35(inst._que_aro(), 0, "con la vela apagada: nada")
+	r.terminada = false
+	r.mejoras = null
+	_igual35(inst._que_aro(), 1, "sin mejoras, el aro sale igual")
+	r.mejoras = m
+	# En la pausa se queda lo que hubiera, quieto.
+	# (Antes, que la sala acabe de aclararse: la luz del aro va a la contra de la de la sala.)
+	await _segundos(2.0)
+	var aro: MeshInstance3D = inst.find_child("AbsideAro", true, false)
+	var luce := []
+	for pausa: bool in [false, true]:
+		if pausa:
+			await _pulsar(KEY_P)
+			await _cuadros(3)
+		for _i in 2:
+			luce.append((aro.material_override as ShaderMaterial).get_shader_parameter("fuerza"))
+			await _segundos(0.6)
+	_igual35([luce[0] != luce[1], inst._estado == Prueba.Estado.PAUSA, inst._que_aro(), _luces_abside(), luce[2] == luce[3]],
+		[true, true, 0, [1, ["AbsideAro"]], true], "el aro late jugando, y en la pausa sigue ahí y no late")
+	await _pulsar(KEY_P)
+	await _cuadros(3)
+	# --- Encenderlo: la luz, el sonido (uno por subida) y el texto.
+	inst._son.oidos.clear()
+	_igual35(inst._arriba_a_la_vista(), "", "sin encender no se lee nada")
+	_completa("escalinata")
+	_bola_en(arriba)
+	var agudos := 0
+	for hijo in inst._son.get_children():
+		var v := hijo as AudioStreamPlayer
+		if v != null and v.playing and v.stream != null and v.stream.resource_path.get_file().begins_with("vela_enciende") and is_equal_approx(v.pitch_scale, 1.5):
+			agudos += 1
+	_igual35([inst._que_aro(), _veces_que_suena(), agudos], [2, 1, 1], "completada la ESCALINATA: encendido, y suena una vez, más agudo")
+	await _cuadros(3)
+	_igual35(_luces_abside(), [2, LUCES_ARRIBA], "se encienden las cinco piezas y la boca del ALTAR, y el aro de abajo se va")
+	_completa("escalinata")
+	_completa("altar")
+	_igual35([inst._que_aro(), _veces_que_suena()], [2, 1], "otra subida con él encendido, y el ALTAR: ni sonido ni cambio")
+	for x: Array in [[3.0, "ARRIBA VALE TRIPLE"], [2.0, "ARRIBA VALE DOBLE"], [2.5, "ARRIBA VALE × 2,5"], [4.0, "ARRIBA VALE × 4"], [1.25, "ARRIBA VALE × 1,25"], [5.0, "ARRIBA VALE × 5"]]:
+		r.subir_vale = x[0]
+		_arriba_en_su_sitio(x[1], "con subir_vale %s" % str(x[0]))
+	r.subir_vale = 3.0
+	var caja: Rect2 = inst._cajas_sobre_repique("ARRIBA VALE TRIPLE")[0]
+	await _cuadros(3)
+	var con := await _dorado(caja)
+	await _capturar("a01")
+	_igual35(inst._sobre_repique_a_medida("ARRIBA VALE TRIPLE")[0], 14, "a su tamaño, sin encoger")
+	await _ir_a_vista("RASANTE")
+	_arriba_en_su_sitio("ARRIBA VALE TRIPLE", "con el panel plano")
+	await _ir_a_vista("SEGUIMIENTO")
+	# En la pausa se sigue leyendo (debajo del cartel), y las luces siguen.
+	await _pulsar(KEY_P)
+	await _cuadros(3)
+	_igual35([inst._arriba_a_la_vista(), _luces_abside()], ["ARRIBA VALE TRIPLE", [2, LUCES_ARRIBA]], "en la pausa, igual")
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	# Lo de la bola perdida manda en ese sitio; cuando se va, vuelve lo de arriba.
+	inst._poner_perdida("BOLA PERDIDA: SE VA LA MITAD", Color.RED)
+	await _cuadros(20)
+	_igual35([inst._arriba_a_la_vista(), _cajas_de_la_perdida().size() > 0], ["", true], "con «BOLA PERDIDA» en su sitio, lo de arriba no se lee")
+	var sin := await _dorado(caja)
+	_ok(con > 0.08 and sin < 0.01, "(35) y se ve de verdad: dorado en su caja, %.3f con el texto y %.3f con el de la bola perdida" % [con, sin])
+	await _segundos(3.0)
+	_igual35([_perdida(), inst._arriba_a_la_vista()], ["", "ARRIBA VALE TRIPLE"], "y cuando se va, vuelve")
+	# Bajar lo apaga, callado; y otra subida suena otra vez.
+	_completa("sumidero_izq")
+	_bola_en(abajo)
+	await _cuadros(3)
+	_igual35([inst._arriba_a_la_vista(), _luces_abside(), _veces_que_suena()], ["", [1, ["AbsideAro"]], 1], "al bajar por un SUMIDERO se apaga, sin sonido, y vuelve el aro")
+	_completa("escalinata")
+	_bola_en(arriba)
+	await _cuadros(2)
+	_igual35([_veces_que_suena(), inst._que_aro()], [2, 2], "otra subida: suena otra vez")
+	# Perder la bola de verdad.
+	var lee := await _perder_con(1000.0)
+	_igual35([lee, inst._arriba_a_la_vista(), _luces_abside(), _veces_que_suena()], ["BOLA PERDIDA: SE VA LA MITAD", "", [0, []], 2], "perder la bola lo apaga, y se lee lo suyo")
+	# --- Dejar la noche con él encendido: en la portada no queda nada, y otra noche empieza sin nada.
+	_completa("escalinata")
+	inst._perdida = {}
+	_igual35(inst._arriba_a_la_vista(), "ARRIBA VALE TRIPLE", "(encendido otra vez)")
+	inst.set_physics_process(true)
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	await _pulsar(KEY_ESCAPE)
+	await _cuadros(3)
+	_igual35([inst._estado == Prueba.Estado.FIN, r.abside_encendido, inst._arriba_a_la_vista(), _luces_abside()], [true, true, "", [0, []]],
+		"en el cartel corto de dejarla, donde las reglas aún no lo han apagado, no se lee ni se ve nada")
+	await _a_la_portada()
+	await _cuadros(3)
+	_igual35([inst._arriba_a_la_vista(), _luces_abside()], ["", [0, []]], "dejada la noche con él encendido, en la portada no queda nada")
+	# (Las reglas lo apagan al volver a la portada; puesto a mano, tampoco se lee.)
+	r.abside_encendido = true
+	_igual35(inst._arriba_a_la_vista(), "", "en la portada no se lee nunca")
+	r.abside_encendido = false
+	juega = await _noche_bien(c)
+	inst.set_physics_process(false)
+	await _cuadros(3)
+	_igual35([juega, r.abside_encendido, inst._arriba_a_la_vista(), _luces_abside()], [true, false, "", [0, []]], "y otra noche empieza sin él")
+	# --- 3: la vela se apaga con él encendido.
+	r._encender()
+	_completa("escalinata")
+	_bola_en(arriba)
+	await _cuadros(3)
+	_igual35(_luces_abside()[0], 2, "(encendido)")
+	inst.set_physics_process(true)
+	var cartel := await _apagar_hasta_el_cartel()
+	_igual35([cartel, inst._arriba_a_la_vista(), _luces_abside()], [true, "", [0, []]], "apagada la vela, en el final no queda ni el texto ni una luz")
+	await _a_la_portada()
+	# --- 4: la bola perdida que apaga la vela.
+	juega = await _noche_bien(c)
+	inst.set_physics_process(false)
+	r._encender()
+	_completa("escalinata")
+	_bola_en(arriba)
+	await _cuadros(3)
+	_igual35(_luces_abside()[0], 2, "(encendido)")
+	r.vela = 1.0
+	r.repique = 1000.0
+	inst._al_perder()
+	inst.set_physics_process(true)
+	cartel = false
+	for _i in 300:
+		await _cuadro()
+		if inst._estado == Prueba.Estado.FIN and inst._fin_cartel:
+			cartel = true
+			break
+	_igual35([r.terminada, cartel, inst._arriba_a_la_vista(), _perdida(), _luces_abside()], [true, true, "", "", [0, []]], "la bola perdida que apaga la vela: en el final no queda nada escrito ni una luz")
+	await _a_la_portada()
+	# --- 5: la pausa con una mejora ofrecida. Encendido el ÁBSIDE, arriba hay luces que no son las suyas.
+	c["ayuda.pausa_explica"] = "true"
+	juega = await _noche_bien(c)
+	inst.set_physics_process(false)
+	r._encender()
+	m = r.mejoras
+	var dice := []
+	for sube: bool in [false, true]:
+		if sube:
+			_completa("escalinata")
+			_bola_en(arriba)
+		else:
+			_bola_en(abajo)
+		for sitios: Dictionary in [{"coro": "braseros", "catacumba": "vela", "lapidas": "lapidas"}, {"catacumba": "vela"}]:
+			m.encendidos = sitios
+			await _pulsar(KEY_P)
+			await _cuadros(2)
+			dice.append([r.abside_encendido, _ultimo_parrafo()])
+			if sube:
+				_ok(_alto_del_cartel() <= inst._vista.size.y - 12.0, "(35) la pausa con la mejora abajo cabe: %.0f px" % _alto_del_cartel())
+				await _cuadros(15)
+				await _capturar("a02_%d" % sitios.size())
+			await _pulsar(KEY_P)
+			await _cuadros(2)
+	_igual35([juega, dice], [true, [[false, "HAY UNA MEJORA ENCENDIDA: COMPLETA UNO DE LOS SITIOS CON LUZ"], [false, "HAY UNA MEJORA ENCENDIDA: COMPLETA EL SITIO CON LUZ"],
+		[true, "HAY UNA MEJORA ENCENDIDA ABAJO: COMPLETA UNO DE LOS SITIOS CON LUZ DE COLOR"], [true, "HAY UNA MEJORA ENCENDIDA ABAJO: COMPLETA EL SITIO CON LUZ DE COLOR"]]],
+		"la pausa con una mejora ofrecida, sin el ábside y con él")
+	m.encendidos = {}
+	inst.set_physics_process(true)
+	await _a_la_portada()
+
+# ------------------------------------------------------------------ (33) la guía (23-dic)
+
+const G_OFERTA := "ELIGE UNA MEJORA CON LA BOLA: LAS OTRAS SE APAGAN"
+const G_OFERTA_UNA := "COMPLETA EL SITIO CON LUZ Y GANAS UNA MEJORA"
+const G_LISTA := "CAMPANA LISTA: ENTRA POR UNA FLECHA QUE ARDE"
+const G_HORA_LAS_DOS := "HORA CUMPLIDA: TE DA VELA Y ELIGES OTRA MEJORA"
+const G_HORA_VELA := "HORA CUMPLIDA: TE DA MÁS VELA"
+const G_HORA_OTRA := "HORA CUMPLIDA: ELIGES OTRA MEJORA"
+const G_TOQUE := "LA CAMPANA HA CAMBIADO TU REPIQUE POR VELA"
+const G_BOLA := "PERDER LA BOLA QUITA REPIQUE Y QUEMA VELA"
+const G_BOLA_CORTA := "CADA BOLA PERDIDA QUEMA VELA"
+const G_REPIQUE := "CADA GOLPE SUMA REPIQUE: EL NÚMERO GRANDE"
+const G_REPIQUE_PLANA := "CADA GOLPE SUMA REPIQUE"
+const G_CARGA := "LOS RAÍLES LLENAN LA CAMPANA: EL CÍRCULO DEL SUELO"
+const G_CARGA_SIN_DISCO := "LOS RAÍLES CARGAN LA CAMPANA"
+const G_ANIMAS := "6 LLAMAS AZULES (ÁNIMAS) CUMPLEN UNA HORA"
+const G_ANIMAS_PLANA := "CON 6 ÁNIMAS CUMPLES UNA HORA"
+const G_OTRA := "COMPLETA UN SITIO CON LUZ Y TE LLEVAS SU MEJORA"
+const G_TRIPLE := "ARRIBA VALE TRIPLE SI SUBES POR LA ESCALINATA"
+const G_CERA := "CADA HORA DA CERA, QUE SE QUEDA PARA SIEMPRE"
+const G_CERA_AYUDA := "LA CERA QUE GANAS AYUDA EN LA PRÓXIMA NOCHE"
+const G_CERA_CORTA := "CADA HORA CUMPLIDA TE DA CERA"
+const LETRAS_GUIA := 51
+const NAVE33 := Vector2(140.0, 1020.0)
+const ABSIDE33 := Vector2(128.0, 400.0)
+
+func _igual33(tiene: Variant, debe: Variant, que: String) -> void:
+	_ok(str(tiene) == str(debe), "(33) %s: se esperaba %s y salió %s" % [que, str(debe), str(tiene)])
+
+## (33) Los números de estas noches: la guía encendida, el disco y las flechas (que `BASE` apaga), un
+## golpe que suma y los raíles sin paga (el repique de cada toque se pone a mano). Una hora son 60 s
+## de vela a 10 de repique: 100 de repique encienden una llama y 600 la cumplen entera.
+func _cfg_guia(cambios: Dictionary = {}) -> Dictionary:
+	var c := {"ayuda.pistas_guia": "true", "mejoras.encendidas": "true", "sala.disco": "true", "sala.bocas_arden": "true",
+		"horas.animas_por_hora": "60.0", "horas.horas_alba": "6", "piezas.bumper": "100", "pagan.orbita": "0",
+		"pagan.cometa": "0", "pagan.estacion": "0", "pantalla.segundos_vela": "false"}
+	for k: String in cambios:
+		c[k] = cambios[k]
+	return c
+
+## (33) Una noche con esos números, con la física parada y la bola quieta abajo, y la vela encendida a 50.
+func _noche_guiada(cambios: Dictionary = {}) -> bool:
+	inst.set_physics_process(true)
+	await _a_la_portada()
+	var juega := await _noche_bien(_cfg_guia(cambios))
+	inst.set_physics_process(false)
+	inst._reglas._encender()
+	inst._reglas.vela = 50.0
+	_bola_en(NAVE33)
+	return juega
+
+func _brasero() -> void:
+	inst._golpe("bumper", "", Vector2(140.0, 900.0))
+
+## (33) Arma la campana y la toca con `repique` (por el COMETA, o por `rail`).
+func _toque_de(repique: float, rail: String = "cometa") -> void:
+	_arma_ya()
+	inst._reglas.repique = repique
+	_completa(rail)
+
+## (33) Como si nada se hubiera pedido ni dicho.
+func _guia_en_blanco() -> void:
+	inst._guia_cola.clear()
+	inst._guia_dadas.clear()
+	inst._guia_oferta_t = 0.0
+	inst._pistas_cola.clear()
+
+## (33) Lo que va saliendo, turno a turno, hasta que no sale nada: cada turno se da por cumplido el aire.
+func _salen() -> Array:
+	var salen := []
+	for _i in 8:
+		inst.marcador.avisar("", Color.WHITE)
+		inst._t_pista = 99.0
+		await _cuadros(2)
+		if inst.marcador._aviso_texto == "":
+			break
+		salen.append(inst.marcador._aviso_texto)
+	return salen
+
+## (33) Lo que sale en `s` segundos, con el reloj de verdad: [texto, segundo].
+func _cuando_salen(s: float) -> Array:
+	var salen := []
+	var n := _avisos.size()
+	var f0 := _cuadro_n
+	for _i in int(ceil(s * FPS)):
+		await _cuadro()
+		while n < _avisos.size():
+			salen.append([_avisos[n], snappedf(float(_cuadro_n - f0) / FPS, 0.1)])
+			n += 1
+	return salen
+
+func _como_empieza() -> Array:
+	return [inst._guia_dadas, inst._guia_cola, inst._guia_oferta_t, inst._guia_subio, inst._guia_hora_vela, inst._guia_ahora + inst._guia_dice]
+
+## (33) LA GUÍA DE LAS PRIMERAS NOCHES. En su carpeta de grabaciones (las pistas dependen de cuántas
+## noches ha acabado cada uno). La física va parada, como en (35): los golpes, los raíles y la bola se
+## ponen a mano; el reloj de las pistas, que corre en `_process`, es el de verdad.
+func _la_guia() -> void:
+	var registro := _registro
+	var de_serie: String = inst._reglas.ruta_misiones
+	_registro = registro.path_join("guia")
+	DirAccess.make_dir_recursive_absolute(_registro)
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	inst._dir_registro = _registro
+	inst._reglas.ruta_misiones = _escribir_misiones(TRES_DE_CERA, "misiones.cfg")
+	await _guia_apagada_y_filtro()
+	await _guia_una_a_una()
+	await _guia_que_ya_no_es_verdad()
+	await _guia_se_quita()
+	await _guia_de_la_hora()
+	await _guia_de_la_cera()
+	await _guia_reloj()
+	await _guia_bola_arriba()
+	await _guia_letras()
+	await _guia_otra_noche()
+	await _guia_no_toca_la_partida()
+	await _guia_quien_la_ve()
+	# --- Todo como estaba.
+	inst.set_physics_process(true)
+	await _a_la_portada()
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	inst._reglas.ruta_misiones = de_serie
+	_registro = registro
+	inst._dir_registro = registro
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+
+## (33) 1 y 2. Apagada no se pide nada y las de siempre entran como hoy; encendida, de las siete solo
+## entran la de lanzar y el aviso del alba, diga lo que diga `pistas_campana`.
+func _guia_apagada_y_filtro() -> void:
+	for guia: bool in [false, true]:
+		for campana: bool in [true, false]:
+			var donde := "con pistas_guia = %s y pistas_campana = %s" % [guia, campana]
+			var juega := await _noche_guiada({"ayuda.pistas_guia": str(guia), "ayuda.pistas_campana": str(campana)})
+			_brasero()
+			_toque_de(100.0)
+			_toque_de(100.0)
+			inst._al_perder()
+			var pide: Array = inst._guia_cola.keys()
+			pide.sort()
+			var viejas: Array = inst._pistas_dadas.keys()
+			viejas.sort()
+			var debe := [P_ANIMA, P_TOQUE, UnaNoche.PISTA_ARMADA, G_BOLA_CORTA, G_CARGA_SIN_DISCO]
+			debe.sort()
+			_igual33([juega, inst._con_pistas, pide, inst._guia_dadas.size(), viejas],
+				[true, true, ["bola", "carga", "lista", "oferta", "repique", "toque"] if guia else [], 0, debe if campana and not guia else []],
+				"%s: un golpe, dos toques y una bola perdida" % donde)
+			if not guia:
+				var salen := await _salen()
+				_igual33([inst._guia_dadas, inst._guia_cola, salen.size()], [{}, {}, 4 if campana else 0], "%s, sale lo de siempre y de la guía nada" % donde)
+			inst._pistas_dadas.clear()
+			inst._pistas_cola.clear()
+			for tx: String in [UnaNoche.PISTA_CARGA, UnaNoche.PISTA_ARMADA, UnaNoche.PISTA_TOQUE, UnaNoche.PISTA_BOLA, UnaNoche.PISTA_ANIMA, P_LANZAR]:
+				inst._pista(tx)
+			inst._pista(UnaNoche.AVISO_ALBA, true)
+			_igual33(inst._pistas_dadas.size() if campana and not guia else inst._pistas_dadas.keys(), 7 if campana and not guia else [P_LANZAR, P_ALBA],
+				"%s, de las siete de siempre entran" % donde)
+			inst._quitar_pistas()
+
+## (33) 3. Una a una, cada una por su suceso, con el texto entero y una sola vez aunque se repita.
+func _guia_una_a_una() -> void:
+	var juega := await _noche_guiada({"sala.subir_vale": "3.0"})
+	var m = inst._reglas.mejoras
+	_igual33([juega, _como_empieza()], [true, [{}, {}, 0.0, false, false, ""]], "la noche empieza sin nada dicho ni pedido")
+	_brasero()
+	_igual33(await _salen(), [G_REPIQUE], "el primer golpe")
+	_brasero()
+	inst._reglas.sonando = 0.0
+	inst._al_entrar(int(_idx["orbita"]), 1.0)
+	_igual33(await _salen(), [G_CARGA], "la primera entrada a un raíl, y otro golpe")
+	_completa("orbita")
+	_igual33([inst._reglas.armada, await _salen()], [true, [G_LISTA]], "la campana lista")
+	inst._reglas.repique = 100.0
+	_completa("cometa")
+	_igual33([inst._reglas.toques, m.encendidos.size(), inst._animas_que_faltan(), await _salen()], [1, 3, 5, [G_OFERTA]],
+		"la primera campanada, que además enciende un ánima: solo la oferta")
+	inst._guia_oferta_t = 14.5
+	await _cuadros(20)
+	_igual33(await _salen(), [], "la oferta otra vez, no antes de los 15 s")
+	await _cuadros(20)
+	_igual33(inst.marcador._aviso_texto, G_OTRA, "a los 15 s sin coger ninguna")
+	_completa("estacion")
+	_igual33([m.cogidas.size(), await _salen()], [1, []], "al coger la mejora, nada")
+	_toque_de(100.0)
+	_igual33(await _salen(), [G_TOQUE], "la segunda campanada: la del toque")
+	_toque_de(100.0)
+	_igual33(await _salen(), [G_ANIMAS], "la tercera: las llamas azules")
+	_toque_de(100.0)
+	_igual33(await _salen(), [G_TRIPLE], "la cuarta: la ESCALINATA")
+	_toque_de(200.0)
+	_igual33([inst._reglas.horas_cumplidas, m.encendidos.size(), await _salen()], [1, 2, [G_HORA_LAS_DOS]], "la que cumple la hora, con otra mejora encendida")
+	inst._reglas.repique = 100.0
+	inst._al_perder()
+	_bola_en(NAVE33)
+	_igual33(await _salen(), [G_BOLA], "la bola perdida")
+	# Otra vez todo: no vuelve ninguna.
+	_brasero()
+	_completa("gusano")
+	_toque_de(100.0)
+	_toque_de(600.0)
+	inst._al_perder()
+	_bola_en(NAVE33)
+	_completa("escalinata")
+	var dadas: Array = inst._guia_dadas.keys()
+	dadas.sort()
+	_igual33([inst._guia_cola, await _salen(), dadas], [{}, [], ["animas", "bola", "carga", "escalinata", "hora", "lista", "oferta", "oferta_otra", "repique", "toque"]],
+		"y repetido todo, ninguna sale otra vez")
+	await _capturar("g01")
+	# --- Sin mejoras: ni oferta, ni «otra mejora», y todo una campanada antes. Sin disco ni flechas.
+	juega = await _noche_guiada({"mejoras.encendidas": "false", "sala.disco": "false", "sala.bocas_arden": "false", "sala.subir_vale": "2.0"})
+	inst._al_entrar(int(_idx["orbita"]), 1.0)
+	_igual33([juega, inst._reglas.mejoras == null, await _salen()], [true, true, [G_CARGA_SIN_DISCO]], "sin disco, la carga")
+	_completa("orbita")
+	_igual33(await _salen(), [P_ARMADA_ESCENA], "sin flechas que ardan, la de armada de siempre")
+	inst._reglas.repique = 100.0
+	_completa("cometa")
+	_igual33(await _salen(), [G_TOQUE], "sin mejoras, la del toque sale en la primera")
+	_toque_de(100.0)
+	_igual33(await _salen(), [G_ANIMAS], "las ánimas, en la segunda")
+	_toque_de(100.0)
+	_igual33(await _salen(), ["ARRIBA VALE DOBLE SI SUBES POR LA ESCALINATA"], "y la ESCALINATA, en la tercera")
+	_toque_de(400.0)
+	_igual33([inst._reglas.horas_cumplidas, await _salen()], [1, [G_HORA_VELA]], "la hora, sin mejoras: solo vela")
+	# Un toque sin repique no da vela: la del toque no se pide (sería mentira).
+	_guia_en_blanco()
+	_toque_de(0.0)
+	_igual33(inst._guia_cola.has("toque"), false, "un toque sin repique no pide la del toque")
+	# `[sala] subir_vale` a 1: de la ESCALINATA no se habla.
+	juega = await _noche_guiada({"mejoras.encendidas": "false"})
+	for _i in 4:
+		_toque_de(50.0)
+	_igual33([juega, inst._reglas.toques, inst._guia_cola.has("escalinata")], [true, 4, false], "con subir_vale = 1.0, la de la ESCALINATA no se pide")
+
+## (33) 4. Las que ya no son verdad cuando les toca: no salen, y su suceso las puede volver a pedir.
+func _guia_que_ya_no_es_verdad() -> void:
+	await _noche_guiada({"sala.subir_vale": "3.0"})
+	var r := inst._reglas
+	var m = r.mejoras
+	_arma_ya()
+	_igual33([inst._guia_cola.has("carga"), inst._guia_cola.has("lista")], [true, true], "(armada de golpe: se piden las dos)")
+	r.repique = 100.0
+	_completa("cometa")
+	_completa("estacion")
+	_igual33([m.cogidas.size(), r.armada, inst._guia_cola.has("oferta"), inst._guia_cola.has("lista")], [1, false, true, true], "(tocada y cogida antes de su turno)")
+	_igual33([await _salen(), inst._guia_dadas.keys()], [[G_CARGA], ["carga"]], "la campana ya tocada y la mejora ya cogida: ni «CAMPANA LISTA» ni la oferta")
+	_guia_en_blanco()
+	_arma_ya()
+	_igual33([await _salen(), inst._guia_dadas.keys()], [[G_LISTA], ["lista"]], "la siguiente vez que se arma, sí; y la carga, armada, no")
+	# El repique, gastado antes de su turno.
+	_guia_en_blanco()
+	r.repique = 0.0
+	_brasero()
+	r.repique = 0.0
+	_igual33([inst._guia_cola.has("repique"), await _salen()], [true, []], "sin repique ya, «CADA GOLPE SUMA REPIQUE» no sale")
+	# Las ánimas, cumplida la hora justa antes de su turno.
+	_guia_en_blanco()
+	inst._guia("animas")
+	r.animas = 0.0
+	_igual33(await _salen(), [], "con el candelero vacío, la de las llamas no sale")
+	# La ESCALINATA, subida antes de su turno.
+	_guia_en_blanco()
+	r.armada = false
+	inst._guia("escalinata")
+	_completa("escalinata")
+	_igual33([inst._guia_subio, r.abside_encendido, await _salen(), inst._guia_cola], [true, true, [], {}], "ya subida la ESCALINATA, no se explica")
+	r.toques = 6
+	_toque_de(100.0)
+	_igual33([r.toques, inst._guia_cola.has("escalinata")], [7, false], "ni se vuelve a pedir esa noche")
+	# La oferta otra vez: cogida entre medias.
+	_guia_en_blanco()
+	m.encendidos = {"catacumba": "vela", "lapidas": "lapidas"}
+	inst._guia("oferta_otra")
+	_igual33(await _salen(), [], "con una mejora ya cogida, «COMPLETA UN SITIO…» no sale")
+	# (La subida de arriba dejó el ÁBSIDE encendido, y con él la oferta espera.)
+	r.abside_encendido = false
+	m.encendidos = {"catacumba": "vela"}
+	inst._guia("oferta")
+	_igual33(await _salen(), [G_OFERTA_UNA], "con un solo sitio encendido, la suya")
+	# La bola: con el CUENCO no se pierde repique; con derrame 0, tampoco; y con «PIERDES MEDIO REPIQUE» no se repite.
+	_guia_en_blanco()
+	var dice := [inst._texto_guia("bola")]
+	inst._mas_claro = true
+	dice.append(inst._texto_guia("bola"))
+	inst._derrame_visible = true
+	dice.append(inst._texto_guia("bola"))
+	inst._mas_claro = false
+	dice.append(inst._texto_guia("bola"))
+	r.derrame = 0.0
+	dice.append(inst._texto_guia("bola"))
+	r.derrame = 0.5
+	m.poner("cuenco")
+	dice.append(inst._texto_guia("bola"))
+	_igual33(dice, [G_BOLA, G_BOLA, G_BOLA_CORTA, G_BOLA, G_BOLA_CORTA, G_BOLA_CORTA],
+		"la bola perdida: tal cual, con mas_claro, con mas_claro y derrame_visible, solo con derrame_visible, sin derrame y con el CUENCO")
+	# Y las que caducan esperando su turno.
+	_guia_en_blanco()
+	for id: String in ["toque", "bola", "animas", "hora", "cera", "lista", "oferta"]:
+		inst._guia(id)
+		inst._guia_cola[id] = float({"toque": 4.0, "bola": 12.0}.get(id, 25.0)) - 0.05
+	inst._t_pista = 0.0
+	await _cuadros(1)
+	var antes: int = inst._guia_cola.size()
+	await _cuadros(6)
+	_igual33([antes, inst._guia_cola.keys()], [7, ["lista", "oferta"]], "caducan a los 4 s (el toque), 12 (la bola) y 25 (ánimas, hora y cera); las demás, no")
+
+## (33) 4b. La que se está leyendo se quita en cuanto deja de ser verdad; la que lo sigue siendo, no.
+func _guia_se_quita() -> void:
+	await _noche_guiada({"sala.subir_vale": "3.0"})
+	var r := inst._reglas
+	var m = r.mejoras
+	r.repique = 100.0
+	var se_ve := []
+	# «CAMPANA LISTA», y se toca antes de que se vaya. (La de los raíles, fuera: iría delante.)
+	inst._guia_dadas["carga"] = true
+	_arma_ya()
+	inst._t_pista = 99.0
+	await _segundos(0.4)
+	se_ve.append(inst.marcador._aviso_texto)
+	_completa("cometa")
+	await _cuadros(2)
+	se_ve.append(inst.marcador._aviso_texto)
+	_igual33([r.toques, se_ve], [1, [G_LISTA, ""]], "tocada la campana, «CAMPANA LISTA» se quita al momento")
+	# Las dos de la oferta y la de la hora: al coger la mejora; y las de la oferta, si se enciende el ÁBSIDE.
+	var sitios := {"catacumba": "vela", "lapidas": "lapidas"}
+	se_ve.clear()
+	for x: Array in [["oferta", "coge"], ["oferta", "sube"], ["oferta_otra", "coge"], ["oferta_otra", "sube"], ["hora", "coge"], ["hora", "sube"], ["repique", "coge"]]:
+		_guia_en_blanco()
+		m.cogidas.assign(["braseros"] if x[0] == "hora" else [])
+		m.encendidos = sitios.duplicate()
+		m.ofertas_en_cola = 0
+		inst._guia_hora_vela = true
+		r.repique = 100.0
+		inst._guia(x[0])
+		inst.marcador.avisar("", Color.WHITE)
+		inst._t_pista = 99.0
+		await _cuadros(5)
+		var antes: String = inst.marcador._aviso_texto
+		if x[1] == "coge":
+			m.encendidos = {}
+		else:
+			r.abside_encendido = true
+		await _cuadros(2)
+		se_ve.append([x[0], x[1], antes != "", inst.marcador._aviso_texto == antes])
+		r.abside_encendido = false
+	_igual33(se_ve, [["oferta", "coge", true, false], ["oferta", "sube", true, false], ["oferta_otra", "coge", true, false], ["oferta_otra", "sube", true, false],
+		["hora", "coge", true, false], ["hora", "sube", true, true], ["repique", "coge", true, true]], "cuáles se quitan y cuáles se quedan")
+	# Si en su sitio ya hay otra, la otra no se toca.
+	_guia_en_blanco()
+	m.cogidas.clear()
+	m.encendidos = sitios.duplicate()
+	inst._guia("oferta")
+	inst._t_pista = 99.0
+	await _cuadros(5)
+	inst.marcador.avisar(P_ALBA, UnaNoche.ORO)
+	m.encendidos = {}
+	await _cuadros(3)
+	_igual33([inst._guia_ahora, inst.marcador._aviso_texto], ["", P_ALBA], "y si ya se lee otra, esa se queda")
+	# Con el ÁBSIDE encendido las de la oferta esperan sin borrarse, y salen al apagarse.
+	for id: String in ["oferta", "oferta_otra"]:
+		_guia_en_blanco()
+		m.encendidos = sitios.duplicate()
+		inst._guia(id)
+		r.abside_encendido = true
+		se_ve = [await _salen(), inst._guia_cola.keys()]
+		r.abside_encendido = false
+		se_ve.append(await _salen())
+		_igual33(se_ve, [[], [id], [G_OFERTA if id == "oferta" else G_OTRA]], "con el ÁBSIDE encendido, «%s» espera" % id)
+
+## (33) 4. La hora: lo que da de verdad.
+func _guia_de_la_hora() -> void:
+	await _noche_guiada()
+	var r := inst._reglas
+	var m = r.mejoras
+	_toque_de(600.0)
+	_igual33([r.horas_cumplidas, m.encendidos.size(), m.ofertas_en_cola, await _salen()], [1, 3, 1, [G_OFERTA, G_HORA_VELA, G_CARGA]],
+		"la hora en la primera campanada, sin haber cogido nada: primero la oferta y después «TE DA MÁS VELA»")
+	# Cogida la primera, sale la que esperaba.
+	_guia_en_blanco()
+	_completa("estacion")
+	_igual33([m.cogidas.size(), m.encendidos.size(), m.ofertas_en_cola], [1, 2, 0], "(cogida: se enciende la de la cola)")
+	# Otra hora con esa aún abierta: la suya queda en cola y no se enciende nada nuevo.
+	_guia_en_blanco()
+	r.vela = 50.0
+	_toque_de(600.0)
+	_igual33([r.horas_cumplidas, m.encendidos.size(), m.ofertas_en_cola, await _salen()], [2, 2, 1, [G_HORA_VELA, G_TOQUE, G_CARGA]],
+		"con una oferta esperando en cola, no se dice que se elige otra")
+	# La vela en su tope: no se dice que da vela.
+	m.ofertas_en_cola = 0
+	_guia_en_blanco()
+	r.vela = 199.0
+	_toque_de(600.0)
+	m.ofertas_en_cola = 0
+	_igual33([r.vela, inst._guia_hora_vela, await _salen()], [200.0, false, [G_HORA_OTRA, G_TOQUE, G_CARGA]], "con la vela en el tope, la hora no «da vela»")
+	_guia_en_blanco()
+	m.encendidos = {}
+	inst._guia("hora")
+	_igual33(await _salen(), [], "y si tampoco hay otra mejora, no sale nada")
+	inst._guia_hora_vela = true
+	r.regalo_hora = 0.0
+	inst._guia("hora")
+	_igual33(await _salen(), [], "sin regalo_hora, la hora no da vela")
+	r.despiertos.append("regalo")
+	inst._guia("hora")
+	_igual33(await _salen(), [G_HORA_VELA], "con los segundos de la cera despiertos, sí")
+	# Y esos entran también con la vela llena: la vela crece.
+	inst._guia_hora_vela = false
+	inst._guia_dadas.erase("hora")
+	inst._guia("hora")
+	_igual33(await _salen(), [G_HORA_VELA], "y con la vela llena, también")
+	r.despiertos.clear()
+	inst._guia_dadas.erase("hora")
+	inst._guia("hora")
+	_igual33(await _salen(), [], "(sin ellos y con la vela llena, no)")
+	r.despiertos.clear()
+	# LA PENÚLTIMA HORA (horas_alba = 3): solo el aviso del alba.
+	await _noche_guiada({"horas.horas_alba": "3", "mejoras.encendidas": "false"})
+	_toque_de(600.0)
+	_igual33(inst._guia_cola.has("hora"), true, "(la primera de tres pide la de la hora)")
+	_guia_en_blanco()
+	r.vela = 50.0
+	_toque_de(600.0)
+	inst._guia_cola.erase("toque")
+	_igual33([r.horas_cumplidas, inst._guia_cola.has("hora"), await _salen()], [2, false, [P_ALBA, G_CARGA]], "en la hora de antes del alba habla su aviso, y de la hora nada más")
+
+## (33) La cera: solo con libro, y lo que promete es verdad.
+func _guia_de_la_cera() -> void:
+	var dice := []
+	for caso: Array in [[2, "true", "true"], [0, "true", "true"], [2, "true", "false"], [0, "false", "true"]]:
+		inst.set_physics_process(true)
+		await _a_la_portada()
+		_con_ceras([["DANIEL", caso[0]]])
+		await _noche_guiada({"libro.encendido": "true", "mejoras.encendidas": "false", "libro.despertares": caso[1], "libro.dejar_cobra": caso[2]})
+		_toque_de(600.0)
+		var salen := await _salen()
+		dice.append([inst._reglas.libro.cera_noche, salen.count(salen[-1]), salen[-1]])
+	_igual33(dice, [[1, 1, G_CERA], [1, 1, G_CERA_AYUDA], [1, 1, G_CERA_CORTA], [1, 1, G_CERA]],
+		"la cera: con 2 (no cruza ningún umbral), con 0 (cruza el de 1), sin dejar_cobra y sin despertares")
+	_guia_en_blanco()
+	inst._reglas.libro = null
+	inst._guia("cera")
+	_igual33(await _salen(), [], "sin libro no se habla de cera")
+
+## (33) 5. Con el reloj de verdad.
+func _guia_reloj() -> void:
+	await _noche_guiada()
+	_brasero()
+	inst._al_entrar(int(_idx["orbita"]), 1.0)
+	var salen := await _cuando_salen(12.0)
+	_dato("(33) dos cosas en el primer segundo: %s" % str(salen))
+	var bien: bool = salen.size() == 2 and salen[0][0] == G_REPIQUE and salen[1][0] == G_CARGA
+	_ok(bien and salen[0][1] >= 2.8 and salen[0][1] <= 3.2 and salen[1][1] - salen[0][1] >= 6.9,
+		"(33) la primera sale a los 3 s y la segunda 7 después: %s" % str(salen))
+	_completa("orbita")
+	await _salen()
+	# La primera campanada, con todo lo de antes ya dicho; y se sigue jugando: golpes y raíles.
+	await _segundos(7.0)
+	inst._reglas.repique = 100.0
+	_completa("cometa")
+	salen = []
+	for i in 4:
+		_brasero()
+		inst._al_entrar(int(_idx["cometa"]), 0.3)
+		for x: Array in await _cuando_salen(5.0):
+			salen.append([x[0], x[1] + 5.0 * i])
+	_dato("(33) en los 20 s de detrás de la primera campanada: %s" % str(salen))
+	_ok(salen.size() == 2 and salen[0][0] == G_OFERTA and salen[1][0] == G_OTRA and salen[1][1] >= 14.8, "(33) en los 20 s que siguen a la primera campanada salen dos: la de la oferta y, a los 15 sin cogerla, otra vez: %s" % str(salen))
+	# La de lanzar va antes: con la bola en el carril, la guía espera a que salga y 7 s más.
+	await _noche_guiada()
+	inst.mesa.bolas[0].en_carril = true
+	inst._t_pista = 0.0
+	_brasero()
+	salen = await _cuando_salen(13.0)
+	_dato("(33) con la de lanzar en la cola: %s" % str(salen))
+	_ok(salen.size() == 2 and salen[0][0] == P_LANZAR and salen[1][0] == G_REPIQUE and salen[1][1] - salen[0][1] >= 6.9,
+		"(33) con la de lanzar esperando, la guía sale detrás y 7 s después: %s" % str(salen))
+	# Y si la de delante se tira porque ya no vale (la bola ha salido), detrás va la otra de siempre, no la guía.
+	_guia_en_blanco()
+	_bola_en(NAVE33)
+	inst._reglas.repique = 100.0
+	inst._guia("repique")
+	inst._pistas_cola.assign([P_LANZAR, P_ALBA])
+	inst.marcador.avisar("", Color.WHITE)
+	inst._t_pista = 99.0
+	await _cuadros(3)
+	_igual33([inst.marcador._aviso_texto, inst._guia_cola.keys()], [P_ALBA, ["repique"]], "con el aviso del alba detrás de una que se tira, la guía espera a los dos")
+	# En la pausa no corre nada.
+	_guia_en_blanco()
+	_bola_en(NAVE33)
+	inst._reglas.repique = 100.0
+	inst._guia("repique")
+	inst._t_pista = 0.0
+	await _pulsar(KEY_P)
+	await _segundos(8.0)
+	_igual33([inst._estado == Prueba.Estado.PAUSA, inst._guia_cola.has("repique"), inst._guia_cola.get("repique", 9.0) < 0.1], [true, true, true], "en la pausa la cola no corre")
+	await _pulsar(KEY_P)
+	await _cuadros(2)
+	_igual33(inst._t_pista < 0.3, true, "ni el aire entre una y otra")
+	# Ni la que se está leyendo: 5 s de pausa, y al volver le queda lo mismo.
+	inst._t_pista = 99.0
+	inst.marcador.avisar("", Color.WHITE)
+	await _segundos(0.4)
+	var va := [inst.marcador._aviso_texto, inst.marcador._aviso_t, inst._t_pista]
+	await _pulsar(KEY_P)
+	await _segundos(5.0)
+	await _pulsar(KEY_P)
+	await _cuadros(1)
+	var vuelve := [inst.marcador._aviso_texto, inst.marcador._aviso_t, inst._t_pista]
+	_dato("(33) una pista a medio leer, 5 s de pausa: %s → %s" % [str(va), str(vuelve)])
+	_igual33([va[0], vuelve[0], va[1] > 0.3, vuelve[1] - va[1] < 0.2, vuelve[2] - va[2] < 0.2, vuelve[1] >= va[1]], [G_REPIQUE, G_REPIQUE, true, true, true, true], "la pista a medio leer espera a que se vuelva de la pausa")
+	await _segundos(3.0)
+	_igual33(inst.marcador._aviso_t > inst.marcador._aviso_dura, true, "y acaba de leerse")
+	# LA PRIMERA CAMPANADA A LOS 9 S, sin haber dicho lo de los raíles: en los 20 s que siguen, como mucho dos.
+	await _noche_guiada()
+	_brasero()
+	await _segundos(9.0)
+	_toque_de(100.0)
+	salen = await _cuando_salen(20.0)
+	_dato("(33) en los 20 s de detrás de una campanada a los 9 s: %s" % str(salen))
+	_ok(salen.size() == 2 and salen[0][0] == G_OFERTA and salen[1][0] == G_CARGA, "(33) tras una campanada a los 9 s, dos pistas en 20 s: %s" % str(salen))
+
+## (33) 6. Con la bola arriba.
+func _guia_bola_arriba() -> void:
+	await _noche_guiada({"sala.subir_vale": "3.0"})
+	var r := inst._reglas
+	var m = r.mejoras
+	r.tocan["altar"] = true
+	_bola_en(ABSIDE33)
+	_toque_de(100.0, "altar")
+	inst._guia_cola.erase("lista")
+	inst._guia_cola.erase("carga")
+	_igual33([r.toques, m.encendidos.size(), inst._bola_arriba(), await _salen(), inst._guia_cola.keys()], [1, 3, true, [], ["oferta"]],
+		"tocada con el ALTAR, la oferta espera arriba sin borrarse")
+	_bola_en(NAVE33)
+	_igual33(await _salen(), [G_OFERTA], "y sale al bajar")
+	_bola_en(ABSIDE33)
+	var antes: float = inst._guia_oferta_t
+	inst._guia_oferta_t = 14.9
+	await _segundos(1.0)
+	_igual33([antes > 0.0, inst._guia_oferta_t, inst._guia_cola], [true, 14.9, {}], "los 15 s no corren arriba")
+	_bola_en(NAVE33)
+	await _cuadros(15)
+	_igual33(inst.marcador._aviso_texto, G_OTRA, "y abajo, sí")
+	# La ESCALINATA: solo con su aro.
+	inst._guia("escalinata")
+	var sale := [await _salen()]
+	_completa("estacion")
+	inst._noche.en_saque = true
+	sale.append(await _salen())
+	_bola_en(ABSIDE33)
+	sale.append(await _salen())
+	_bola_en(NAVE33)
+	_arma_ya()
+	inst._guia_cola.erase("lista")
+	sale.append(await _salen())
+	_igual33([sale, inst._guia_cola.keys()], [[[], [], [], []], ["escalinata"]], "la ESCALINATA no sale con la oferta abierta, en el saque, arriba ni con la campana lista: espera")
+	r.repique = 100.0
+	_completa("cometa")
+	inst._guia_cola.erase("toque")
+	_igual33([inst._que_aro(), await _salen()], [1, [G_TRIPLE]], "y con el aro, sale")
+
+## (33) 7. Todos los textos, y lo que miden.
+func _guia_letras() -> void:
+	inst.set_physics_process(true)
+	await _a_la_portada()
+	_con_ceras([["DANIEL", 0]])
+	await _noche_guiada({"libro.encendido": "true", "libro.despertares": "true"})
+	var r := inst._reglas
+	var m = r.mejoras
+	var hay := {}
+	r.repique = 100.0
+	r.animas = 20.0
+	r.armada = true
+	inst._guia_hora_vela = true
+	m.cogidas.assign(["braseros"])
+	for encendidos: Dictionary in [{"lapidas": "lapidas"}, {"catacumba": "vela", "lapidas": "lapidas"}]:
+		m.encendidos = encendidos
+		for vela: bool in [true, false]:
+			inst._guia_hora_vela = vela
+			for id: String in ["oferta", "hora"]:
+				hay[inst._texto_guia(id)] = true
+	hay[inst._texto_guia("lista")] = true
+	r.armada = false
+	m.cogidas.clear()
+	for id: String in ["toque", "bola", "carga", "oferta_otra", "repique", "animas", "cera"]:
+		hay[inst._texto_guia(id)] = true
+	r.libro.cera_noche = 1
+	hay[inst._texto_guia("cera")] = true
+	r.libro.dejar_cobra = false
+	hay[inst._texto_guia("cera")] = true
+	m.poner("cuenco")
+	hay[inst._texto_guia("bola")] = true
+	for vale: float in [1.25, 2.0, 3.0, 4.75, 5.0]:
+		r.subir_vale = vale
+		hay[inst._texto_guia("escalinata")] = true
+	r.subir_vale = 1.004
+	hay[inst._texto_guia("escalinata")] = true
+	await _ir_a_vista("RASANTE")
+	for id: String in ["repique", "animas"]:
+		hay[inst._texto_guia(id)] = true
+	await _ir_a_vista("SEGUIMIENTO")
+	var debe := ["", G_OFERTA, G_OFERTA_UNA, G_LISTA, G_HORA_LAS_DOS, G_HORA_VELA, G_HORA_OTRA, G_TOQUE, G_BOLA, G_BOLA_CORTA, G_REPIQUE,
+		G_REPIQUE_PLANA, G_CARGA, G_ANIMAS, G_ANIMAS_PLANA, G_OTRA, G_CERA, G_CERA_AYUDA, G_CERA_CORTA, G_TRIPLE,
+		"ARRIBA VALE DOBLE SI SUBES POR LA ESCALINATA", "ARRIBA VALE ×1,25 SI SUBES POR LA ESCALINATA",
+		"ARRIBA VALE ×4,75 SI SUBES POR LA ESCALINATA", "ARRIBA VALE ×5 SI SUBES POR LA ESCALINATA"]
+	var tiene: Array = hay.keys()
+	debe.sort()
+	tiene.sort()
+	_igual33(tiene, debe, "todos los textos de la guía")
+	var larga := ""
+	for t: String in tiene:
+		larga = t if t.length() > larga.length() else larga
+	_ok(larga.length() <= LETRAS_GUIA and tiene.size() > 20, "(33) ninguno pasa de %d letras: el más largo, «%s», %d" % [LETRAS_GUIA, larga, larga.length()])
+	inst.marcador.avisar(larga, UnaNoche.ORO)
+	await _cuadros(30)
+	_dato("(33) el más largo, en la pantalla, en %d renglones: %s" % [inst.marcador._aviso.size(), str(inst.marcador._aviso_rect)])
+	_ok(inst.marcador._aviso_rect.position.x > 0.0 and not inst.marcador._aviso_rect.intersects(_caja_candelero()),
+		"(33) y cabe sin pisar el candelero: %s" % str(inst.marcador._aviso_rect))
+
+## (33) 9. Apagada la vela no queda ninguna esperando, y OTRA NOCHE las vuelve a dar.
+func _guia_otra_noche() -> void:
+	await _noche_guiada({"sala.subir_vale": "3.0"})
+	_brasero()
+	_igual33(await _salen(), [G_REPIQUE], "(la primera noche, la del repique)")
+	_toque_de(600.0)
+	_completa("escalinata")
+	inst._guia_oferta_t = 9.0
+	_igual33([inst._guia_subio, inst._guia_hora_vela, inst._guia_cola.is_empty()], [true, true, false], "(con las cinco cambiadas)")
+	inst.set_physics_process(true)
+	inst._reglas.apagar_ya()
+	_igual33(inst._guia_cola, {}, "al apagarse la vela no queda ninguna esperando")
+	await _fin_admitido()
+	var en := await _pulsar_y_jugar(KEY_ENTER, 5)
+	inst.set_physics_process(false)
+	_igual33([en > 0, _como_empieza()], [true, [{}, {}, 0.0, false, false, ""]], "OTRA NOCHE empieza con las cinco a cero")
+	_bola_en(NAVE33)
+	_brasero()
+	_igual33(await _salen(), [G_REPIQUE], "y vuelve a dar la del repique")
+	# Dejarla: en el cartel y en la portada no queda ninguna.
+	_toque_de(100.0)
+	_igual33(inst._guia_cola.is_empty(), false, "(con alguna esperando)")
+	inst.set_physics_process(true)
+	await _a_la_portada()
+	_igual33([inst._guia_cola, inst.marcador._aviso_texto], [{}, ""], "dejada la noche, en la portada no queda ninguna")
+
+## (33) 10. El mismo guion con ella y sin ella: la misma grabación y la misma noche.
+func _guia_no_toca_la_partida() -> void:
+	var noches := []
+	for guia: bool in [false, true]:
+		await _noche_guiada({"ayuda.pistas_guia": str(guia), "sala.subir_vale": "3.0"})
+		var ruta: String = inst._grab.ruta
+		for i in 5:
+			_brasero()
+			_toque_de(150.0 + 60.0 * i)
+			await _cuadros(5)
+			if i == 1:
+				_completa("estacion")
+			if i == 2:
+				_completa("escalinata")
+				inst._al_perder()
+				_bola_en(NAVE33)
+			await _salen()
+		inst._grab.volcar()
+		var filas := PackedStringArray()
+		for f: PackedStringArray in _leer_csv(ruta)["filas"]:
+			filas.append(";".join(f.slice(2)))
+		noches.append([filas, str(inst._reglas.resumen()), inst._guia_dadas.size()])
+	_ok(noches[0][0] == noches[1][0] and noches[0][0].size() > 25 and noches[0][1] == noches[1][1] and noches[0][2] == 0 and noches[1][2] > 4,
+		"(33) con la guía y sin ella, la misma grabación (%d y %d renglones) y la misma noche; pistas dadas, %d y %d: %s · %s" % [
+		noches[0][0].size(), noches[1][0].size(), noches[0][2], noches[1][2], noches[0][1], noches[1][1]])
+
+## (33) 8. Quién las ve: lo de siempre (`_con_pistas`).
+func _guia_quien_la_ve() -> void:
+	for caso: Array in [["DANIEL", 3, true, "3", false], ["DANIEL", 2, true, "3", true], ["DANIEL", 3, false, "3", true],
+			["INVITADO", 3, true, "3", true], ["INVITADO", 3, true, "0", false], ["DANIEL", 0, true, "0", false]]:
+		inst.set_physics_process(true)
+		await _a_la_portada()
+		for f in _csvs():
+			DirAccess.remove_absolute(f)
+		var ruta := _registro.path_join("20991231-000000_%s_noche.csv" % caso[0])
+		_grabacion_falsa(ruta, caso[0], caso[1], 300.0, 1)
+		if not caso[2]:
+			# Dejadas: sin su `n_fin`.
+			var quedan := PackedStringArray()
+			for l in FileAccess.get_file_as_string(ruta).split("\n"):
+				if not l.contains(";n_fin;"):
+					quedan.append(l.replace(";vela;", ";abandono;"))
+			var f := FileAccess.open(ruta, FileAccess.WRITE)
+			f.store_string("\n".join(quedan))
+			f.close()
+		_escribir_cfg(_cfg_guia({"ayuda.pistas_noches": caso[3]}))
+		inst._ir_a_quien()
+		await _cuadros(2)
+		var en := await _pulsar_y_jugar(KEY_O if caso[0] == "INVITADO" else KEY_D, 3)
+		inst.set_physics_process(false)
+		_bola_en(NAVE33)
+		_brasero()
+		_igual33([en > 0, inst._persona, await _salen(), inst._guia_cola], [true, caso[0], [G_REPIQUE] if caso[4] else [], {}],
+			"%s con %d noches %s y pistas_noches = %s" % [caso[0], caso[1], "acabadas" if caso[2] else "dejadas", caso[3]])
+
+# ------------------------------------------------------------- (36) más claro
+
+func _igual36(tiene: Variant, debe: Variant, que: String) -> void:
+	_ok(str(tiene) == str(debe), "(36) %s: se esperaba %s y salió %s" % [que, str(debe), str(tiene)])
+
+## (36) El letrero de junto a la vela: [nombre, su frase entera].
+func _letrero_de_la_vela() -> Array:
+	return [inst._que_letrero().get("nombre"), " ".join(inst._que_letrero().get("renglones", []))]
+
+## (36) `[ayuda] mas_claro`, LOS TEXTOS. En su carpeta de grabaciones: las misiones a la vista dependen
+## de las noches de antes.
+func _mas_claro_en_la_escena() -> void:
+	var registro := _registro
+	var de_serie: String = inst._reglas.ruta_misiones
+	_registro = registro.path_join("claro")
+	DirAccess.make_dir_recursive_absolute(_registro)
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	inst._dir_registro = _registro
+	inst._reglas.ruta_misiones = _escribir_misiones(MISIONES_SONDA, "misiones.cfg")
+	await _claro_mejoras()
+	await _claro_bola_perdida()
+	await _claro_mision()
+	await _claro_y_apagado()
+	await _claro_pausa_llena(de_serie)
+	await _claro_y_la_cera()
+	await _claro_filas_al_acabar()
+	# --- Todo como estaba.
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	inst._reglas.ruta_misiones = de_serie
+	_registro = registro
+	inst._dir_registro = registro
+	_escribir_cfg()
+	inst._ir_a_quien()
+	await _cuadros(2)
+
+## (36) 7. Las luces de las filas que dan vela no siguen detrás del cartel, ni al dejar la noche con la VELA
+## recién cogida ni al apagarse la vela.
+func _claro_filas_al_acabar() -> void:
+	for dejada: bool in [true, false]:
+		await _noche_bien({"mejoras.encendidas": "true", "ayuda.mas_claro": "true", "horas.animas_por_hora": "100000.0", "fin.cuenta_mejoras": "true"})
+		var m = inst._reglas.mejoras
+		inst._reglas._encender()
+		m.encendidos = {"catacumba": "vela"}
+		_completa("gusano")
+		await _cuadros(20)
+		var mej: Object = inst._mundo_n._mejoras
+		var lucian: int = mej.filas_vela_vistas().size()
+		if dejada:
+			await _pulsar(KEY_P)
+			await _cuadros(2)
+			await _pulsar(KEY_ESCAPE)
+		else:
+			inst._reglas.apagar_ya()
+		await _cuadros(1)
+		var mas := 0
+		for _i in 150:
+			await _cuadro()
+			mas = maxi(mas, mej.filas_vela_vistas().size())
+		_igual36([m.tiene("vela") or not m.cogidas.is_empty(), inst._estado == Prueba.Estado.FIN, lucian, mas], [true, true, 6, 0], "la noche %s con la VELA recién cogida: las seis luces se van" % ("dejada" if dejada else "acabada"))
+		await _segundos(1.0)
+		await _a_la_portada()
+
+## (36) 1. Lo que hacen BRASEROS y VELA: el letrero al cogerlas, en las dos vistas, y la pausa.
+func _claro_mejoras() -> void:
+	await _noche_bien({"mejoras.encendidas": "true", "mejoras.letrero": "1", "ayuda.pausa_explica": "true",
+		"ayuda.mas_claro": "true", "horas.animas_por_hora": "100000.0"})
+	var m = inst._reglas.mejoras
+	await _tocar_en_escena()
+	inst._al_salir(Vector2.ZERO, int(_idx["estacion"]))
+	await _cuadros(20)
+	_igual36(_letrero_de_la_vela(), ["BRASEROS", "SIN TOCAR PALA, CADA BRASERO +100"], "el letrero de los BRASEROS")
+	_igual36(inst._letrero.get("renglones"), ["SIN TOCAR PALA,", "CADA BRASERO +100"], "en renglones parejos")
+	_mirar_letrero("de los BRASEROS, con mas_claro")
+	await _capturar("q01")
+	var p := await _leer_pausa()
+	_ok(p.has("Llevas 1 mejora:\nBRASEROS · Sin tocar pala, cada brasero +100"), "(36) la pausa con los BRASEROS: %s" % str(p))
+	m.tras_toque(false, 1)
+	inst._al_salir(Vector2.ZERO, int(_idx["gusano"]))
+	await _cuadros(20)
+	_igual36(_letrero_de_la_vela(), ["VELA", "CADA FILA ENTERA DE ABAJO: +12 S"], "el letrero de la VELA")
+	_igual36(inst._letrero.get("renglones"), ["CADA FILA ENTERA", "DE ABAJO: +12 S"], "y la «S» no se queda sola")
+	_mirar_letrero("de la VELA, con mas_claro")
+	await _capturar("q02")
+	p = await _leer_pausa("q03")
+	_ok(p.has("Llevas 2 mejoras:\nBRASEROS · Sin tocar pala, cada brasero +100\nVELA · Cada fila entera de abajo: +12 s") and p.has(REPIQUE_ES),
+		"(36) la pausa con las dos, y qué es el repique, como siempre: %s" % str(p))
+	await _ir_a_vista("RASANTE")
+	for x: String in ["braseros", "vela"]:
+		inst._poner_letrero(x)
+		await _cuadros(5)
+		_mirar_letrero("de %s en RASANTE, con mas_claro" % x)
+	await _ir_a_vista("SEGUIMIENTO")
+	await _a_la_portada()
+
+## (36) 2. Lo que se pierde con la bola: las tres frases, que son verdad y caben en su sitio.
+func _claro_bola_perdida() -> void:
+	var c := {"mejoras.encendidas": "true", "mejoras.cuenco": "true", "mejoras.se_nota": "true",
+		"horas.animas_por_hora": "100000.0", "pantalla.segundos_vela": "false", "ayuda.mas_claro": "true"}
+	await _noche_bien(c)
+	await _tocar_en_escena()
+	_igual36(await _perder_con(1000.0), "", "sin derrame_visible, mas_claro no la dice")
+	await _a_la_portada()
+	c["sala.derrame_visible"] = "true"
+	await _noche_bien(c)
+	await _tocar_en_escena()
+	var r := inst._reglas
+	for vista: String in ["SEGUIMIENTO", "RASANTE"]:
+		await _ir_a_vista(vista)
+		for x: Array in [[0.5, "PIERDES MEDIO REPIQUE", 500], [1.0, "PIERDES TODO EL REPIQUE", 0], [0.3, "PIERDES PARTE DEL REPIQUE", 700]]:
+			r.derrame = x[0]
+			var dice := await _perder_con(1000.0)
+			await _cuadros(10)
+			_igual36([dice, roundi(r.repique)], [x[1], x[2]], "con derrame %s de 1000, lo que se lee y lo que queda, en %s" % [x[0], vista])
+			_perdida_en_su_sitio("mas_claro, derrame %s, en %s" % [x[0], vista])
+			# (La tercera, que no sale con los números de serie, pide dos junto al candelero, como la de siempre.)
+			_ok(_cajas_de_la_perdida().size() == 1 or x[0] == 0.3, "(36) «%s», en un renglón: %s" % [x[1], str(_cajas_de_la_perdida())])
+			if x[0] != 1.0:
+				await _capturar("q04_%s_%s" % [vista.to_lower(), "medio" if x[0] == 0.5 else "parte"])
+	await _ir_a_vista("SEGUIMIENTO")
+	r.derrame = 0.5
+	r.mejoras.poner("cuenco")
+	_igual36(await _perder_con(1000.0), "EL CUENCO GUARDA TU REPIQUE", "el CUENCO dice lo de siempre")
+	await _a_la_portada()
+
+## (36) 3. La misión: «LLEVAS 1 DE 3» junto a la vela y en la pausa. Lo que no es una cuenta no cambia,
+## y el título nunca pasa de lo ancho del letrero.
+func _claro_mision() -> void:
+	await _noche_bien(_cfg_libro({"ayuda.mas_claro": "true"}))
+	await _cuadros(5)
+	_igual36(_letrero_de_la_vela(), ["MISIÓN · LLEVAS 0 DE 3", "TOCA LA CAMPANA 3 VECES EN UN MINUTO"], "la misión junto a la vela, al empezar")
+	_mirar_letrero("de la misión, con mas_claro")
+	await _tocar_en_escena()
+	inst._golpe("banco", 1)
+	await _cuadros(2)
+	_igual36([inst._letrero_a_la_vista().get("nombre"), inst._que_letrero().get("nombre")],
+		["MISIÓN · LLEVAS 1 DE 3", "MISIÓN · LLEVAS 1 DE 3"], "tras un toque, lo que se dibuja va al día")
+	await _segundos(1.5)
+	await _capturar("q05")
+	var p := await _leer_pausa("q06")
+	var libro := str(p[1]) if p.size() > 1 else ""
+	_igual36(libro, "Tus misiones. Cera de esta noche: 0.\nToca la campana 3 veces en un minuto · llevas 1 de 3 · mejora TRES GOLPES\n"
+		+ "Tumba 3 filas enteras en un minuto · llevas 1 de 3 · 3 de cera\nCumple 6 horas antes de 10 minutos · quedan %s · 5 de cera" % libro.trim_suffix(" · 5 de cera").right(4),
+		"la pausa: «llevas» en las que cuentan, y «quedan» como siempre")
+	var v := inst._vista
+	for x: Array in [[11, 12, "MISIÓN · LLEVAS 11 DE 12"], [98, 99, "MISIÓN · LLEVAS 98 DE 99"],
+			[1000000, 1000000, "LLEVAS 1000000 DE 1000000"], [1000000000000, 1000000000000, "MISIÓN · 1000000000000 DE 1000000000000"]]:
+		var titulo := str(inst.call("_titulo_de_mision", {"avance": x[0], "pide": x[1], "texto_avance": "%d DE %d" % [x[0], x[1]]}))
+		var ancho: float = v._ancho(v._letra_nombre, v.MED, titulo)
+		_dato("(36) «%s» mide %.0f px" % [titulo, ancho])
+		_igual36(titulo, x[2], "el título con %d de %d" % [x[0], x[1]])
+		if x[0] < 1000000000000:
+			_ok(ancho <= 186.0, "(36) «%s» cabe en los 186 px del letrero: %.0f" % [titulo, ancho])
+	for t: String in ["CUMPLIDA", "HOY YA NO", "OTRA NOCHE", "QUEDAN 5:03"]:
+		var d := {"avance": 0, "pide": 3, "texto_avance": t}
+		_igual36([inst.call("_avance_dicho", d), inst.call("_titulo_de_mision", d)], [t, "MISIÓN · " + t], "«%s» no cambia" % t)
+	await _tocar_en_escena()
+	await _tocar_en_escena()
+	await _cuadros(3)
+	_igual36(inst._que_letrero().get("nombre"), "MISIÓN CUMPLIDA", "la misión cumplida, como siempre")
+	await _a_la_portada()
+
+## (36) 4. La noche siguiente con la línea en false: las frases de siempre, sin cerrar el juego.
+func _claro_y_apagado() -> void:
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	await _noche_bien(_cfg_libro({"sala.derrame_visible": "true"}))
+	await _cuadros(5)
+	var m = inst._reglas.mejoras
+	_igual36([_letrero_de_la_vela()[0], m.frase_de("braseros"), m.frase_de("vela"), await _perder_con(1000.0)],
+		["MISIÓN · 0 DE 3", "CADA BRASERO SEGUIDO VALE 100 MÁS", "FILA DE LÁPIDAS O ESCUDOS: +12 S", "BOLA PERDIDA: SE VA LA MITAD"],
+		"apagada otra vez, todo dice lo de siempre")
+	await _a_la_portada()
+
+## (36) 5. LA PAUSA MÁS LLENA con estas frases: cabe, y «llevas 11 de 12» no echa a nada de lo de
+## siempre (si con él no cabe todo, no sale). Los mismos casos de (31).
+func _claro_pausa_llena(de_serie: String) -> void:
+	for f in _csvs():
+		DirAccess.remove_absolute(f)
+	_escribir_misiones(MISIONES_LARGAS, "misiones.cfg")
+	await _noche_bien(_cfg_libro({"ayuda.pausa_explica": "true", "fin.cuenta_mejoras": "true", "ayuda.mas_claro": "true"}))
+	await _cuadros(5)
+	_igual36(_letrero_de_la_vela()[0], "MISIÓN · LLEVAS 0 DE 14", "la misión más larga")
+	_mirar_letrero("de la misión más larga, con mas_claro")
+	var alto_max: float = inst._vista.size.y - 12.0
+	# Con sitio, sale; y con siete mejoras, que no lo hay, las misiones van como siempre.
+	var p := " ".join(await _leer_pausa())
+	inst._reglas.mejoras.cogidas.assign(MejorasNoche.NOMBRES.keys())
+	var llena := " ".join(await _leer_pausa())
+	inst._reglas.mejoras.cogidas.clear()
+	_igual36([p.count(" · llevas 0 de 1"), llena.count(" · llevas 0 de 1"), llena.count(" · 0 de 1")], [3, 0, 3],
+		"«llevas» en las tres misiones con sitio, y en ninguna con la pausa llena")
+	await _la_pausa_mas_llena(alto_max)
+	await _la_pausa_de_serie(de_serie, alto_max)
+	await _a_la_portada()
+
+## (36) 6. Y con lo que despierta la cera, que también es de más: la pausa con «llevas» es la de sin él,
+## párrafo a párrafo, de cero a siete mejoras. Solo se mueve esa palabra: ni quita ni cambia lo demás.
+func _claro_y_la_cera() -> void:
+	_con_ceras([["DANIEL", 12]])
+	await _noche_bien(_cfg_cera({"ayuda.pausa_explica": "true", "mejoras.encendidas": "true", "ayuda.mas_claro": "true"}))
+	var m = inst._reglas.mejoras
+	inst._reglas.horas_cumplidas = 6
+	var mal := PackedStringArray()
+	var salen := {"cera y llevas": 0, "cera sin llevas": 0, "llevas sin cera": 0, "ninguna": 0}
+	for n: int in [0, 1, 2, 3, 4, 7]:
+		m.cogidas.assign(MejorasNoche.NOMBRES.keys().slice(0, n))
+		for sonando: float in [0.0, 3.0]:
+			for deja: bool in [true, false]:
+				inst._reglas.libro.dejar_cobra = deja
+				var ps: Array[String] = []
+				for con: bool in [false, true]:
+					inst._mas_claro = con
+					inst._reglas.sonando = sonando
+					ps.append("|".join(await _leer_pausa()))
+				var llevas := ps[1].contains(" · llevas ")
+				var cera := ps[1].contains("La cera ha despertado")
+				salen[("cera y llevas" if llevas else "cera sin llevas") if cera else ("llevas sin cera" if llevas else "ninguna")] += 1
+				if ps[1].replace(" · llevas ", " · ") != ps[0]:
+					mal.append("%d mejoras, sonando %s, dejar_cobra %s: %s; sin llevas %s" % [n, sonando, deja, ps[1], ps[0]])
+	inst._reglas.sonando = 0.0
+	m.cogidas.clear()
+	_dato("(36) la pausa con la cera y con «llevas», en 24 casos: %s" % str(salen))
+	_ok(mal.is_empty(), "(36) «llevas» no quita nada de la pausa con la cera: %d casos mal, %s" % [mal.size(), str(mal.slice(0, 1))])
+	_ok(salen["cera y llevas"] > 0 and salen["cera sin llevas"] > 0, "(36) y se han visto con sitio y sin él: %s" % str(salen))
+	await _a_la_portada()
 
 func _correr() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -4917,6 +6780,10 @@ func _correr() -> void:
 	await _lo_que_se_lee()
 	await _el_libro()
 	await _lo_que_faltaba()
+	await _la_cera_despierta()
+	await _el_abside_encendido()
+	await _la_guia()
+	await _mas_claro_en_la_escena()
 	for f in _csvs():
 		if not (f in csv_antes_30):
 			DirAccess.remove_absolute(f)

@@ -337,10 +337,13 @@ func _reglas(n: Numeros, meta: Dictionary) -> ReglasNoche:
 ## El libro de una noche grabada: empieza con lo que dicen sus renglones `n_libro` [a la
 ## vista, fáciles, cera que ya tenía] y `n_pide` (las misiones). Las mejoras cerradas y las
 ## primeras NO salen de aquí, sino de `n_reparto`. Sin números (`--reglas-de-hoy`) no hay
-## libro que repetir.
+## libro que repetir. Una noche grabada SIN libro (su lista de misiones estaba mal) no despertó
+## nada: `_reglas` la empezó con uno, y con `cera_prestada` habría despertado cosas; ya sin
+## libro, `empezar_con` lo deshace.
 func _poner_libro(reglas: ReglasNoche, n: Numeros, g_libro: Array, g_pide: Array[Dictionary]) -> void:
 	reglas.libro = null
 	if n == null or g_libro.is_empty():
+		reglas.empezar_con({})
 		return
 	var l := libro_de(n, g_libro, g_pide, reglas.ruta_misiones)
 	reglas.libro = l

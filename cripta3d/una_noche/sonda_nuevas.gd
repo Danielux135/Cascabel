@@ -21,6 +21,13 @@ extends "res://cripta3d/una_noche/sonda_vista.gd"
 ##  10. LA NOCHE ACABADA: la bola que apaga la vela gasta el cuenco sin latido ni fogonazo.
 ##  12. ANTES DE COGERLAS: si pueden salir esta noche, lo suyo se crea escondido y se dibuja una
 ##      vez sin que se vea, para que no lo haga por primera vez con la bola en juego.
+##  13. EL ÁBSIDE ENCENDIDO (23-dic, `[sala] subir_vale`): apagado, ni un nodo suyo, y sus luces de
+##      siempre son las de la mesa grande; encendido, el aro late en la boca de la ESCALINATA con la bola
+##      abajo, los charcos están arriba, cada uno en su pieza y a ras de su suelo, todos se ven en la
+##      imagen y en la pausa no se mueve ninguno.
+##  14. MÁS CLARO (23-dic, `[ayuda] mas_claro`): apagado, ni una luz de fila ni una letra. Encendido, al coger
+##      la VELA (no al ofrecerse) lucen las seis dianas que la dan, 6 s; con otra oferta abierta no salen, ni
+##      luego; en la pausa no corren, y ni otra noche, ni un mundo nuevo, ni la noche acabada las encienden. Y cada ficha, con su letra.
 ##  11. AL CERRAR LA ESCENA se suelta todo (nada se queda agarrado en la memoria).
 ##
 ## Se lanza como `sonda_vista.gd` (y admite `--capturas=CARPETA`). Al final, «sonda_nuevas: N
@@ -79,7 +86,9 @@ func _correr() -> void:
 	await _en_la_pausa()
 	await _noche_acabada()
 	await _otra_noche()
+	await _mas_claro()
 	r.mejoras = null
+	await _el_abside_encendido()
 	await _al_cerrar()
 	_acabar()
 
@@ -626,6 +635,342 @@ func _en_la_pausa() -> void:
 	await _cuadros(4)
 	_comprobar("(8) y al seguir, sigue", _todo() != a)
 	await _segundos(1.5)
+
+# ----------------------------------------------------------------- (14) más claro
+
+func _filas() -> Array:
+	return mej.call("filas_vela_vistas")
+
+func _letras() -> String:
+	return "".join((mej.call("letras_vistas") as Array).map(func(l: Label3D) -> String: return l.text))
+
+## Coge la VELA: del sitio encendido a llevarla, con lo que quede encendido.
+func _coger_vela(queda: Dictionary = {}) -> void:
+	_llevar([])
+	_oferta({"catacumba": "vela"})
+	await _segundos(0.5)
+	_llevar(["vela"])
+	_oferta(queda)
+
+func _mas_claro() -> void:
+	r.mejoras = m
+	falsos.tabla = {}
+	sitio = BOLA_NAVE
+	_llevar(["braseros", "vela", "lapidas", "cuenco"])
+	_oferta({})
+	await _segundos(1.0)
+	_comprobar("(14) apagado: ni una luz de fila ni una letra en toda la escena", _cuantos(["MejoraFilaVela", "MejoraLetra"]) == [0, 0],
+		str(_cuantos(["MejoraFilaVela", "MejoraLetra"])))
+	# Un mundo nuevo con la VELA ya cogida: se crean, y no se encienden.
+	var creados := int(mej.call("creados"))
+	falsos.tabla = {"ayuda.mas_claro": true}
+	await _cuadros(3)
+	_comprobar("(14) encendido: seis luces de fila y ninguna más", int(mej.call("creados")) == creados + 6
+		and _cuantos(["MejoraFilaVela", "MejoraLetra"]) == [6, 4], "%d → %d · %s" % [creados, int(mej.call("creados")), str(_cuantos(["MejoraFilaVela", "MejoraLetra"]))])
+	_comprobar("(14) encender la línea con la VELA cogida de antes no las enciende", _filas().is_empty())
+	# Y un dibujo nuevo a mitad de noche (se cambian los gráficos), con la VELA ya cogida.
+	_llevar(["vela"])
+	var otro: Object = (mej.get_script() as GDScript).new()
+	otro.call("montar", mn)
+	var lucen := 0
+	for _k in 3:
+		otro.call("actualizar", 1.0 / 60.0)
+		lucen += (otro.call("filas_vela_vistas") as Array).size()
+	_comprobar("(14) ni un mundo nuevo", (otro.get("_filas_vela") as Array).size() == 6 and lucen == 0, "%d · %d" % [(otro.get("_filas_vela") as Array).size(), lucen])
+	for n: Node in otro.get("_mios"):
+		n.queue_free()
+	otro = null
+	await _cuadros(2)
+	await _las_letras()
+	await _la_luz_de_las_filas()
+	falsos.tabla = {}
+	_llevar([])
+	await _cuadros(2)
+
+func _las_letras() -> void:
+	var todas := {}
+	for juego: Array in [["braseros", "vela", "lapidas", "cuenco"], ["cuenco", "fuelle", "pabilo", "tres_golpes"], ["lapidas"]]:
+		_llevar(juego)
+		await _cuadros(3)
+		var espera: String = {"braseros": "BVLC", "cuenco": "CFPT", "lapidas": "L"}[juego[0]]
+		_comprobar("(14) con %s, una letra por ficha y la suya" % str(juego), _letras() == espera, _letras())
+		for c in espera:
+			todas[c] = true
+		var bien := true
+		var ls: Array = mej.call("letras_vistas")
+		var fs: Array = mej.call("fichas_vistas")
+		for k in mini(ls.size(), fs.size()):
+			var l: Label3D = ls[k]
+			bien = bien and l.get_parent() == fs[k] and l.layers == Nucleo.CAPA_SIN_REFLEJO and l.position.z > 0.0 and l.position.length() < 0.01
+		_comprobar("(14) cada una colgada de su ficha, delante de ella", bien and ls.size() == fs.size())
+	_comprobar("(14) las siete letras son distintas", todas.size() == 7, str(todas.keys()))
+	_llevar(["braseros", "vela", "lapidas", "cuenco"])
+	await _segundos(0.5)
+	var con: Array = await _foto()
+	var letras: Array = mej.call("letras_vistas")
+	for l: Label3D in letras:
+		l.layers = 0
+	var sin: Array = await _foto()
+	for l: Label3D in letras:
+		l.layers = Nucleo.CAPA_SIN_REFLEJO
+	var menos := 1.0
+	for f: MeshInstance3D in mej.call("fichas_vistas"):
+		menos = minf(menos, _dif_px(con[0], sin[0], cand.call("_a_pantalla", f.position), 10))
+	print("sonda_nuevas: (14) lo que pone en la imagen la letra que menos: %.3f" % menos)
+	_comprobar("(14) las cuatro se ven en la imagen", letras.size() == 4 and menos > 0.05, "%.3f" % menos)
+	await _captura("fichas_con_letra")
+	falsos.tabla = {}
+	await _cuadros(2)
+	_comprobar("(14) apagado otra vez, las fichas se quedan y las letras se van", _letras() == "" and (mej.call("fichas_vistas") as Array).size() == 4)
+	falsos.tabla = {"ayuda.mas_claro": true}
+	await _cuadros(2)
+
+## Las que más se han visto a la vez en `s` segundos.
+func _las_mas(s: float) -> int:
+	var n := 0
+	await _cuadros(1)
+	for _k in int(s * 60.0):
+		await _cuadros(1)
+		n = maxi(n, _filas().size())
+	return n
+
+func _la_luz_de_las_filas() -> void:
+	_llevar([])
+	await _cuadros(2)
+	_oferta({"catacumba": "vela"})
+	await _segundos(1.0)
+	_comprobar("(14) mientras la VELA se ofrece, las filas no lucen", _filas().is_empty())
+	_llevar(["vela"])
+	_oferta({})
+	await _cuadros(2)
+	var luces := _filas()
+	_comprobar("(14) al cogerla lucen las seis", luces.size() == 6, "%d" % luces.size())
+	if luces.size() < 6:
+		return
+	var estado_antes: int = inst._estado
+	# Dónde: las tres LÁPIDAS y los tres ESCUDOS (estos, 10 px a la izquierda), escritos con la mesa.
+	var mal := []
+	for k in 6:
+		var mi: MeshInstance3D = luces[k]
+		var c: Vector2 = inst.mesa.bancos[k / 3][k % 3].centro() - Vector2(10.0 if k > 2 else 0.0, 0.0)
+		if Vector2(mi.global_position.x, mi.global_position.z).distance_to(c * Nucleo.E) > 0.001 or absf(mi.global_position.y - 0.020) > 0.001 \
+				or not _color_de_luz(mi).is_equal_approx(m.color_de("vela")) or mi.layers != Nucleo.CAPA_SIN_REFLEJO \
+				or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or mi.get_child_count() > 0:
+			mal.append([k, mi.global_position, _color_de_luz(mi)])
+	_comprobar("(14) cada una en su diana, lila, a ras del suelo y sin sombra", mal.is_empty(), str(mal))
+	await _segundos(1.0)
+	# En la pausa: quietas, y su reloj no corre (más rato del que duran).
+	inst._estado = inst.Estado.PAUSA
+	await _cuadros(2)
+	var va: Array = await _se_ven_todas(luces.map(func(mi: MeshInstance3D) -> String: return String(mi.name)))
+	_comprobar("(14) y se ven las seis en la imagen", (va[0] as Array).is_empty(), str(va))
+	await _captura("filas_de_la_vela")
+	var fuerza := _fuerza(luces[0])
+	await _segundos(6.5)
+	_comprobar("(14) en la pausa no corren: tras 6,5 s siguen las seis, igual", _filas().size() == 6 and _fuerza(luces[0]) == fuerza, "%d" % _filas().size())
+	inst._estado = estado_antes
+	await _segundos(3.6)
+	_comprobar("(14) a los 4,6 s, enteras", _filas().size() == 6 and _fuerza(luces[5]) == fuerza, "%d · %.2f" % [_filas().size(), _fuerza(luces[5])])
+	await _segundos(0.9)
+	_comprobar("(14) a los 5,5 s se están yendo", _filas().size() == 6 and _fuerza(luces[0]) < 0.8 * fuerza and _fuerza(luces[0]) > 0.2 * fuerza,
+		"%d · %.2f de %.2f" % [_filas().size(), _fuerza(luces[0]), fuerza])
+	await _segundos(1.0)
+	_comprobar("(14) a los 6,5 s no queda ninguna", _filas().is_empty(), "%d" % _filas().size())
+	await _segundos(1.0)
+	_comprobar("(14) y no vuelven solas", _filas().is_empty())
+	# Con otra oferta abierta no salen, ni cuando se cierra: parecerían de la otra mejora.
+	await _coger_vela({"lapidas": "lapidas"})
+	var antes_de := 0
+	for _k in 130:
+		await _cuadros(1)
+		antes_de = maxi(antes_de, _filas().size())
+	_comprobar("(14) con otra oferta abierta no lucen", antes_de == 0, "%d" % antes_de)
+	_oferta({})
+	_comprobar("(14) ni al cerrarse", await _las_mas(1.0) == 0)
+	await _coger_vela()
+	await _segundos(0.5)
+	var lucian := _filas().size()
+	_oferta({"coro": "braseros"})
+	await _cuadros(2)
+	_comprobar("(14) si se abre otra a medias, se van", lucian == 6 and _filas().is_empty(), "%d" % lucian)
+	_oferta({})
+	_comprobar("(14) y al cerrarse no vuelven", await _las_mas(1.0) == 0)
+	# Con las filas sin dar vela no hay nada que señalar.
+	var da: float = m.vela_fila
+	m.vela_fila = 0.0
+	await _coger_vela()
+	_comprobar("(14) con vela_fila = 0 no lucen", await _las_mas(1.0) == 0)
+	m.vela_fila = da
+	# LA NOCHE ACABADA: la vela se apaga con la VELA recién cogida, con otra oferta en cola y sin ella; y dejada.
+	for x: Array in [[{"lapidas": "lapidas"}, false], [{}, false], [{}, true]]:
+		await _coger_vela(x[0])
+		await _segundos(0.5)
+		lucian = _filas().size()
+		if x[1]:
+			mej.call("olvidar_filas")
+		else:
+			r.terminada = true
+		_oferta({})
+		var quedan := await _las_mas(7.0)
+		_comprobar("(14) acabada la noche con la VELA recién cogida (oferta %s, dejada %s), ninguna" % [str(x[0]), str(x[1])],
+			lucian == (6 if (x[0] as Dictionary).is_empty() else 0) and quedan == 0, "%d · %d" % [lucian, quedan])
+		r.terminada = false
+	# Coger otra mejora no las enciende.
+	_llevar(["vela", "braseros"])
+	await _cuadros(3)
+	_comprobar("(14) coger otra mejora no las enciende", _filas().is_empty())
+	# Apagar la línea a medias, y otra noche.
+	await _coger_vela()
+	await _segundos(0.5)
+	var habia := _filas().size()
+	falsos.tabla = {}
+	await _cuadros(2)
+	var sin := _filas().size()
+	falsos.tabla = {"ayuda.mas_claro": true}
+	await _cuadros(3)
+	_comprobar("(14) apagada la línea a medias se van, y no vuelven al encenderla", habia == 6 and sin == 0 and _filas().is_empty(), "%d %d %d" % [habia, sin, _filas().size()])
+	await _coger_vela()
+	await _segundos(0.5)
+	habia = _filas().size()
+	r.reiniciar()
+	mn.reiniciar_noche()
+	r.encendida = true
+	r.vela = 150.0
+	var siguen := 0
+	for _k in 30:
+		await _cuadros(1)
+		siguen += _filas().size()
+	_comprobar("(14) otra noche empieza sin ellas", habia == 6 and siguen == 0, "%d · %d" % [habia, siguen])
+	await _coger_vela()
+	await _cuadros(2)
+	_comprobar("(14) y al coger la VELA en esa noche, vuelven a lucir", _filas().size() == 6)
+	await _segundos(6.5)
+
+# ----------------------------------------------------------------- (13) el ábside encendido
+
+## La fuerza de cada luz del ábside a la vista.
+func _luces_abside() -> Dictionary:
+	var d := {}
+	for mi: MeshInstance3D in root.find_children("Abside*", "MeshInstance3D", true, false):
+		if mi.is_visible_in_tree():
+			d[String(mi.name)] = _fuerza(mi)
+	return d
+
+## ¿Se ve cada una de estas luces en la imagen? Con ella y sin ella: [las que no, lo menos que cambia].
+func _se_ven_todas(nombres: Array) -> Array:
+	var no := []
+	var menos := 1.0
+	for nombre: String in nombres:
+		var mi: MeshInstance3D = root.find_child(nombre, true, false)
+		var con: Array = await _foto()
+		mi.layers = 0
+		var sin: Array = await _foto()
+		mi.layers = Nucleo.CAPA_SIN_REFLEJO
+		var medio := (mi.mesh as PlaneMesh).size.x / Nucleo.E * 0.5
+		var en := Vector2(mi.position.x, mi.position.z) / Nucleo.E
+		var cambia := _cambian_poco(con[0], sin[0], con[1], mi.global_position.y, Rect2(en - Vector2.ONE * medio, Vector2.ONE * medio * 2.0))
+		print("sonda_nuevas: (13) %s · píxeles de su sitio que cambian: %.1f %%" % [nombre, cambia * 100.0])
+		menos = minf(menos, cambia)
+		if cambia < 0.10:
+			no.append(nombre)
+	return [no, menos]
+
+## Como `_cambian`, a la altura que se diga y contando también lo que se aclara poco (un charco).
+func _cambian_poco(a: Image, b: Image, cam: Camera3D, alto: float, caja: Rect2) -> float:
+	var q := Rect2(_en_imagen(a, cam, Vector3(caja.position.x * Nucleo.E, alto, caja.position.y * Nucleo.E)), Vector2.ZERO)
+	for p: Vector2 in [caja.end, Vector2(caja.position.x, caja.end.y), Vector2(caja.end.x, caja.position.y)]:
+		q = q.expand(_en_imagen(a, cam, Vector3(p.x * Nucleo.E, alto, p.y * Nucleo.E)))
+	var n := 0
+	var k := 0
+	for y in range(maxi(int(q.position.y), 0), mini(int(q.end.y) + 1, a.get_height())):
+		for x in range(maxi(int(q.position.x), 0), mini(int(q.end.x) + 1, a.get_width())):
+			var u := a.get_pixel(x, y)
+			var v := b.get_pixel(x, y)
+			n += 1
+			k += 1 if (u.r - v.r) + (u.g - v.g) + (u.b - v.b) > 0.12 else 0
+	return float(k) / maxf(n, 1.0)
+
+func _el_abside_encendido() -> void:
+	# Los sitios y las alturas, escritos a mano (px de mesa): el RELICARIO, en la isla.
+	var sitios := {"AbsideLuzTorno": Vector2(84.0, 318.0), "AbsideLuzRelicario": Vector2(336.0, 356.0), "AbsideLuzAltar": Vector2(250.0, 424.0)}
+	for k in 3:
+		sitios["AbsideLuzIncensario%d" % k] = inst.mesa.bumpers[3 + k]
+	for k in inst.mesa.bancos[2].size():
+		sitios["AbsideLuzExvotos%d" % k] = inst.mesa.bancos[2][k].centro()
+	var guion := func() -> String: return (mn.modulos["abside"].get_script() as Script).resource_path
+	var tramo_antes: Dictionary = inst._tramo
+	var estado_antes: int = inst._estado
+	sitio = BOLA_NAVE
+	# Como en una noche: la escena pide el aro solo jugando.
+	inst._tramo = {"modo": "noche", "clave": "noche1", "segundos": 0.0}
+	inst._estado = inst.Estado.JUGANDO
+	_campana(0.0, false)
+	r.en_saque = false
+	r.subir_vale = 1.0
+	await _segundos(0.5)
+	_comprobar("(13) apagado: las luces del ábside son las de la mesa grande", guion.call() == "res://cripta3d/grande/mundo/abside.gd", guion.call())
+	_comprobar("(13) y no hay ni un nodo de lo nuevo en toda la escena", root.find_children("Abside*", "", true, false).is_empty(),
+		str(root.find_children("Abside*", "", true, false)))
+	r.subir_vale = 3.0
+	await _segundos(1.5)
+	_comprobar("(13) encendido y abajo: solo el aro de la ESCALINATA", _luces_abside().keys() == ["AbsideAro"], str(_luces_abside()))
+	var aro: MeshInstance3D = root.find_child("AbsideAro", true, false)
+	var en := Vector2(aro.global_position.x, aro.global_position.z) / Nucleo.E
+	_comprobar("(13) en su boca, a ras del suelo", en.distance_to(Vector2(208.0, 856.0)) < 0.1 and absf(aro.global_position.y - 0.018) < 0.001,
+		"%s · %.3f" % [str(en), aro.global_position.y])
+	var va: Array = await _se_ven_todas(["AbsideAro"])
+	_comprobar("(13) y se ve en la imagen", (va[0] as Array).is_empty(), str(va))
+	await _captura("abside_aro")
+	var alto := 0.0
+	var bajo := INF
+	for _k in 125:
+		await _cuadros(1)
+		alto = maxf(alto, _fuerza(aro))
+		bajo = minf(bajo, _fuerza(aro))
+	_comprobar("(13) late, sin apagarse del todo", bajo > 0.4 * alto and bajo < 0.7 * alto, "%.2f a %.2f" % [bajo, alto])
+	inst._estado = inst.Estado.PAUSA
+	await _cuadros(2)
+	var quieto := str(_luces_abside())
+	await _segundos(0.7)
+	_comprobar("(13) en la pausa el aro se queda, quieto", str(_luces_abside()) == quieto and quieto.contains("AbsideAro"), quieto)
+	inst._estado = inst.Estado.JUGANDO
+	# Arriba, encendido.
+	r._poner_abside(true)
+	sitio = BOLA_ABSIDE
+	await _segundos(2.5)
+	var luces := _luces_abside()
+	_comprobar("(13) encendido y arriba: una luz por pieza y la boca del ALTAR, y ninguna más", luces.size() == sitios.size() and luces.has_all(sitios.keys()), str(luces.keys()))
+	var mal := []
+	for nombre: String in sitios:
+		var mi: MeshInstance3D = root.find_child(nombre, true, false)
+		var suelo: float = mn.altura_capa(inst.mesa.altar.capa) if nombre == "AbsideLuzRelicario" else 0.0
+		if Vector2(mi.global_position.x, mi.global_position.z).distance_to(sitios[nombre] * Nucleo.E) > 0.001 or absf(mi.global_position.y - suelo - 0.018) > 0.001 \
+				or mi.layers != Nucleo.CAPA_SIN_REFLEJO or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or mi.get_child_count() > 0:
+			mal.append([nombre, mi.global_position])
+	_comprobar("(13) cada una en su pieza y a ras de su suelo, sin sombra, sin reflejo y sin nada que choque", mal.is_empty(), str(mal))
+	var isla: MeshInstance3D = root.find_child("AbsideLuzRelicario", true, false)
+	_comprobar("(13) la del RELICARIO, en lo alto de la isla", isla.global_position.y > 0.3, "%.3f" % isla.global_position.y)
+	va = await _se_ven_todas(sitios.keys())
+	_comprobar("(13) y se ven todas en la imagen", (va[0] as Array).is_empty(), str(va))
+	await _captura("abside_encendido")
+	var antes := str(_luces_abside())
+	await _segundos(0.7)
+	_comprobar("(13) no laten", str(_luces_abside()) == antes)
+	inst._estado = inst.Estado.PAUSA
+	await _segundos(0.7)
+	_comprobar("(13) y en la pausa siguen igual", str(_luces_abside()) == antes)
+	_comprobar("(13) encendido, las luces de siempre del ábside siguen siendo las suyas", guion.call() == "res://cripta3d/grande/mundo/abside.gd", guion.call())
+	# Otra noche: no queda nada (`reiniciar` apaga sin avisar).
+	inst._estado = estado_antes
+	inst._tramo = tramo_antes
+	r.reiniciar()
+	mn.reiniciar_noche()
+	var ya := _luces_abside().size()
+	await _cuadros(5)
+	_comprobar("(13) otra noche: ninguna a la vista", ya == 0 and _luces_abside().is_empty(), "%d · %s" % [ya, str(_luces_abside())])
+	r.subir_vale = 1.0
+	r.encendida = true
+	sitio = BOLA_NAVE
 
 # ----------------------------------------------------------------- (11) al cerrar
 

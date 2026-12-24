@@ -82,9 +82,12 @@ con fotos (lectores automáticos que no saben nada del juego) y se cambiaron los
 no se entendían; está en «Lo que se ha comprobado sin manos», y sus preguntas son de la 145
 a la 167.
 
+**El 23-dic por la noche** se siguió, otra vez apagado y sin jugar: está en «Lo que cambió el
+23-dic», y su principio se lee en diez minutos. Sus preguntas son la 168 a la 198.
+
 ## Cómo se abre
 
-Hay **dos accesos**, los dos con doble clic, en `cripta3d\una_noche\`:
+Hay **cinco accesos**, todos con doble clic, en `cripta3d\una_noche\`. Los dos de siempre:
 
 - **`JUGAR_UNA_NOCHE.bat`**: la noche de verdad. El alba es en la cuarta hora y
   los números son los de `numeros.cfg`.
@@ -132,7 +135,7 @@ O desde PowerShell:
 
 Se sale con **Alt + F4**. Lo jugado queda guardado.
 
-**Los dos accesos nuevos del 22-dic** (también en `cripta3d\una_noche\`, con doble clic).
+**Los otros tres**, dos del 22-dic y uno del 23 (también en `cripta3d\una_noche\`, con doble clic).
 Como `VER_EL_ALBA.bat`, abren el juego con una **copia** de `numeros.cfg` en la carpeta
 temporal: el fichero de verdad no se toca, lo que se cambie en él con el juego abierto no
 vale (hay que cerrar y volver a abrir el acceso), y lo jugado se graba donde siempre. Si
@@ -141,11 +144,16 @@ los dos guiones (`JUGAR_LO_NUEVO.bat --persona=DANIEL`).
 
 - **`JUGAR_LO_NUEVO.bat`**: todo lo nuevo encendido. Las siete mejoras, sus letreros, su
   sonido, la pausa y el final que cuentan la partida, lo que se pierde al perder la bola y
-  el libro (misiones, cera y velas).
+  el libro (misiones, cera y velas). **Desde el 23-dic**, además: la cera despierta cosas,
+  subir por la ESCALINATA tiene premio, las pistas de las primeras noches (salen siempre) y
+  las frases y luces más claras.
 - **`VER_LAS_MEJORAS_NUEVAS.bat`**: para ver las cuatro mejoras nuevas sin tener que
   ganarlas. Apaga las tres de antes (braseros, lápidas y vela) y **no** lleva el libro. La
   primera oferta trae fuelle, pabilo y cuenco; los tres golpes salen en el sitio del
   fuelle cuando ya lo lleváis, en la oferta siguiente (la de cumplir una hora).
+- **`JUGAR_CON_TODO_DESPIERTO.bat`** (del 23-dic): lo mismo que `JUGAR_LO_NUEVO.bat`, como
+  si ya tuvierais 25 de cera: los cuatro despertares puestos desde la primera noche. Para
+  verlos sin ganarlos. Esa cera es prestada: no se guarda.
 
 **Qué se ve en una noche corta** (como la del 21-dic, de unos 3 minutos). Con
 `JUGAR_LO_NUEVO.bat` veréis la misión junto a la vela, la cera si cumplís la primera hora,
@@ -153,7 +161,8 @@ y de las mejoras nuevas **casi nada**: con el libro, tres de las cuatro (fuelle,
 tres golpes) no salen hasta ganarlas con una misión, y el cuenco va detrás de la de las
 lápidas. **Para verlas, `VER_LAS_MEJORAS_NUEVAS.bat`.**
 
-**Si el parche de esta tanda se pasa a mano**, hay que hacer una cosa más: trae 13 sonidos
+**Si el parche del 22-dic** (el paquete de cambios que se mete en vuestra carpeta; no os
+toca a vosotros) **se pasa a mano**, hay que hacer una cosa más: trae 13 sonidos
 nuevos, y un sonido nuevo **no suena (y no da error)** hasta que Godot lo registra. Hay
 que lanzar una vez, en la carpeta del juego, `python cripta3d/herramientas/godot3d.py
 importar`, o abrir el proyecto con el editor de Godot. La herramienta que pasa el parche
@@ -1028,7 +1037,9 @@ Hecho la noche del 22 al 23-dic, sin nadie delante y en la misma copia aparte, d
 que Daniel pidiera seguir («Puedes seguir desarrollando todo lo que puedas?»). **Todo
 viene apagado**, y apagado la demo se juega, se ve y suena como antes, tengáis las mejoras
 encendidas o no (salvo tres arreglos de dibujo de las mejoras, que no tienen línea).
-**Nadie ha jugado ni oído nada de esto.** Nadie ha decidido diseño por
+**Cuando se construyó, nadie lo había jugado ni oído** (el 23-dic hay ya
+una noche de casi 3 minutos con todo ello encendido, dejada a medias: sin horas, sin cera y sin
+que saliera ninguna de las cuatro mejoras nuevas). Nadie ha decidido diseño por
 vosotros: donde había que elegir, se hizo lo más barato y va como pregunta (83 a 167).
 
 Varias cosas que el apartado del 18-dic daba por no hechas ya tienen una manera
@@ -1067,6 +1078,7 @@ UNA PARTE» o «SE VA TODO»; es la misma palabra que usa la pausa). Hasta el se
 con fotos decía la cifra («BOLA PERDIDA: −5.561») y, encima de un «5.561» (lo que queda,
 que es la otra mitad), ningún lector supo cuál era lo perdido y cuál lo que quedaba. Las
 chispas van con el disco (`disco = false` no tiene chispas); el letrero sale igual.
+(Con `[ayuda] mas_claro = true`, las frases más claras, otra: ver el 23-dic.)
 
 **La pausa y el final cuentan la partida:**
 
@@ -1109,6 +1121,8 @@ chispas van con el disco (`disco = false` no tiene chispas); el letrero sale igu
 Las tres de antes, con sus frases: **BRASEROS** «CADA BRASERO SEGUIDO VALE 100 MÁS»,
 **LÁPIDAS** «CADA LÁPIDA VALE MÁS Y LA FILA ×2» y **VELA** «FILA DE LÁPIDAS O ESCUDOS:
 +12 S» (los exvotos no dan vela).
+(Con `[ayuda] mas_claro = true`, las frases más claras, BRASEROS y VELA dicen otra: ver el
+23-dic.)
 
 **Sitio y orden de salida.** Cada sitio ofrece una mejora cada vez, siempre en este orden,
 y la siguiente no sale hasta que lleváis la de delante:
@@ -1204,6 +1218,188 @@ se conserva vuestro `encendidas = true`). La huella de los números pasa de `f66
 | `[libro] facil_tras` | `2` | noches sin cumplir ninguna para que pidan menos (0 nunca) |
 | `[libro] linea` | `true` | la misión se lee junto a la vela mientras se juega |
 
+### Lo que cambió el 23-dic
+
+**Si solo tenéis diez minutos, leed esto.**
+
+- **Qué hay:** la cera (lo que se queda de una noche para otra) despierta cosas; si subís por la
+  ESCALINATA (la escalera del centro), arriba vale el triple un rato; las primeras noches salen
+  pistas que explican el juego; y varias frases, luces y letras son más claras.
+- **Dos palabras:** el **repique** es el número grande de abajo a la derecha (lo sumáis con cada
+  golpe y, al tocar la campana, se convierte en vela). El **ÁBSIDE** es el piso de arriba.
+- **Todo viene apagado de serie:** si abrís el juego de siempre, no sale nada de esto. Se
+  enciende con los dos accesos de abajo.
+- **Cómo se abre:** en la carpeta del juego, `C:\dev\tilt-os-3d\cripta3d\una_noche\`, doble clic
+  en `JUGAR_CON_TODO_DESPIERTO.bat`, para ver qué hace cada cosa. Palas con **A** y **D**, bola
+  con **ESPACIO** (mantenido), salir con **Alt + F4**.
+- **Después, dos o tres noches con `JUGAR_LO_NUEVO.bat`.** Con todo ya despierto no queda nada
+  por despertar, y no salen «TE FALTAN N DE CERA PARA: …» ni «LA CERA HA DESPERTADO: …». Las
+  preguntas 168 y 198 se contestan con este segundo, y la 171 cuando llevéis varias noches con él.
+- **Vuestra cera:** la prestada del primer acceso no se guarda; la que ganéis jugando, con
+  cualquiera de los dos, sí. Cuánta tenéis lo dice la portada (la pantalla del principio), junto
+  al nombre. Para comparar con el juego sin nada de esto, `JUGAR_UNA_NOCHE.bat`.
+- **Tres preguntas para empezar:** la **168** (¿la cera os da ganas de jugar otra noche?), la
+  **175** (¿el aro de la ESCALINATA sobra?) y la **180** (¿se entiende el juego con las
+  pistas?). Contestad de palabra o en el chat, diciendo el número.
+- **Lo que dicen las pruebas con un jugador automático** (un programa que juega solo): con la cera
+  despierta y el triple, al que juega bien la noche le dura casi dos minutos más; el triple solo
+  casi no pesa.
+
+**Por qué.** El 23-dic Daniel preguntó: «Puedes seguir trabajando sin mi opinión?». Se siguió
+con lo que habíais dicho que faltaba: que no se entendían las mejoras, que no apetecía jugar
+otra y que subir no tenía premio. **Nadie ha jugado ni oído nada de lo del 23.** Donde había
+que elegir, se ha elegido lo más barato de deshacer y va como pregunta (de la 168 a la 198).
+
+**Cómo se enciende.** Con los dos accesos (con `JUGAR_LO_NUEVO.bat` se despierta lo que alcance
+vuestra cera; sin nada de cera, la primera noche no hay nada despierto), o línea a línea en
+`numeros.cfg`, el fichero de ajustes, que se abre con el Bloc de notas (la tabla está al final
+de este apartado). No hay ningún sonido nuevo.
+
+#### La cera despierta cosas
+
+| Cera | Qué despierta |
+|---|---|
+| 1 | La campana empieza medio llena |
+| 5 | Empezáis con 1 ánima (una de las llamas azules) encendida |
+| 12 | La primera campanada vale doble |
+| 25 | Cada hora cumplida da 10 s más de vela |
+
+- Cuenta la cera de toda la vida de quien juega, y no se gasta. Lo que ganéis esta noche
+  empieza a valer en la siguiente. Hace falta el libro, que son las misiones y la cera
+  (`[libro] encendido = true`).
+- La cera sale de las grabaciones, los ficheros que el juego guarda de cada noche en
+  `C:\dev\cascabel-prueba\`: si se borran o se mueven, baja, y algo puede volver a dormirse. Si
+  el fichero de las misiones (`misiones.cfg`) está mal escrito no despierta nada, ni con la cera
+  prestada.
+- La campana medio llena y el ánima las tenéis al empezar la noche: perder la bola no las quita.
+  La primera campanada vale doble aunque suelte poco; si no tiene repique que soltar, no dobla
+  nada, y esa ya ha sido la primera.
+- Los 10 s entran siempre, porque **la vela crece 10 s con cada hora** (también en la del
+  alba) y al acabar la noche vuelve a su tamaño. No se ve más alta.
+- **Lo que se lee:**
+  - Al empezar, «ESTA NOCHE, POR TU CERA» y debajo, 5 s, solo lo que más cera pide.
+  - Jugando, «CAMPANADA DOBLE» y «+10 s POR TU CERA» (al invitado, «POR LA CERA»).
+  - Al final, «LA CERA HA DESPERTADO: …» o «TE FALTAN N DE CERA PARA: …», y en la portada lo que
+    falta, si cabe.
+  - La pausa, con `pausa_explica` (la línea que hace que la pausa cuente cómo vais), lo cuenta
+    todo solo si cabe: con todo despierto, con tres mejoras cogidas ya no cabe (con menos cera
+    aguanta alguna más).
+- Si la vela se ve pintada plana en vez de en 3D (pasa con las cámaras RASANTE, CORO y PLAZA,
+  que se cambian con la **C**, o con la línea `vela_2d`, que la pone así siempre), el «= N s»
+  de junto al repique no cuenta ni el doble ni los 10 s.
+
+**Medido con el jugador automático** (no es una persona; 18 noches por cada caso):
+
+- Los 10 s entran todos (sumando las 18 noches, 490 de 490 con el que juega mal y 1.030 de
+  1.030 con el que juega bien). Antes de que la vela creciera entraban 318 de 480 y 397 de
+  1.010. No se puede decir que den horas de más.
+- Solo con las cuatro cosas despiertas, al que juega bien la noche le dura 1,5 minutos más (en 17
+  de las 18 noches; justo en el límite que nos habíamos puesto), con más puntos y campanadas.
+  Sumando además el triple de arriba, casi 2 minutos más. Al que juega mal solo se le nota en los
+  puntos; en minutos y horas la diferencia es tan pequeña que puede ser casualidad.
+- ¿Cuándo llega? El que juega mal llega a 1 de cera al acabar la primera noche; a 5, entre la
+  primera y la tercera; a 12, entre la segunda y la cuarta; y a 25, hacia la quinta (entre la
+  cuarta y la séptima), según qué noches toquen. El que juega bien, a 1, 5 y 12 en la primera y
+  a 25 en la segunda. Es orientativo: en el juego las misiones cambian al cumplirlas, y la
+  cuenta usa las mismas cada noche.
+
+#### Subir por la ESCALINATA tiene premio
+
+- Al completarla se enciende el ÁBSIDE y cinco piezas de arriba suman **el triple**: los
+  INCENSARIOS (los bumpers), los EXVOTOS (las dianas que se tumban), el TORNO (el molinete),
+  el RELICARIO (el hoyo que atrapa la bola) y el ALTAR (su raíl). Las gomas y los postes de
+  arriba, no.
+- Dura hasta que la bola baja por un SUMIDERO (los túneles de los lados que la devuelven
+  abajo), se pierde, sale otra o acaba la noche. El lanzamiento, que deja la bola arriba, no
+  enciende nada.
+- **Cómo se ve:**
+  - Un aro ámbar marca la entrada de la ESCALINATA. Solo sale con la bola abajo, sin mejora
+    ofrecida y sin la campana lista.
+  - Arriba se encienden las piezas que valen triple, y encima del repique se lee «ARRIBA VALE
+    TRIPLE» (con la bola perdida, ahí sale su aviso). Suena como la vela al prenderse, más agudo.
+- En la pausa, con el ÁBSIDE encendido y una mejora ofrecida: «HAY UNA MEJORA ENCENDIDA ABAJO:
+  COMPLETA UNO DE LOS SITIOS CON LUZ DE COLOR».
+- Por lo que medimos el 11-dic probando tiros con un programa, esa entrada casi no se puede
+  apuntar. Es un premio de cuando sale.
+
+**Medido con el jugador automático** (no apunta; 18 noches por cada caso):
+
+- Por noche lo intenta unas 9 a 11 veces y sube unas 3. El ÁBSIDE queda encendido 12 s (el
+  que juega mal) o 31 a 35 s (el que juega bien): un 5 % del tiempo que la bola pasa arriba.
+- Lo que pone el triple es entre el 1,3 y el 3 % de los puntos. No se ve ningún segundo de
+  vela de más.
+- No se ve que fallar la ESCALINATA cueste bolas de más (tampoco que las ahorre). Solo se ha
+  medido el triple; el doble y el cuádruple, no.
+
+#### Las pistas de las primeras noches
+
+Salen arriba, de una en una, cada una una vez por noche y sin parar el juego: de 2 a 3,4 s en
+pantalla y al menos 7 s desde que sale una hasta la siguiente (la de lanzar y el aviso del
+alba, 4 s). Sustituyen a las cinco viejas de la campana (línea `pistas_campana`). **Encendidas
+a mano (`pistas_guia = true`), salen hasta que cada persona acaba tres noches** (las que dejáis
+a medias no cuentan; al invitado, siempre). **Con `JUGAR_LO_NUEVO.bat` y
+`JUGAR_CON_TODO_DESPIERTO.bat` salen siempre.**
+
+| Cuándo | Qué dice |
+|---|---|
+| Al sumar repique | «CADA GOLPE SUMA REPIQUE: EL NÚMERO GRANDE» |
+| La campana empieza a llenarse | «LOS RAÍLES LLENAN LA CAMPANA: EL CÍRCULO DEL SUELO» |
+| Campana lista | «CAMPANA LISTA: ENTRA POR UNA FLECHA QUE ARDE» |
+| Primera oferta | «ELIGE UNA MEJORA CON LA BOLA: LAS OTRAS SE APAGAN» (con un solo sitio: «COMPLETA EL SITIO CON LUZ Y GANAS UNA MEJORA») |
+| 15 s sin coger ninguna | «COMPLETA UN SITIO CON LUZ Y TE LLEVAS SU MEJORA» |
+| Desde la segunda campanada | «LA CAMPANA HA CAMBIADO TU REPIQUE POR VELA» |
+| Desde la tercera, con ánimas | «6 LLAMAS AZULES (ÁNIMAS) CUMPLEN UNA HORA» |
+| Desde la cuarta, sin haber subido | «ARRIBA VALE TRIPLE SI SUBES POR LA ESCALINATA» |
+| Al cumplir una hora | «HORA CUMPLIDA: TE DA VELA Y ELIGES OTRA MEJORA» (o solo una de las dos) |
+| Al perder la bola, con la vela ya encendida | «CADA BOLA PERDIDA QUEMA VELA» (si no está puesto `mas_claro` o `derrame_visible`, puede decir «PERDER LA BOLA QUITA REPIQUE Y QUEMA VELA») |
+| Al ganar cera con una hora | «CADA HORA DA CERA, QUE SE QUEDA PARA SIEMPRE» (o que ayuda la próxima noche) |
+
+Lo de «desde la segunda, la tercera o la cuarta campanada» es con las mejoras encendidas, como
+con los dos accesos de jugar; sin ellas, una antes. Si lo que pide una pista ya está hecho, la
+pista se quita. En la pausa no corren.
+
+#### Más claro: frases, luces y letras
+
+Se enciende con la línea `[ayuda] mas_claro`. La frase de la bola perdida pide además `[sala]
+derrame_visible = true`.
+
+| Antes | Ahora |
+|---|---|
+| «CADA BRASERO SEGUIDO VALE 100 MÁS» | «SIN TOCAR PALA, CADA BRASERO +100» |
+| «FILA DE LÁPIDAS O ESCUDOS: +12 S» | «CADA FILA ENTERA DE ABAJO: +12 S» |
+| Al coger la VELA, ninguna señal en el suelo | Las tres LÁPIDAS y los tres ESCUDOS se encienden en lila (blanco con el borde lila) 6 s. Si hay otra mejora ofrecida, no salen |
+| «BOLA PERDIDA: SE VA LA MITAD» | «PIERDES MEDIO REPIQUE» (o TODO EL, o PARTE DEL) |
+| «MISIÓN · 1 DE 3» | «MISIÓN · LLEVAS 1 DE 3», y «llevas 1 de 3» en la pausa, si cabe (con dos mejoras o más, a veces no) |
+| Las frases del suelo de LÁPIDAS y CORO, casi una encima de otra | La de las LÁPIDAS, pegada a ellas; la del CORO, más abajo, a la izquierda de su aro |
+| Las luces de mejora junto a la vela, sin nombre | Cada una con su letra: B braseros, V vela, L lápidas, C cuenco, F fuelle, P pabilo, T tres golpes |
+
+#### Las líneas
+
+Nueve líneas nuevas en `numeros.cfg`. Al pasar esto a vuestra carpeta se ponen solas, apagadas:
+no tenéis que hacer nada. Solo si usáis un `numeros.cfg` guardado de antes, el juego dice la primera
+que falta y cuántas más hay, y no empieza hasta que se añaden.
+
+| Línea | De serie | Qué hace |
+|---|---|---|
+| `[libro] despertares` | `false` | la cera despierta cosas |
+| `[libro] cera_prestada` | `0` | cera de más solo para decidir qué está despierto: no se guarda |
+| `[libro] despierta_campana` | `1` | con cuánta cera empieza la campana medio llena |
+| `[libro] despierta_anima` | `5` | con cuánta, 1 ánima encendida |
+| `[libro] despierta_doble` | `12` | con cuánta, la primera campanada doble |
+| `[libro] despierta_regalo` | `25` | con cuánta, 10 s más por hora |
+| `[sala] subir_vale` | `1.0` | por cuánto se multiplica lo de arriba tras subir (1 nada; hasta 5) |
+| `[ayuda] pistas_guia` | `false` | las pistas nuevas |
+| `[ayuda] mas_claro` | `false` | las frases, luces y letras más claras |
+
+En cuántas noches salen las pistas lo manda `[ayuda] pistas_noches` (ya estaba; de serie `3`,
+con los dos accesos de jugar `99`).
+
+La «huella» de los números es un código que resume los ajustes; la hoja de resultados separa las
+noches por él. De serie pasa de `c8ef3075` a `acdd06d2`. Vuestro `encendidas = true` (las
+mejoras) se conserva: por eso en vuestra carpeta pasa de `7da3c0af` a `f1ba37ce`. Cada acceso
+tiene su huella: con `mejores_de_ahora = true` (la portada solo cuenta las noches con los
+ajustes de ahora) no se mezclan. La cera **ganada** con todo despierto se guarda; la prestada, no.
+
 ## Dónde queda lo jugado
 
 En la misma carpeta que la prueba de manos, **`C:\dev\cascabel-prueba\`**: un
@@ -1236,6 +1432,10 @@ había a la vista y lo que pedía cada una, la cera que ya se traía, cada misi�
 cada cera ganada. **No hay fichero de partida guardada aparte: el libro (cera, misiones
 cumplidas, mejoras abiertas) se saca de estas grabaciones, persona a persona.** Borrar o
 mover grabaciones quita lo ganado en ellas. Las noches automáticas no cuentan.
+
+**El 23-dic** la huella cambia otra vez y la cabecera gana los nueve renglones de las líneas
+nuevas; con ellas apagadas, no sale nada más de nuevo en una grabación. Cuando la cera
+despierta la campana medio llena, se apunta además un renglón `carga` al empezar.
 
 **Eso es solo lo que se juega con las manos** (el doble clic del `.bat`, o Godot
 abierto a mano). Lo que lanza `godot3d.py` (las comprobaciones y las capturas) lo
@@ -1649,7 +1849,7 @@ encendidas hacen en cada punto lo que pone «Hoy». Las que se miran con los ojo
     ajustan los números hasta que la noche dure lo de antes. (c) Lo decidimos después de
     jugarlas.
 
-**Lo que salió el 22-dic** (nadie lo ha jugado ni oído). Entre corchetes, lo que está
+**Lo que salió el 22-dic** (preguntado antes de que lo jugarais). Entre corchetes, lo que está
 puesto hoy. Cada una se cambia en una línea de `numeros.cfg` o de `misiones.cfg`, o es un
 número fijo en el programa que se dice. Ninguna hace falta para probar. Las preguntas 69,
 70 y 81 de arriba tienen ya una manera construida, apagada.
@@ -1847,21 +2047,32 @@ en «Lo que se ha comprobado sin manos»):*
      Daniel y no se ha tocado. Propuesta, detrás de «Cada campanada alarga la vela…»: «Cada
      golpe suma repique, el número grande: al tocar la campana se convierte en vela.» [no
      tocada]
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] pistas_guia = true`,
+     las pistas nuevas; ver la 180)
 146. **La cera: los tres lectores supieron qué es y los tres escribieron «ni idea» de para
      qué sirve.** Hoy no sirve más que para verse (las velas que se quedan en la sala), y
      dos de los tres se quedaron esperando un uso. (a) Así, y que el juego lo diga claro [lo
      que hay: «La cera no se gasta: cada una es una vela…»]; (b) que se pueda gastar en algo
      (habría que decidir en qué).
+     (23-dic: ya hay una manera hecha, apagada: `[libro] despertares = true`,
+     la cera despierta cosas; ver la 168)
 147. BRASEROS dice «CADA BRASERO SEGUIDO VALE 100 MÁS» y nadie entendió que tocar la pala
      corta la cuenta. ¿Se cambia a «SIN TOCAR PALA, CADA BRASERO +100»? [no tocada: es una
      frase del 18-dic, de lo que ya habéis jugado]
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] mas_claro = true`,
+     frases y luces más claras; ver la 183)
 148. Los «escudos» de la mejora VELA no los encontró nadie (están en la pared derecha, de
      canto y a oscuras). (a) nada [lo que hay]; (b) que se enciendan un momento, con las
      lápidas, al coger VELA; (c) otra frase.
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] mas_claro = true`,
+     frases y luces más claras; ver la 186)
 149. Las frases de la oferta se amontonan en el suelo: la de las lápidas y la de los braseros
      salen una encima de otra y lejos de su sitio, y los tres lectores se quejaron. ¿Se
      separan y se agrandan? ¿Y un «ELIGE UNA» mientras la oferta está abierta? (ninguno supo
      que al coger una se apagan las otras) [no tocado: es del 18-dic]
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] mas_claro = true`,
+     frases y luces más claras; ver la 187. Lo de «elige una», con las pistas, `[ayuda] pistas_guia = true`: la
+     180)
 150. El premio de cada misión sale en la portada, en la pausa y al cumplirla. ¿También
      jugando, en el letrero de junto a la vela (un renglón más)? [no: no cabe sin tapar la
      sala]
@@ -1869,6 +2080,8 @@ en «Lo que se ha comprobado sin manos»):*
      el rojo de BRASEROS con el rosa del FUELLE y, al encenderse, el azul del CUENCO se ve
      casi blanco, como el PABILO. (a) nada [lo que hay]; (b) otros colores; (c) una letra en
      cada ficha.
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] mas_claro = true`,
+     frases y luces más claras; ver la 195)
 152. El soplo del FUELLE: en foto no lo entendió nadie (con una pregunta mal hecha). Miradlo
      jugando: ¿se entiende que está llenando la campana?
 153. TRES GOLPES dice ahora «CADA 3 CAMPANADAS, REPIQUE TRIPLE» (antes «CADA TERCERA
@@ -1893,6 +2106,8 @@ en «Lo que se ha comprobado sin manos»):*
      «BOLA PERDIDA: SE VA MEDIO REPIQUE» (más largo: con la vela en el panel plano no cabe en
      un renglón y habría que achicar la letra); (c) con la cifra, en dos renglones: «BOLA
      PERDIDA» y debajo «SE VA LA MITAD: −5.561».
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] mas_claro = true`,
+     frases y luces más claras; ver la 184)
 156. «EL CUENCO GUARDA TU REPIQUE» sale en el mismo sitio cuando el cuenco salva una bola que
      llevaba repique (va con `se_nota`). ¿Ayuda, o es demasiado letrero? Ningún lector supo
      que el cuenco se vuelve a llenar con cada campanada: no lo dice ningún texto (su frase
@@ -1910,6 +2125,8 @@ en «Lo que se ha comprobado sin manos»):*
 158. El círculo del suelo es la campana llenándose, y nada lo dice («deduzco que es la carga
      de la campana, pero nada lo dice»). Hay una línea de antes, apagada, que le pone
      rótulo: `[sala] rotulo_campana`. ¿La probáis encendida?
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] pistas_guia = true`,
+     las pistas nuevas; ver la 180)
 159. Si se pausa justo después de un aviso, el aviso se queda detrás del cartel de la pausa
      y se lee cortado («+1 DE CER»). (a) se deja [lo que hay]; (b) se esconde mientras dura
      la pausa.
@@ -1918,6 +2135,7 @@ en «Lo que se ha comprobado sin manos»):*
      `dejar_cobra` cabe siempre entera; se quita algo con `dejar_cobra = false` o con
      misiones más largas que las de serie. (a) Así [lo que hay]; (b) letra más pequeña en la
      pausa, para que quepa siempre todo.
+     (23-dic: con lo nuevo encendido ya no cabe siempre entera, ni con las misiones de serie)
 161. Con un aviso de error, el cartel del final no dice qué es la cera (nunca, quepa o
      no); y con el aviso y las frases más largas tampoco nombra las misiones de la próxima
      noche (dice «La próxima noche una es más fácil.» a secas). (a) Así [lo que hay];
@@ -1933,17 +2151,23 @@ en «Lo que se ha comprobado sin manos»):*
      lector supo qué es una «hora» ni qué pasa al cumplirla (con el libro da cera; la
      cuarta es el alba). ¿Se dice en la pausa, o en la portada? [no tocado: «hora» es
      palabra del 7-dic]
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] pistas_guia = true`,
+     las pistas nuevas; ver la 180)
 164. La cera, en el cartel del final: «La cera no se gasta: cada una es una vela que se queda
      encendida en la sala.» Entienden que no se gasta, pero «cada una» les suena raro y
      siguen sin saber si sirve para algo más (no sirve: es la 146). Los tres creen que la
      dan solo las misiones, y la dan sobre todo las horas. Otra frase posible: «Cada punto
      de cera es una vela que se queda encendida en la sala: es un recuerdo, no se gasta.»
+     (23-dic: ya hay una manera hecha de que sirva, apagada: `[libro] despertares = true`,
+     la cera despierta cosas; ver la 168)
 165. Perder la bola quema además vela (4 s de serie, `[vela] por_drenaje`; también con el
      cuenco). Hoy lo dicen la gota que cae en el cirio, su sonido y, una sola vez, la pista
      «CADA BOLA PERDIDA QUEMA VELA»; el «−4 s» de junto a la vela está apagado de serie
      (`[pantalla] segundos_vela`). Un lector, ante la foto: «No veo que la vela haya
      perdido nada.» (a) Así [lo que hay]; (b) un «−4 s» junto a la vela solo al perder la
      bola.
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] pistas_guia = true`,
+     las pistas nuevas; ver la 180)
 166. «LLENA LA CAMPANA» (lo que toca ahora, en la pausa) y «TOCA LA CAMPANA» (las
      misiones): los tres lectores del tercer examen dudaron de si es lo mismo («no sé si
      meter la bola por un raíl es tocarla o solo llenarla»). No lo es: primero se llena por
@@ -1954,6 +2178,125 @@ en «Lo que se ha comprobado sin manos»):*
      número de la misión, y a dos les faltó saber qué hace la mejora del premio. (a) Así
      [lo que hay]; (b) «llevas 1 de 3» (algo más largo: habría que medir la pausa más
      llena); (c) decir también qué hace la mejora (en la pausa más llena no cabe).
+     (23-dic: ya hay una manera hecha, apagada: `[ayuda] mas_claro = true`,
+     frases y luces más claras; ver la 185)
+
+**Lo que salió el 23-dic** (nadie lo ha jugado ni oído). Jugad primero una vez con
+`JUGAR_CON_TODO_DESPIERTO.bat` y luego dos o tres noches con `JUGAR_LO_NUEVO.bat`; las que
+dicen «es opinión» no se pueden probar. Entre corchetes, lo que está puesto hoy de serie;
+`JUGAR_LO_NUEVO.bat` y `JUGAR_CON_TODO_DESPIERTO.bat` lo encienden todo.
+
+*Las de fondo:*
+
+168. ¿Que la cera despierte cosas os da ganas de jugar otra noche? Contestadla después de dos o
+     tres noches con `JUGAR_LO_NUEVO.bat`, que usa vuestra cera. [de serie no despierta nada:
+     `[libro] despertares = false`, la línea que hace que la cera despierte cosas]
+169. Las cosas despiertan siempre en el mismo orden. ¿Lo preferís así, o elegir entre tres con la
+     bola, en la mesa? Es opinión: elegir no está hecho y no se puede probar. [orden fijo; elegir
+     habría que programarlo]
+170. Con 25 de cera, cada hora cumplida os da 10 s más de vela, aunque la vela esté llena. ¿Está
+     bien así? Se ve con `JUGAR_CON_TODO_DESPIERTO.bat`: al cumplir una hora sale «+10 s POR TU
+     CERA». [Para que entren siempre, la vela crece por dentro (no se ve más alta) y vuelve a su
+     tamaño al acabar la noche. Antes, con la vela llena, se perdían: con el jugador automático
+     entraban 318 de 480 s jugando mal y 397 de 1.010 jugando bien; ahora, todos. Cambiarlo pide
+     programarlo]
+171. ¿Las cosas despiertan pronto o tarde? Contestadla después de varias noches con
+     `JUGAR_LO_NUEVO.bat` (con la cera prestada no se puede saber). Con el automático, el que juega
+     mal tiene la última desde la sexta noche y el que juega bien, desde la tercera (es
+     orientativo; lo ganado vale desde la noche siguiente). [con cuánta cera despierta cada cosa,
+     en el apartado `[libro]`:
+     `despierta_campana = 1` (la campana medio llena), `despierta_anima = 5` (1 ánima),
+     `despierta_doble = 12` (la primera campanada doble), `despierta_regalo = 25` (10 s más por
+     hora)]
+172. El letrero del principio («ESTA NOCHE, POR TU CERA»), ¿cada noche, o solo la primera tras
+     despertar algo? Ahora sale cada noche, 5 s: después de verlo unas cuantas, decid si cansa.
+     [cada noche, 5 s; lo otro no está hecho]
+173. ¿Notáis la primera campanada doble, o hace falta que suene distinta o que se vea el número
+     doblarse? [se lee «CAMPANADA DOBLE»; suena como todas]
+174. Cuando subáis por la ESCALINATA y arriba se lea «ARRIBA VALE TRIPLE», ¿merece la pena haber
+     subido? Si no, ¿cuánto debería valer? Con el automático, el triple pone entre el 1,3 y el 3 %
+     de los puntos y no da vela de más que se vea. [`[sala] subir_vale` (por cuánto se multiplica
+     lo de arriba) = 1.0 de serie, o sea nada; con los dos accesos de jugar, 3; admite hasta 5]
+175. El aro ámbar de la entrada de la ESCALINATA (la escalera del centro), ¿lo dejamos, o lo
+     quitamos y subir queda como premio de cuando sale? Fijaos al jugar en si os hace tirar ahí y
+     perder la bola (con el automático no se ve que fallarla cueste bolas de más, pero él no
+     apunta). El aro no se puede apagar por separado. [ámbar, late cada 2 s; no sale con una
+     mejora ofrecida ni con la campana lista]
+176. Subir da solo puntos. ¿Debería dar algo más (cargar la campana, por ejemplo)? Es opinión.
+     [solo puntos; más habría que programarlo]
+177. ¿Se entiende por qué unas veces arriba vale triple y otras no, o parece un fallo? Si no
+     llegasteis a subir por la ESCALINATA, decidlo. [solo lo enciende subir por la ESCALINATA, no
+     el lanzamiento; se apaga al bajar, al perder la bola o al salir otra. El automático lo tiene
+     encendido un 5 % del tiempo que pasa arriba]
+178. Al completar la ESCALINATA suena lo mismo que cuando se prende la vela, pero más agudo.
+     ¿Vale, o se confunde con la vela prendiéndose? [fijo del programa]
+179. «ARRIBA VALE TRIPLE», encima del número del repique: ¿se entiende que habla del piso de
+     arriba? [así; la otra frase posible es «AQUÍ ARRIBA VALE TRIPLE»]
+
+*Lo que se lee:*
+
+180. Con las pistas de las primeras noches, ¿se entiende el juego? [`[ayuda] pistas_guia` (las
+     pistas nuevas) = `false` de serie; son once]
+181. ¿Las pistas vuelven cada noche hasta que acabéis tres, o cada una solo la primera vez? Con
+     los dos accesos de jugar salen todas las noches: decid si molesta que se repitan.
+     (a) cada noche [lo que hay: `[ayuda] pistas_noches` (en cuántas noches salen) = 3; con los
+     accesos, 99: siempre]; (b) solo la primera vez de cada persona [no hecho: habría que
+     guardarlo].
+182. ¿Da tiempo a leer las pistas con la bola en juego? [de 2 a 3,4 s en pantalla y 7 s desde
+     que sale una hasta la siguiente; fijo del programa]
+183. Con los accesos, la mejora de los braseros dice «SIN TOCAR PALA, CADA BRASERO +100» (antes,
+     «CADA BRASERO SEGUIDO VALE 100 MÁS»). ¿Se entiende que tocar la pala corta la cuenta? [la
+     frase nueva va con `[ayuda] mas_claro` (frases, luces y letras más claras), apagada de serie]
+184. Al perder la bola caben en un renglón la causa o lo que se pierde, no las dos. ¿Qué
+     preferís? Con los accesos leéis la (b). (a) «BOLA PERDIDA: SE VA LA MITAD» [la de antes: sale
+     con `derrame_visible` (se ve caer lo que se pierde) y sin `mas_claro`; de serie no sale
+     ninguna]; (b) «PIERDES MEDIO REPIQUE» [con `derrame_visible = true` y `mas_claro = true`];
+     (c) las dos cosas en dos renglones [no hecho].
+185. Con los accesos se lee «MISIÓN · LLEVAS 1 DE 3»: ¿ya no se confunde con el número de la
+     misión? [con el libro (misiones y cera) encendido y sin `mas_claro` dice «MISIÓN · 1 DE 3»;
+     de serie no hay misiones]
+
+*Lo que se ve:*
+
+186. Al coger la VELA, las lápidas y los escudos se encienden en lila. ¿Habéis encontrado los
+     escudos? Si al cogerla había otra mejora ofrecida, las luces no salen: decidlo. [`[ayuda]
+     mas_claro = false` de serie: sin luces]
+187. Las frases que salen en el suelo junto a las LÁPIDAS y el CORO, ¿se leen mejor, sin
+     taparse una a otra? (Antes salían casi una encima de otra.) [con `letrero = 2` y
+     `mas_claro = false`, donde siempre; de serie no salen]
+
+*Para probar:*
+
+188. ¿Por dónde preferís empezar: con todo despierto, o ganando la cera desde donde la tengáis?
+     Contestadla después de haber probado los dos. [`JUGAR_CON_TODO_DESPIERTO.bat` (25 de cera
+     prestada) / `JUGAR_LO_NUEVO.bat` (la vuestra); `[libro] cera_prestada` (cera de más, que no
+     se guarda) = 0 de serie]
+
+*Las que salieron al construirlo:*
+
+189. Los despertares (lo que la cera despierta) son cuatro: campana medio llena, un ánima,
+     primera campanada doble y 10 s por hora. ¿Estos, u otros (empezar con una mejora puesta, que
+     quepan cinco mejoras)? [estos cuatro; lo que da cada uno está fijo en el programa; con cuánta
+     cera llega cada uno sí se puede cambiar: las líneas de la 171]
+190. El letrero del principio dice solo lo que más cera pide. ¿Que diga todo lo despierto?
+     [solo eso; lo demás, en la pausa si cabe]
+191. ¿Sobra o falta alguna pista? [once]
+192. ¿Hace falta un aviso escrito cuando queda poca vela? Fijaos alguna noche en el final, con la
+     vela muy baja. [no hay: la sala se va oscureciendo desde 45 s y por debajo de 20 s suena un
+     latido cada 5 s]
+193. Cuando la pista nombra la ESCALINATA, ¿sabéis cuál es? [la frase no la señala; a la vez
+     hay un aro ámbar en su entrada, pero a la vista hay más de un aro]
+194. Las luces lila de la VELA, ¿bastan 6 segundos? [6 s; fijo del programa]
+195. Las letras en las luces de junto a la vela (B braseros, V vela, L lápidas, C cuenco,
+     F fuelle, P pabilo, T tres golpes), ¿ayudan a saber qué mejoras lleváis? [`mas_claro =
+     false` de serie: luces sin letra]
+196. Con el ÁBSIDE encendido sale un aro en la entrada del ALTAR (el raíl de arriba), pegado al
+     círculo de la campana del piso de arriba. Los dos son dorados y redondos. ¿Se confunden?
+     [los dos así]
+197. La campana medio llena invita a tocarla pronto y la primera campanada doble, a esperar.
+     ¿Os molesta que tiren cada una para un lado? [las dos a la vez desde 12 de cera]
+198. En la portada, «TE FALTAN N DE CERA PARA: …» va del mismo color que las misiones. ¿La
+     veis? Se mira con `JUGAR_LO_NUEVO.bat` (con todo despierto no sale). [mismo color]
 
 ## Lo medido antes de que juguéis
 
@@ -2164,6 +2507,23 @@ El detalle, en `C:\dev\cascabel-rumbo\sigue_22dic\b2\INFORME.md` (misiones) y
 `sigue_22dic\med\INFORME.md` (mejoras).
 
 ## Lo que se ha comprobado sin manos
+
+**Lo del 23-dic:**
+
+- **Las comprobaciones sobre lo que se entrega**, todas a 0 fallos: reglas 800.921, sonido 474,
+  escena 1.092, batería 647 de 647, disco 146, bocas 160, libro 506, vista 756, velas 79 y
+  nuevas 170. (Después solo han cambiado los accesos y este manual.)
+- **Con todo lo nuevo apagado, igual que el 22-dic:** fotos, piezas de la escena, textos,
+  sonidos, grabaciones (salvo los renglones de más de la cabecera) y reglas.
+- **Noches grabadas y vueltas a jugar** desde su grabación, con lo nuevo encendido: salen sin
+  diferencias.
+- **Los accesos:** el lector de los números da por buena la copia que prepara cada uno, y el de
+  todo despierto es el otro más la cera prestada. Con una línea mal escrita, el acceso lo dice
+  y no abre.
+- **Examen con fotos** (cuatro lectores automáticos; no han jugado). No supieron cómo se sube,
+  cuál es la ESCALINATA ni por qué arriba unas veces vale triple y otras no, y echaron en
+  falta un aviso de vela baja. Algunos textos se cambiaron después; lo demás va en las
+  preguntas.
 
 **Lo del 22-dic (apagado; lo de antes sigue debajo):**
 
@@ -2499,11 +2859,24 @@ El detalle, en `C:\dev\cascabel-rumbo\sigue_22dic\b2\INFORME.md` (misiones) y
 
 ## Lo que no está comprobado
 
+**Lo del 23-dic:**
+
+- **Nadie ha jugado ni oído nada**: ni si la cera da ganas, ni si las pistas se entienden, ni
+  cómo suena el ÁBSIDE al encenderse.
+- Las fotos, solo a 1920×1080. Las frases y las letras nuevas no se han mirado en otros
+  tamaños ni, las letras, con otras cámaras.
+- Las medidas son de un jugador automático y de noches sueltas: la cera se puso de golpe, no
+  ganada noche a noche. Se hicieron con el código de la madrugada; con el final solo se han
+  comprobado iguales tres de ellas. El doble y el cuádruple arriba no se han medido, ni por
+  separado la campana, el ánima y los 10 s.
+- Noches con las pistas jugadas hasta el alba.
+
 **Lo del 22-dic:**
 
-- **Nadie ha jugado ni oído nada de esta tanda** (ni las mejoras nuevas, ni el libro, ni los
-  13 sonidos nuevos, que solo están medidos). Daniel jugó el 21-dic con las tres mejoras de
-  antes, no con esto. Las sondas mueven las mejoras con la bola clavada y sucesos puestos a
+- **Cuando se construyó, nadie lo había jugado ni oído** (ni las mejoras nuevas, ni el libro,
+  ni los 13 sonidos nuevos, que solo estaban medidos). El 23-dic hay ya una noche de casi 3
+  minutos con ello encendido, dejada a medias (sin horas, sin cera y sin que saliera ninguna de
+  las cuatro mejoras nuevas); de lo que se vio y se oyó en ella no hay nada apuntado. Las sondas mueven las mejoras con la bola clavada y sucesos puestos a
   mano.
 - El cuenco solo se ha mirado en algunas cámaras (se lee en la de jugar y en la de arriba; en
   la rasante apenas asoma el borde; en las de CORO, PLAZA y CRIATURA queda fuera). Los
@@ -2684,6 +3057,21 @@ El detalle, en `C:\dev\cascabel-rumbo\sigue_22dic\b2\INFORME.md` (misiones) y
 - **En la web no se probó nada de esto** (la demo no se exporta).
 
 ## Lo que se deja como está, sabiéndolo
+
+**Lo del 23-dic:**
+
+- **Perder la bola con `mas_claro`** dice qué se pierde, no por qué: las dos cosas no caben en
+  un renglón (pregunta 184).
+- **La pista de la ESCALINATA no dice cuál es** (pregunta 193).
+- **La pausa deja de contar lo despierto** en cuanto se llevan unas pocas mejoras, y el
+  letrero del principio solo dice una cosa: alguna noche, lo demás no se lee en ningún sitio.
+- **«El toque más grande dio N s de vela»**, al final, suma los 10 s de la cera si ese toque
+  cumplió una hora: puede decir 10 s más que la campanada que visteis.
+- **La vela crecida no se ve más alta.**
+- **Con `segundos_vela = true`** (de serie apagado), una campanada con la vela llena escribe
+  «+0 s» en grande debajo de «+10 s POR TU CERA»; y si los avisos junto a la vela se juntan,
+  uno puede tapar a otro un par de segundos o hacerle esperar.
+- **Con `mas_claro`, la letra de la frase del CORO** en el suelo es algo más pequeña.
 
 **Lo del 22-dic:**
 
@@ -2870,7 +3258,7 @@ grande y no la toca:
 | `ver_sala.tscn` | para mirar el candelero, el disco y las flechas en cada estado sin jugar (opciones en la cabecera de `ver_sala.gd`) |
 | `sonda_reglas.gd` · `sonda_una_noche.gd` · `sonda_disco.gd` · `sonda_bocas.gd` · `herramientas/probar_sonido.gd` | las comprobaciones (la sexta, la batería, es `tests/prueba_sim.gd`). El sonido de la mesa lo prueban `probar_sonido.gd` (los 26, el tope, los bucles y las cuatro combinaciones de `cripta` y `mesa_cripta`) y el **bloque (24)** de `sonda_una_noche.gd`, que juega una noche con la mesa de cripta encendida; la base de esa sonda lleva `mesa_cripta = false` |
 | `sonda_noches.gd` · `repetir.gd` | noches enteras sin dibujar (para medir) y repetir una noche grabada |
-| `JUGAR_UNA_NOCHE.bat` · `VER_EL_ALBA.bat` | los dos accesos; el segundo prepara una copia de `numeros.cfg` con `horas_alba = 1` |
+| `JUGAR_UNA_NOCHE.bat` · `VER_EL_ALBA.bat` | los dos accesos de siempre; el segundo prepara una copia de `numeros.cfg` con `horas_alba = 1`. Los otros tres, en «Cómo se abre» |
 
 **Lo que añadió el 17-dic** (siete líneas de `numeros.cfg`, apagadas; cada una se
 enchufó en los cinco sitios de siempre: `numeros.cfg`, `CERRADAS` y `EJEMPLOS` de

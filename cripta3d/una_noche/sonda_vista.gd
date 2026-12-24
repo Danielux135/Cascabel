@@ -11,7 +11,8 @@ extends "res://cripta3d/una_noche/sonda_disco.gd"
 ##      con la bola en el saque, con las letras de un alto que se lee, sin pisar otro
 ##      letrero, ni un aro, ni la rosa, ni el disco, ni las palas; y luce en la imagen.
 ##      Con las siete mejoras. Se va al cerrar la oferta. Con 0 y con 1, nada. Los tres
-##      están ya hechos (y escondidos) antes de que se abra la primera oferta.
+##      están ya hechos (y escondidos) antes de que se abra la primera oferta. Todo eso, otra vez con
+##      `[ayuda] mas_claro` (23-dic): sus frases, en sus sitios, y con aire entre las dos de la izquierda.
 ##   3. SE NOTA (`se_nota`): la gota de 12 s más grande que la de 3,3; con 0 s no sube y
 ##      cae por fuera, y lo mismo con lo que entra de verdad cuando la vela lleva un momento
 ##      ardiendo (las reglas, no un 0 puesto a mano), y entonces tampoco late la ficha de la
@@ -38,6 +39,11 @@ const LETRA_MIN_PX := 11.0
 ## La rosa del suelo (`mundo/suelo.gd::EMBLEMA`), que no se puede pisar, en px de mesa.
 const ROSA := Vector2(214.0, 1018.0)
 const ROSA_RADIO := 42.0
+## Con `mas_claro`: los sitios de las tres frases del suelo, escritos a mano (px de mesa), y el aire que
+## tiene que quedar entre dos (sin él, dos frases se leían como una).
+const SITIOS_CLAROS := {"coro": Rect2(156.0, 925.0, 66.0, 45.0), "catacumba": Rect2(257.0, 1032.0, 60.0, 52.0),
+	"lapidas": Rect2(119.0, 852.0, 88.0, 44.0)}
+const AIRE := 20.0
 
 var m: Object = null
 var mej: Object = null
@@ -77,6 +83,8 @@ func _correr() -> void:
 	await _segundos(1.0)
 	await _apagado()
 	await _letrero()
+	await _letrero(true)
+	await _al_cambiar_mas_claro()
 	await _nota_gota()
 	await _nota_reglas()
 	await _gota_a_la_portada()
@@ -133,11 +141,18 @@ func _caja(l: Label3D) -> Rect2:
 		caja = Rect2(q, Vector2.ZERO) if k == 0 else caja.expand(q)
 	return caja
 
-func _letrero() -> void:
-	falsos.tabla = {"mejoras.letrero": 2.0}
+## `claro`: con `[ayuda] mas_claro` (en las frases y en lo que se dibuja).
+func _letrero(claro: bool = false) -> void:
+	var con := {"mejoras.letrero": 2.0}
+	if claro:
+		con["ayuda.mas_claro"] = true
+	m.mas_claro = claro
+	var con_que := "mas_claro, " if claro else ""
+	var foto_de := "claro_" if claro else ""
+	falsos.tabla = con
 	await _segundos(0.3)
-	_comprobar("(2) sin oferta, ningún letrero", (mej.call("letreros_vistos") as Dictionary).is_empty())
-	_comprobar("(2) pero ya están hechos los tres, escondidos (que no se hagan con la bola en juego)",
+	_comprobar("(2) " + con_que + "sin oferta, ningún letrero", (mej.call("letreros_vistos") as Dictionary).is_empty())
+	_comprobar("(2) " + con_que + "pero ya están hechos los tres, escondidos (que no se hagan con la bola en juego)",
 		int(mej.call("letreros_creados")) == 3, "%d" % int(mej.call("letreros_creados")))
 	_oferta({"coro": "braseros", "catacumba": "vela", "lapidas": "lapidas"})
 	var t0 := Time.get_ticks_usec()
@@ -145,45 +160,45 @@ func _letrero() -> void:
 	print("sonda_vista: (2) lo que cuesta escribir los tres letreros al abrirse la oferta: %.1f ms"
 		% ((Time.get_ticks_usec() - t0) / 1000.0))
 	await _segundos(1.0)
-	await _mirar_letreros("con la bola en el saque")
+	await _mirar_letreros(con_que + "con la bola en el saque")
 	# Lucen de verdad en la imagen: con ellos y sin ellos, en el cuadro de al lado.
 	var foto_con: Array = await _foto()
 	falsos.tabla = {}
 	await _cuadros(1)
 	var foto_sin: Array = await _foto()
-	falsos.tabla = {"mejoras.letrero": 2.0}
+	falsos.tabla = con
 	await _cuadros(2)
 	var vistos: Dictionary = mej.call("letreros_vistos")
 	for s: String in vistos:
 		var dif := _cambian(foto_con[0], foto_sin[0], foto_con[1], _caja(vistos[s]))
 		print("sonda_vista: (2) letrero de %s · píxeles de su caja que cambian de verdad: %.1f %%" % [s, dif * 100.0])
-		_comprobar("(2) el letrero de %s se ve en la imagen" % s, dif > 0.10, "%.3f" % dif)
-	await _captura("01_letrero_bola_en_el_saque")
+		_comprobar("(2) " + con_que + "el letrero de %s se ve en la imagen" % s, dif > 0.10, "%.3f" % dif)
+	await _captura(foto_de + "01_letrero_bola_en_el_saque")
 	# Con la bola en juego y con la vela baja (la sala a oscuras).
 	sitio = BOLA_NAVE
 	await _segundos(1.5)
-	await _mirar_letreros("con la bola en juego")
-	await _captura("02_letrero_bola_en_juego")
+	await _mirar_letreros(con_que + "con la bola en juego")
+	await _captura(foto_de + "02_letrero_bola_en_juego")
 	# La bola encima de las letras, para mirar en la foto que no se pierde.
 	sitio = Vector2(172.0, 936.0)
 	await _segundos(1.0)
-	await _captura("02_letrero_bola_encima")
+	await _captura(foto_de + "02_letrero_bola_encima")
 	sitio = BOLA_NAVE
 	await _segundos(0.7)
 	r.vela = 10.0
 	await _segundos(2.0)
-	await _captura("03_letrero_vela_baja")
+	await _captura(foto_de + "03_letrero_vela_baja")
 	r.vela = 150.0
 	_campana(1.0, true)
 	await _segundos(2.0)
-	await _captura("04_letrero_campana_armada")
+	await _captura(foto_de + "04_letrero_campana_armada")
 	_campana(0.0, false)
 	await _segundos(1.0)
 	# La frase sale de los números de esta noche: si cambian, cambia.
 	m.vela_fila = 7.0
 	await _cuadros(2)
 	vistos = mej.call("letreros_vistos")
-	_comprobar("(2) la frase lleva el número de esta noche", vistos.has("catacumba")
+	_comprobar("(2) " + con_que + "la frase lleva el número de esta noche", vistos.has("catacumba")
 		and (vistos["catacumba"] as Label3D).text.contains("+7 S"),
 		(vistos["catacumba"] as Label3D).text if vistos.has("catacumba") else "no se ve")
 	m.vela_fila = 12.0
@@ -193,30 +208,31 @@ func _letrero() -> void:
 	for k in 7:
 		_oferta({"coro": LAS_SIETE[k], "catacumba": LAS_SIETE[(k + 1) % 7], "lapidas": LAS_SIETE[(k + 2) % 7]})
 		await _cuadros(3)
-		await _mirar_letreros("reparto %d" % k)
+		await _mirar_letreros(con_que + "reparto %d" % k)
 		if k in [3, 5]:
-			await _captura("05_letrero_otras_mejoras_%d" % k)
+			await _captura(foto_de + "05_letrero_otras_mejoras_%d" % k)
 	# Oferta de uno: solo ese. Y al cogerla, ninguno.
 	_oferta({"lapidas": "lapidas"})
 	await _cuadros(2)
 	vistos = mej.call("letreros_vistos")
-	_comprobar("(2) oferta de uno: solo su letrero", vistos.keys() == ["lapidas"], str(vistos.keys()))
+	_comprobar("(2) " + con_que + "oferta de uno: solo su letrero", vistos.keys() == ["lapidas"], str(vistos.keys()))
 	_oferta({})
 	await _cuadros(2)
-	_comprobar("(2) al cogerla se va", (mej.call("letreros_vistos") as Dictionary).is_empty())
+	_comprobar("(2) " + con_que + "al cogerla se va", (mej.call("letreros_vistos") as Dictionary).is_empty())
 	_oferta({"coro": "braseros"})
 	await _cuadros(2)
 	falsos.tabla = {}
 	await _cuadros(2)
-	_comprobar("(2) con letrero = 0 otra vez, no se ve ninguno", (mej.call("letreros_vistos") as Dictionary).is_empty())
-	falsos.tabla = {"mejoras.letrero": 2.0}
+	_comprobar("(2) " + con_que + "con letrero = 0 otra vez, no se ve ninguno", (mej.call("letreros_vistos") as Dictionary).is_empty())
+	falsos.tabla = con
 	await _cuadros(2)
-	_comprobar("(2) (y con 2 vuelve)", (mej.call("letreros_vistos") as Dictionary).size() == 1)
+	_comprobar("(2) " + con_que + "(y con 2 vuelve)", (mej.call("letreros_vistos") as Dictionary).size() == 1)
 	r.mejoras = null
 	await _cuadros(2)
-	_comprobar("(2) con las mejoras apagadas, ninguno", (mej.call("letreros_vistos") as Dictionary).is_empty())
+	_comprobar("(2) " + con_que + "con las mejoras apagadas, ninguno", (mej.call("letreros_vistos") as Dictionary).is_empty())
 	r.mejoras = m
 	_oferta({})
+	m.mas_claro = false
 	falsos.tabla = {}
 	await _cuadros(2)
 
@@ -251,7 +267,7 @@ func _mirar_letreros(cuando: String) -> void:
 		var cen := l.global_position
 		var px := cam.unproject_position(cen + Vector3(0.0, 0.0, alto * 0.5)).distance_to(
 			cam.unproject_position(cen - Vector3(0.0, 0.0, alto * 0.5))) * escala
-		if cuando.begins_with("con la bola") or cuando == "reparto 3":
+		if cuando.contains("con la bola") or cuando == "reparto 3":
 			print("sonda_vista: (2) %s · %s · «%s» · mayúsculas de %.1f px · caja %s" % [cuando, s, l.text.replace("\n", " / "), px, str(caja)])
 		_comprobar("(2) %s, %s: entero dentro de la pantalla" % [cuando, s], bien)
 		_comprobar("(2) %s, %s: las letras se pueden leer (alto en la imagen)" % [cuando, s], px >= LETRA_MIN_PX, "%.1f px" % px)
@@ -280,6 +296,43 @@ func _mirar_letreros(cuando: String) -> void:
 		for b in range(a + 1, cajas.size()):
 			_comprobar("(2) %s: dos letreros no se pisan" % cuando, not cajas[a].intersects(cajas[b]),
 				"%s %s" % [str(cajas[a]), str(cajas[b])])
+			if m.mas_claro:
+				var aire := _entre(cajas[a], cajas[b])
+				_comprobar("(2) %s: %.0f px o más de aire entre dos letreros" % [cuando, AIRE], aire >= AIRE,
+					"%.1f · %s %s" % [aire, str(cajas[a]), str(cajas[b])])
+
+## Encender y apagar `mas_claro` con la oferta abierta y sin que cambie ninguna frase: cada letrero va a su
+## sitio, y vuelve. (La de las LÁPIDAS dice lo mismo con la línea y sin ella.)
+func _al_cambiar_mas_claro() -> void:
+	_oferta({"coro": "fuelle", "catacumba": "pabilo", "lapidas": "lapidas"})
+	var antes := {}
+	for vez in 3:
+		var claro: bool = vez == 1
+		falsos.tabla = {"mejoras.letrero": 2.0, "ayuda.mas_claro": claro}
+		await _cuadros(3)
+		var vistos: Dictionary = mej.call("letreros_vistos")
+		var en := {}
+		for s: String in vistos:
+			var l: Label3D = vistos[s]
+			en[s] = [_caja(l), l.text]
+		if vez == 0:
+			antes = en
+		elif claro:
+			for s: String in SITIOS_CLAROS:
+				var q: Rect2 = en[s][0]
+				_comprobar("(2) al encender mas_claro, el letrero de %s va a su sitio" % s,
+					q.get_center().distance_to((SITIOS_CLAROS[s] as Rect2).get_center()) < 2.0 and (SITIOS_CLAROS[s] as Rect2).grow(3.0).encloses(q),
+					"%s / %s" % [str(q), str(SITIOS_CLAROS[s])])
+		else:
+			_comprobar("(2) y al apagarlo vuelven los tres a donde estaban, igual de grandes", str(en) == str(antes), "%s / %s" % [str(en), str(antes)])
+	_oferta({})
+	falsos.tabla = {}
+	await _cuadros(2)
+
+## Lo que hay entre dos cajas (0 si se tocan).
+static func _entre(a: Rect2, b: Rect2) -> float:
+	return Vector2(maxf(maxf(b.position.x - a.end.x, a.position.x - b.end.x), 0.0),
+		maxf(maxf(b.position.y - a.end.y, a.position.y - b.end.y), 0.0)).length()
 
 ## La distancia de un punto a una caja (0 dentro).
 static func _hasta(caja: Rect2, p: Vector2) -> float:
